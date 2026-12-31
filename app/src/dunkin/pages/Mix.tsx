@@ -27,7 +27,7 @@ export function Paid() {
   if (!P.length) return <Card><None t="Payments aren't on file yet." /></Card>;
   return <>
     <Stats items={[["Card, gift card and delivery payments", money(T), d.day ? wd(d.day, "long") + ", " + md(d.day) : undefined], ["Credit and debit cards", money(sum(cards)), share(sum(cards), T) + " of these payments"], ["Gift cards", money(sum(gift)), share(sum(gift), T) + " of these payments"], ["Delivery apps", money(sum(apps)), share(sum(apps), T) + " of these payments"]]} />
-    <Note>Cash is not in this feed, so this is not everything the stores took in: it is card, gift card and delivery payments only.</Note>
+    <Note>Cash is not in this feed, so this is not everything the stores took in: it is card, gift card and delivery payments only. For cash, see <a href="#/today/sofar" className="font-medium text-foreground underline underline-offset-4">Today so far</a>, which is read from the registers and includes it.</Note>
     <Scope d={d} />
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <Card title="How customers paid" sub="Card, gift card and delivery payments. Cash is not in this feed"><Ranked first={12} word="ways to pay" rows={P.map((x) => ({ k: x.account + x.name, name: x.name.replace(/^Delivery:\s*/, "").replace(/^Credit Card - /, ""), sub: share(x.amount, T) + " of these payments, " + count(x.stores, "store"), t: money(x.amount), v: x.amount }))} /></Card>

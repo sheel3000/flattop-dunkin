@@ -3,11 +3,14 @@ import * as React from "react";
 import { Blocks, BLUE, Columns, Heat, Trend, type Col } from "@/components/charts";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
-import { Card, Key, Page, Seg } from "@/components/kit";
+import { Card, Key, Page, Seg, SubTabs } from "@/components/kit";
 import { k } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { H, S, STATE, addD, agg, before, cents, chg, codesArg, count, go, hour, hrs, ids, md, monday, money, num, p1, range, scopeLabel, scoped, set, states, useAsk, useS, versus, wd, type Agg } from "@/dunkin/core";
 import { Move, None, Ranked, StoreTable } from "@/dunkin/parts";
+import { SoFarPage } from "@/dunkin/pages/SoFar";
+
+const TABS = [{ k: "", l: "Overview" }, { k: "sofar", l: "Today so far" }];
 
 type M = "Sales" | "Checks" | "Average check" | "Week to date" | "Labor" | "Comps";
 type Hours = { rows?: [string, string, number, number, number][] };
@@ -77,14 +80,16 @@ function SoFar() {
   if (!d) return err ? null : <div className="h-[120px] animate-pulse rounded-xl bg-fu-track-soft" />;
   const rows = (d.by_store || []).filter((r) => all || on.has(r.code)).sort((a, b) => b.net - a.net), net = all && d.net != null ? d.net : rows.reduce((t, r) => t + Number(r.net || 0), 0), tx = all && d.checks != null ? d.checks : rows.reduce((t, r) => t + Number(r.checks || 0), 0), at = d.read_at ? new Date(d.read_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + ", " + new Date(d.read_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
   if (!d.day || !rows.length) return null;
-  return <Card title={"Today so far, " + wd(d.day, "long") + " " + md(d.day)} sub={"Read from Oracle at " + at + ". One reading, not a running count: it stays as it is until the next read"} info={["These are today's sales from the registers (Oracle MICROS), read once at the time shown.", "Everything below this card comes from Crunchtime, which has each day the morning after.", "Order channels aren't set up in Oracle, so there is no drive-thru, app or delivery split here.", "A store that isn't listed had no sales in that reading."]}>
+  return <Card title={"Today so far, " + wd(d.day, "long") + " " + md(d.day)} right={<Button size="sm" variant="ghost" onClick={() => go("today", "sofar")}>How it was paid and more</Button>} sub={"Read from Oracle at " + at + ". One reading, not a running count: it stays as it is until the next read"} info={["These are today's sales from the registers (Oracle MICROS), read once at the time shown.", "Everything below this card comes from Crunchtime, which has each day the morning after.", "Order channels aren't set up in Oracle, so there is no drive-thru, app or delivery split here.", "A store that isn't listed had no sales in that reading."]}>
     <div className="grid grid-cols-2 gap-2 md:grid-cols-4">{([["Net sales so far", money(net)], ["Checks", num(tx)], ["Average check", tx ? cents(net / tx) : "Not in"], ["Stores with sales", rows.length + " of " + on.size]] as [string, string][]).map(([l, v]) => <div key={l} className="min-w-0 rounded-[12px] bg-fu-track px-3 py-2.5"><p className="text-[14px] text-muted-foreground">{l}</p><p className="text-[21px] font-medium leading-tight tracking-[-0.025em] tabular-nums text-foreground">{v}</p></div>)}</div>
     <div className="pt-3"><Ranked wide first={6} word="stores" rows={rows.map((r) => ({ k: r.code, name: H.by[r.code] ? H.by[r.code].short : r.name, sub: [[r.city, r.state].filter(Boolean).join(", "), count(r.checks, "check"), r.avg != null ? cents(r.avg) + " average" : ""].filter(Boolean).join(", "), t: money(r.net), v: r.net, store: H.by[r.code] ? r.code : undefined }))} /></div></Card>;
 }
 export function Today() {
   useS(); const all = S.scope.type === "all", many = all && states().length > 1, today = wd(S.day, "long") + ", " + md(S.day);
+  const tabs = <SubTabs page="today" tabs={TABS} cur={S.sub === "sofar" ? "sofar" : ""} />;
+  if (S.sub === "sofar") return <Page title="Today" sub={"Today so far" + (all ? "" : ", " + scopeLabel()) + ". Read from Oracle, one reading at a time"} tabs={tabs}><SoFarPage /></Page>;
   if (!H.LATEST) return <Page title="Today" sub="Read from Crunchtime"><Card><None t="No sales days are on file yet." /></Card></Page>;
-  return <Page title="Today" sub={(all ? today : today + ", " + scopeLabel()) + ". Read from Crunchtime, which has each day the morning after"}>
+  return <Page title="Today" sub={(all ? today : today + ", " + scopeLabel()) + ". Read from Crunchtime, which has each day the morning after"} tabs={tabs}>
     <SoFar />
     <Hero />
     <WorthALook />
