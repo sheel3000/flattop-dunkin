@@ -56,3 +56,12 @@ The page is now a React app in `app/`, built on Flattop's own shell and Ingot co
 - Oracle, Order Channel Sales and Operations (report 15): opening it runs four POSTs to /reports/v1/reports/generate/15/{id} (allowed by name in the reader: it runs a report, changes nothing). The main answer is JSON with the whole table (order channel, location, revenue center; net sales, checks, average check, share of total), about 233 rows for the most recent business day, all locations. Give the page about 30 seconds.
 - National DCP, /invoices: a plain table, 213 rows for the first store: Profit Center, Invoice #, PO Number, Order #, Order Type (Std Order Shipment, OS&D Credit, Debit Memo Request, Credit Memo Request), Invoice Date, Desc, Amount, Due, Payment and check date.
 - National DCP, picking another store posts to /api/changepc, which the reader stops (the word "change"). It only changes which store the session shows. Allow it by name before reading other stores or item history.
+
+## Dec 31, 5:15 PM: Oracle, National DCP and more Crunchtime in the database
+
+- `site-look` v7: named exceptions now live in table `look_allow` (Oracle "generate", DCP "changepc"); `keep` stores what was read in `raw_pulls`; `each` walks a picker; `more_urls` reads a list of pages. `tidy_refresh()` (SQL, run by hand after a pull) builds `dcp_invoices`, `dcp_catalog` and `orc_live` from `raw_pulls`.
+- `crunchtime-more`: `detail` (sales by menu category, payment types, discounts, paid outs, by account, into `ct_mix_detail`) and `orders` asked one store at a time. `crunchtime-gl`: account names into `ct_gl`.
+- `dunkin_more(p_what)` for the app: live, mix, dcp, catalog, orders_week.
+- Oracle's session lasts roughly 12 to 20 minutes; ask Kernel to re-sign in (mode relogin) right before an Oracle pull.
+- Oracle's order channels are not set up (only "Default" and a blank one), so the Order Channel report is useful for today's sales by store, not for a drive-thru / app / delivery split. Delivery apps show up in Crunchtime's payment types instead.
+- Migrations applied today (full text in the project's migration history): dunkin_first_tables, dunkin_tabs, look_allow, raw_pulls_and_more, tidy_from_raw, dunkin_more.
