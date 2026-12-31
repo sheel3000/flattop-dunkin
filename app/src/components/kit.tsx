@@ -1,0 +1,76 @@
+// The few layout pieces every page shares, on Ingot's tokens and primitives.
+import * as React from "react";
+import * as D from "@radix-ui/react-dialog";
+import { Icon, type IconName } from "@/components/ui/icons";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { cn } from "@/lib/utils";
+import { host } from "@/lib/host";
+const go = (p: string, s?: string) => host.go(p, s), set = (x: any) => host.set(x);
+
+export function Page({ title, sub, right, tabs, children }: { title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; tabs?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 pb-28 pt-5 sm:px-6 lg:pb-12 lg:pt-7">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-[260px]"><h1 className="text-[30px] font-medium leading-tight tracking-[-0.03em] text-foreground sm:text-[30px]">{title}</h1>{sub ? <p className="mt-1 max-w-[125ch] text-pretty text-[15px] leading-snug text-muted-foreground">{sub}</p> : null}</div>
+        {right ? <div className="flex flex-wrap items-center gap-2">{right}</div> : null}
+      </header>
+      {tabs}{children}
+    </div>
+  );
+}
+export function Card({ title, sub, right, info, className, body, children, ...p }: Omit<React.ComponentProps<"section">, "title"> & { title?: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; info?: string[]; body?: string }) {
+  return (
+    <section className={cn("flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-fu-card sm:p-5", className)} {...p}>
+      {title ? <div className="mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0"><h2 className="flex items-center gap-1 text-[17px] font-medium tracking-[-0.015em] text-foreground">{title}{info ? <Info t={typeof title === "string" ? title : "About this"} b={info} /> : null}</h2>{sub ? <p className="text-[14px] text-muted-foreground">{sub}</p> : null}</div>
+        {right ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{right}</div> : null}
+      </div> : null}
+      <div className={cn("flex min-h-0 flex-1 flex-col", body)}>{children}</div>
+    </section>
+  );
+}
+/** Explanations live behind this, not on the page */
+export const Info = ({ t, b }: { t: string; b: string[] }) => <button type="button" aria-label={"About " + t} onClick={() => set({ info: { t, b } })} className="flex size-8 items-center justify-center rounded-full text-fu-faint hover:bg-accent hover:text-foreground"><Icon name="info" size={17} /></button>;
+export const Seg = ({ o, v, on, className }: { o: string[]; v: string; on: (v: string) => void; className?: string }) => <div className={cn("no-bar max-w-full overflow-x-auto max-[23.4rem]:[&_button]:px-2 max-[23.4rem]:[&_button]:text-[14px]", className)}><SegmentedControl options={o} value={v} onChange={on} /></div>;
+
+export type Tab = { k: string; l: string; n?: number };
+const count = (n?: number) => (n ? <span className="rounded-full bg-fu-accent-soft px-2 text-[13px] tabular-nums text-fu-accent-text">{n}</span> : null);
+/** The parts of a page. Never scrolls sideways: a phone gets pills that wrap, a wide screen one line */
+export function SubTabs({ page, tabs, cur }: { page: string; tabs: Tab[]; cur: string }) {
+  return (
+    <nav aria-label="Sections" className="flex flex-wrap gap-1.5 sm:gap-x-6 sm:gap-y-0 sm:border-b sm:border-border">
+      {tabs.map((t) => { const on = cur === t.k; return <button key={t.k} type="button" aria-current={on ? "page" : undefined} onClick={() => go(page, t.k)} className={cn("relative flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[15px] font-medium transition-colors sm:h-12 sm:gap-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:text-[15px]", on ? "border-foreground bg-foreground text-card sm:text-foreground sm:after:absolute sm:after:inset-x-0 sm:after:-bottom-px sm:after:h-0.5 sm:after:rounded-full sm:after:bg-foreground" : "border-border bg-card text-muted-foreground hover:text-fu-body")}>{t.l}{count(t.n)}</button>; })}
+    </nav>
+  );
+}
+/** Right-hand panel on a laptop, bottom sheet on a phone */
+export function Drawer({ open, onClose, title, sub, children, foot, wide }: { open: boolean; onClose: () => void; title: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode; foot?: React.ReactNode; wide?: boolean }) {
+  return (
+    <D.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}><D.Portal>
+      <D.Overlay className="fixed inset-0 z-50 bg-fu-scrim data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+      <D.Content aria-describedby={undefined} className={cn("fixed z-50 flex flex-col bg-popover text-fu-body shadow-fu-overlay outline-none data-[state=open]:animate-in data-[state=open]:duration-200", "inset-x-0 bottom-0 max-h-[90dvh] pb-[var(--nb)] sm:pb-0 rounded-t-[22px] data-[state=open]:slide-in-from-bottom-8 data-[state=open]:fade-in-0", "sm:bottom-[calc(12px+var(--nb))] sm:top-3 sm:left-auto sm:right-3 sm:max-h-none sm:rounded-xl sm:border sm:border-border sm:data-[state=open]:slide-in-from-right-8", wide ? "sm:w-[600px]" : "sm:w-[460px]")}>
+        <div className="flex items-start justify-between gap-3 border-b border-border px-5 pb-3 pt-4"><div className="min-w-0"><D.Title className="text-[21px] font-medium tracking-[-0.02em] text-foreground">{title}</D.Title>{sub ? <p className="text-[15px] text-muted-foreground">{sub}</p> : null}</div>
+          <D.Close aria-label="Close" className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-accent"><Icon name="x" size={20} /></D.Close></div>
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-4">{children}</div>
+        {foot ? <div className="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">{foot}</div> : null}
+      </D.Content></D.Portal></D.Root>
+  );
+}
+export const Stat = ({ l, v, d, bad, className }: { l: React.ReactNode; v: React.ReactNode; d?: React.ReactNode; bad?: boolean; className?: string }) => <div className={cn("min-w-0", className)}><p className="text-[14px] text-muted-foreground">{l}</p><p className={cn("text-[21px] font-medium leading-tight tracking-[-0.025em] tabular-nums", bad ? "text-fu-negative-text" : "text-foreground")}>{v}</p>{d ? <p className="text-[14px] text-muted-foreground">{d}</p> : null}</div>;
+/** A number in its own small box. Red only when it needs a look */
+export const Tile = ({ l, v, d, bad, className }: { l: React.ReactNode; v: React.ReactNode; d?: React.ReactNode; bad?: boolean; className?: string }) => <div className={cn("min-w-0 rounded-[12px] px-3 py-2.5", bad ? "bg-fu-negative-soft" : "bg-fu-track", className)}><p className="text-[14px] text-muted-foreground">{l}</p><p className={cn("text-[21px] font-medium leading-tight tracking-[-0.025em] tabular-nums", bad ? "text-fu-negative-text" : "text-foreground")}>{v}</p><div className="mt-0.5 flex min-h-6 items-center text-[14px] text-muted-foreground [&_[data-chg]]:bg-transparent [&_[data-chg]]:px-0">{d}</div></div>;
+export const Key = ({ items }: { items: [string, string, ("line" | "dash" | "dots" | "box")?][] }) => <div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-muted-foreground">{items.map(([c, l, kind]) => <span key={l} className="inline-flex items-center gap-1.5"><i className={kind === "line" ? "h-3.5 w-[3px] rounded-full" : kind === "dash" ? "w-4 border-t-2 border-dashed" : kind === "dots" ? "h-[2px] w-[19px]" : "size-2.5 rounded-[3px]"} style={kind === "dash" ? { borderColor: c } : kind === "dots" ? { background: "repeating-linear-gradient(90deg, " + c + " 0 5px, transparent 5px 7px)" } : { background: c }} />{l}</span>)}</div>;
+export function Row({ icon, title, sub, right, onClick, on, tone, children }: { icon?: IconName; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; onClick?: () => void; on?: boolean; tone?: "bad" | "good"; children?: React.ReactNode }) {
+  const C: any = onClick ? "button" : "div";
+  return (
+    <C type={onClick ? "button" : undefined} onClick={onClick} className={cn("flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2.5 text-left", onClick && "transition-colors hover:bg-accent", on && "bg-fu-selected")}>
+      {icon ? <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-md", tone === "bad" ? "bg-fu-negative-soft text-fu-negative-text" : tone === "good" ? "bg-fu-positive-soft text-fu-positive-text" : "bg-secondary text-fu-body")}><Icon name={icon} size={20} /></span> : null}
+      <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium text-foreground">{title}</span>{sub ? <span className="block text-[14px] text-muted-foreground">{sub}</span> : null}{children}</span>
+      {right != null ? <span className="shrink-0 text-right text-[15px] font-medium tabular-nums text-foreground">{right}</span> : null}
+      {onClick ? <Icon name="chevron-right" size={18} className="-ml-1 shrink-0 text-fu-faint" /> : null}
+    </C>
+  );
+}
+export const Empty = ({ icon = "check", t, s }: { icon?: IconName; t: string; s?: string }) => <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center"><span className="flex size-12 items-center justify-center rounded-full bg-fu-positive-soft text-fu-positive-text"><Icon name={icon} size={22} /></span><p className="text-[17px] font-medium text-foreground">{t}</p>{s ? <p className="text-[15px] text-muted-foreground">{s}</p> : null}</div>;
+export const Two = ({ children, className }: { children: React.ReactNode; className?: string }) => <div className={cn("grid gap-4 lg:grid-cols-2", className)}>{children}</div>;
+export const Wide = ({ children, className }: { children: React.ReactNode; className?: string }) => <div className={cn("grid gap-4 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]", className)}>{children}</div>;

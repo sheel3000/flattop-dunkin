@@ -37,3 +37,11 @@ Daily pull on a timer; replace the one-off test word on the two functions with a
 - Oracle (login "oracle"): lands on simphony-home.dunk.oraclerestaurants.com/portal/. Menu: Reports (Dashboard, My Reports, Guest Checks, Library), People, Configuration, Labor Management, Reports and Check Search. The Library lists 420 reports in 25 categories from GET /reports/v1/reports/browseReports (Daily Operations, Income Audit by Discount / Major Group / Tender, No Sale Transactions, Open Checks, Order Channel Sales, Processed Transactions and more). About 12 minutes after the first look the saved login showed the Sign In page again: Oracle's session is short. Kernel says it can re-sign-in; not triggered (Sheel's call).
 - National DCP (login "ndcp"): Customer Login goes to natdcp.com. Pages: /MyNDCP, /order-and-delivery-resources (three delivery PDFs), /services, /credit_request_form, ndcpmarketplace.com. /MyNDCP calls GET ndcp-zend.natdcp.com/api/getpcaddress (the list of stores) and draws the rest inside a blank frame the reader cannot see into yet.
 - Crunchtime already carries NDCP and Supplyit orders (vendor names "NDCP" and "CML - Supplyit" on the orders feed).
+
+## The app (Dec 31, evening)
+
+The page is now a React app in `app/`, built on Flattop's own shell and Ingot components (sidebar on a laptop, bottom tabs and a More sheet on a phone, the same cards, bars, fonts and colors). Pages: Sales, Items, Labor, Stock (Categories, Products, Stores), Orders, Data. Tapping a store opens everything on file for it. It reads the same two database calls as before (`dunkin_overview`, `dunkin_tab`) and writes nothing.
+
+- Work on it: `cd app && npm install && npm run dev`. Check it: `npx tsc --noEmit -p . && npx vite build`.
+- `site/` holds the built files that are live, plus `netlify.toml`. To publish: build, copy `app/dist/*` over `site/` (keep `netlify.toml`), deploy `site/` to the Netlify site above.
+- No sample numbers anywhere: what is not loaded says so. No targets are set, so nothing is colored red or green as a judgment.

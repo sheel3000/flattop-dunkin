@@ -1,0 +1,34 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+@import "./styles/ingot/loopo.css";
+@import "./styles/ingot/theme.css";
+@import "./styles/ingot/shadcn.css";
+/* One color for trouble: Loopo's orange. Blue is data, green is good, orange needs you. */
+:root, [data-system="loopo"] { --font-geist-sans: "Geist Variable"; --fu-negative: #fd4b23; --fu-negative-soft: #fff1ed; --fu-negative-text: #c2361a; --fu-blue: #4d98fe; --fu-blue-soft: #eaf3ff; --fu-blue-text: #1d63c9; }
+[data-theme="dark"][data-system="loopo"], [data-theme="dark"] [data-system="loopo"] { --fu-negative: #f06a47; --fu-negative-soft: #3d1f18; --fu-negative-text: #f99b86; --fu-blue-soft: #17263d; --fu-blue-text: #8dbcff; }
+html, body, #root { height: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--fu-page); color: var(--fu-body); font-family: var(--fu-font); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+button { cursor: pointer; }
+* { -webkit-tap-highlight-color: transparent; }
+.no-bar { scrollbar-width: none; } .no-bar::-webkit-scrollbar { display: none; }
+:focus-visible { outline: 2px solid var(--fu-blue); outline-offset: 2px; }
+/* a text field shows its own focus: the caret, and a border where it has one */
+:is(input, textarea).outline-none:focus-visible, [role="option"]:focus-visible, [role="menuitem"]:focus-visible { outline: none; }
+@media print { .no-print { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+:root { --nb: 0px; }
+/* the part of a bar that is missing against its mark */
+:root { --fu-short: #ececef; --fu-allowed: #b9b9c1; --fu-normal: #77777f; }
+[data-theme="dark"], .dark { --fu-short: #2a2a2d; --fu-allowed: #66666e; --fu-normal: #b4b4bc; }
+
+/* one scrollbar everywhere: thin, quiet, and its space is kept so nothing moves when it shows */
+* { scrollbar-width: thin; scrollbar-color: var(--fu-line-strong) transparent; }
+@media (pointer: fine) { #main { scrollbar-gutter: stable; } }
+/* an iPhone zooms the page when a field is smaller than this */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+
+/* sentences break where they read well, headings into even lines */
+p, li { text-wrap-style: pretty; } h1, h2, h3 { text-wrap-style: balance; }
