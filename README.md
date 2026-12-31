@@ -21,3 +21,12 @@ Read-only. Few requests (one a store a day for sales; stop on a 429). Staff name
 ## To do
 
 Daily pull on a timer; replace the one-off test word on the two functions with a proper secret; other feeds into tables; Supplyit key from Jera; Oracle API account from Dunkin' IT.
+
+## Dec 31, later: tabs and Oracle reader
+
+- Page now has tabs: Sales, Items (top items, sales by hour), Labor (store totals only), Stock, Orders, Data. Each reads `dunkin_tab(tab)`.
+- New tables: `ct_vendors`, `ct_items_day`, `ct_hours_day`, `ct_stock`, `ct_orders`, `ct_labor_day`. One read each for Dec 30 (orders: created Dec 31).
+- Crunchtime pages hold at most 100 rows.
+- WARNING: the orders feed without a store code answers for every store on the Crunchtime site (8,000+ stores that are not ours). A trigger on `ct_orders` drops any row whose store is not in `ct_locations`, and the other stores' rows were removed. To do: ask for orders one store at a time so other stores' orders never leave Crunchtime.
+- Stock is Crunchtime's running figure, not a count: about one line in seven is below zero.
+- `oracle-look`: read-only look at Oracle MICROS through the Kernel login named "oracle" (status, explore). Needs `KERNEL_API_KEY` in this project's secrets.

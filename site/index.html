@@ -32,6 +32,13 @@
   button.plain { white-space: nowrap; background: transparent; color: var(--soft); border: 0; width: auto; padding: 6px 0; font-weight: 400; margin: 0; }
   .head { display:flex; justify-content: space-between; align-items: center; gap: 10px; }
   #msg { color: var(--soft); font-size: 14px; margin-top: 10px; min-height: 20px; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; margin: 14px -16px 0; padding: 0 16px 4px; scrollbar-width: none; } .tabs::-webkit-scrollbar { display:none; }
+  .tabs button { width:auto; margin:0; padding: 8px 14px; border-radius: 999px; background: var(--card); color: var(--soft); border: 1px solid var(--line); font-weight: 500; white-space: nowrap; }
+  .tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .cols { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; } @media (max-width: 760px) { .cols { grid-template-columns: 1fr; gap: 0; } }
+  .hours { display:flex; align-items:flex-end; gap:3px; height:140px; margin-top:12px; } .hours div { flex:1; background: var(--bar); border-radius: 3px 3px 0 0; min-height: 1px; }
+  .hx { display:flex; gap:3px; margin-top:4px; } .hx span { flex:1; text-align:center; font-size:10px; color: var(--soft); }
+  .note { color: var(--soft); font-size: 13px; margin-top: 10px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -52,9 +59,8 @@
   <section class="card" id="wait" hidden><h2>You're signed in</h2><div class="sub">Your sign-in hasn't been added to this page yet. Tell Sheel, then reload.</div></section>
 
   <div id="app" hidden>
-    <div class="tiles" id="tiles"></div>
-    <section class="card"><h2>Net sales by store</h2><div class="sub" id="daysub"></div><div id="stores"></div><button class="plain" id="more" hidden></button></section>
-    <section class="card"><h2>What Crunchtime gives us</h2><div class="sub">Read-only. Nothing is ever changed in Crunchtime.</div><div id="feeds"></div></section>
+    <div class="tabs" id="tabs"></div>
+    <div id="view"></div>
   </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -63,20 +69,60 @@ const db = supabase.createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb
 const $ = (id) => document.getElementById(id), show = (id, on) => { $(id).hidden = !on; };
 const money = (n) => n == null ? "—" : (n < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US");
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-let all = false;
+const num = (n) => n == null ? "—" : Math.round(Number(n)).toLocaleString("en-US");
+const dayName = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) : "No day loaded yet";
+const TABS = [["sales", "Sales"], ["items", "Items"], ["labor", "Labor"], ["stock", "Stock"], ["orders", "Orders"], ["data", "Data"]];
+const cache = {}, open = {}; let tab = "sales", overview = null;
+const tiles = (list) => { const w = el("div", "tiles"); w.append(...list.map(([b, s]) => { const t = el("div", "tile"); t.append(el("b", "", b), el("span", "", s)); return t; })); return w; };
+const card = (title, sub, ...kids) => { const c = el("section", "card"); c.append(el("h2", "", title)); if (sub) c.append(el("div", "sub", sub)); c.append(...kids.filter(Boolean)); return c; };
+// a ranked list with bars: rows of { name, sub, value text, size }. Shows 10, then all on tap
+function ranked(key, rows, word) {
+  const box = el("div"), top = Math.max(1, ...rows.map((r) => Number(r.size) || 0));
+  const draw = () => { const list = open[key] ? rows : rows.slice(0, 10);
+    box.replaceChildren(...list.map((r) => { const row = el("div", "row"), left = el("div"); left.append(el("div", "", r.name)); if (r.sub) left.append(el("div", "sub", r.sub)); const bar = el("div", "track"), fill = el("i"); fill.style.width = Math.max(0, Number(r.size) || 0) / top * 100 + "%"; bar.append(fill); row.append(left, el("div", "n", r.value), bar); return row; }));
+    if (rows.length > 10) { const m = el("button", "plain", open[key] ? "Show fewer" : "Show all " + rows.length + " " + word); m.onclick = () => { open[key] = !open[key]; draw(); }; box.append(m); }
+    if (!rows.length) box.append(el("div", "note", "Nothing loaded yet.")); };
+  draw(); return box;
+}
+const place = (r) => [r.city, r.state].filter(Boolean).join(", ");
+const VIEWS = {
+  sales(d) { const rows = d.by_store || [], got = rows.filter((r) => r.net != null), net = got.reduce((t, r) => t + Number(r.net), 0), comps = got.reduce((t, r) => t + Number(r.comps || 0), 0);
+    return [tiles([[money(net), "Net sales"], [got.length + " of " + rows.length, "Stores reporting"], [money(got.length ? net / got.length : null), "Average store"], [money(comps), "Comps and discounts"]]),
+      card("Net sales by store", (rows.length - got.length) + " open stores had no sales in Crunchtime for this day", ranked("sales", rows.map((r) => ({ name: r.name || r.code, sub: place(r), value: r.net == null ? "No sales in yet" : money(r.net), size: r.net })), "stores"))]; },
+  items(d) { const hrs = d.hours || [], top = Math.max(1, ...hrs.map((h) => Number(h.amount) || 0)), bars = el("div", "hours"), axis = el("div", "hx"), checks = hrs.reduce((t, h) => t + Number(h.checks || 0), 0), amt = hrs.reduce((t, h) => t + Number(h.amount || 0), 0);
+    hrs.forEach((h) => { const b = el("div"); b.style.height = Math.max(1, Number(h.amount) / top * 100) + "%"; b.title = h.hour + ":00  " + money(h.amount) + "  " + num(h.checks) + " checks"; bars.append(b); axis.append(el("span", "", h.hour % 3 === 0 ? (h.hour % 12 || 12) + (h.hour < 12 ? "a" : "p") : "")); });
+    const busy = hrs.slice().sort((a, b) => b.amount - a.amount)[0];
+    return [tiles([[num(checks), "Checks"], [money(checks ? amt / checks : null), "Average check"], [busy ? (busy.hour % 12 || 12) + (busy.hour < 12 ? " AM" : " PM") : "—", "Busiest hour"], [num(d.stores), "Stores read"]]),
+      card("Sales by hour", "All stores together, net sales", bars, axis),
+      card("Top items", "By dollars sold", ranked("items", (d.items || []).map((r) => ({ name: r.item, sub: num(r.qty) + " sold · " + r.stores + " stores", value: money(r.amount), size: r.amount })), "items")),
+      (d.parts || []).length ? card("Most-used add-ons", "Lines rung under another item: flavors, sizes, extras", ranked("parts", d.parts.map((r) => ({ name: r.item, sub: Number(r.amount) ? money(r.amount) : "No charge", value: num(r.qty), size: r.qty })), "add-ons")) : null].filter(Boolean); },
+  labor(d) { const t = d.total || {}, pct = d.net > 0 ? (100 * t.cost / d.net).toFixed(1) + "%" : "—";
+    return [tiles([[pct, "Labor of net sales"], [money(t.cost), "Labor dollars"], [num(t.hours), "Hours worked"], [num(t.ot), "Overtime hours"]]),
+      card("Labor by store", "Highest share of sales first. " + num(t.stores) + " stores had clock-ins. Shown, not judged: no targets set yet.", ranked("labor", (d.stores || []).map((r) => ({ name: r.name, sub: place(r) + " · " + r.hours + " hours · " + r.people + " people" + (Number(r.ot) ? " · " + r.ot + " overtime" : ""), value: r.pct == null ? money(r.cost) : r.pct + "%", size: r.pct == null ? 0 : r.pct })), "stores")),
+      el("div", "note", "Store totals only. No names or employee numbers are kept.")]; },
+  stock(d) { return [tiles([[money(d.value), "On hand, all stores"], [num(d.stores), "Stores read"], [money(d.stores ? d.value / d.stores : null), "Average store"], [num(d.below) + " of " + num(d.lines), "Lines below zero"]]),
+      el("div", "note", "This is Crunchtime's running stock (deliveries in, sales out), not a count. " + num(d.below) + " lines sit below zero, worth " + money(d.below_value) + ", so treat the totals as rough until counts are in."),
+      card("By category", "Dollars on the shelf, from Crunchtime's running stock", ranked("cat", (d.categories || []).map((r) => ({ name: r.category, sub: r.products + " products", value: money(r.value), size: r.value })), "categories")),
+      card("Biggest products on hand", "Across all stores", ranked("prod", (d.products || []).map((r) => ({ name: r.product, sub: [r.category, num(r.qty) + " " + (r.unit || ""), r.stores + " stores", r.low && r.high && r.high > r.low * 1.02 ? "$" + Number(r.low).toFixed(2) + " to $" + Number(r.high).toFixed(2) + " each" : null].filter(Boolean).join(" · "), value: money(r.value), size: r.value })), "products")),
+      card("By store", "", ranked("stockstore", (d.by_store || []).map((r) => ({ name: r.name, sub: place(r) + " · " + r.products + " products in stock", value: money(r.value), size: r.value })), "stores"))]; },
+  orders(d) { return [tiles([[num(d.orders), "Orders"], [money(d.total), "Order dollars"], [num(d.stores), "Stores ordering"], [d.orders ? Math.round(100 * d.auto / d.orders) + "%" : "—", "Auto orders"]]),
+      card("By vendor", d.from ? "Orders created " + dayName(d.from) + (d.to !== d.from ? " to " + dayName(d.to) : "") + ", read once" : "", ranked("vend", (d.vendors || []).map((r) => ({ name: r.vendor, sub: r.orders + " orders · " + r.stores + " stores", value: money(r.total), size: r.total })), "vendors")),
+      card("By store", "", ranked("ordstore", (d.by_store || []).map((r) => ({ name: r.name, sub: place(r) + " · " + r.orders + " orders", value: money(r.total), size: r.total })), "stores"))]; },
+  data(d) { const box = el("div"); box.append(...(d.feeds || []).map((f) => { const b = el("div", "feed"), topLine = el("div", "top"); topLine.append(el("b", "", f.feed), el("span", "tag" + (f.works ? " ok" : ""), f.works ? "Works" : "Not yet")); const chips = el("div", "chips"); (f.fields || []).forEach((k) => chips.append(el("code", "", k))); b.append(topLine, el("div", "sub", f.note || ""), chips); return b; }));
+    return [card("What Crunchtime gives us", "Read-only. Nothing is ever changed in Crunchtime.", box)]; },
+};
+async function showTab(t) {
+  tab = t; [...$("tabs").children].forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  let d = t === "sales" || t === "data" ? overview : cache[t];
+  if (!d) { $("view").replaceChildren(el("div", "note", "Loading…")); const r = await db.rpc("dunkin_tab", { p_tab: t }); if (r.error || !r.data) { $("view").replaceChildren(el("div", "note", "Couldn't load this. Try again in a minute.")); return; } d = cache[t] = r.data; if (tab !== t) return; }
+  $("view").replaceChildren(...VIEWS[t](d));
+}
 function render(d) {
   show("signin", false); show("wait", !d.allowed); show("app", !!d.allowed); show("out", true);
-  if (!d.allowed) return;
-  const day = d.day ? new Date(d.day + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) : "No day loaded yet";
-  $("when").textContent = day + " · read from Crunchtime";
-  const rows = (d.by_store || []), got = rows.filter((r) => r.net != null), net = got.reduce((t, r) => t + Number(r.net), 0), comps = got.reduce((t, r) => t + Number(r.comps || 0), 0);
-  const tiles = [[money(net), "Net sales"], [got.length + " of " + rows.length, "Stores reporting"], [money(got.length ? net / got.length : null), "Average store"], [money(comps), "Comps and discounts"]];
-  $("tiles").replaceChildren(...tiles.map(([b, s]) => { const t = el("div", "tile"); t.append(el("b", "", b), el("span", "", s)); return t; }));
-  $("daysub").textContent = (rows.length - got.length) + " open stores had no sales in Crunchtime for this day";
-  const top = Math.max(1, ...got.map((r) => Number(r.net))), list = all ? rows : rows.slice(0, 12);
-  $("stores").replaceChildren(...list.map((r) => { const row = el("div", "row"), left = el("div"); left.append(el("div", "", r.name || r.code), el("div", "sub", [r.city, r.state].filter(Boolean).join(", "))); const bar = el("div", "track"), fill = el("i"); fill.style.width = (r.net == null ? 0 : Math.max(0, Number(r.net)) / top * 100) + "%"; bar.append(fill); row.append(left, el("div", "n", r.net == null ? "No sales in yet" : money(r.net)), bar); return row; }));
-  show("more", rows.length > 12); $("more").textContent = all ? "Show fewer" : "Show all " + rows.length + " stores"; $("more").onclick = () => { all = !all; render(d); };
-  $("feeds").replaceChildren(...(d.feeds || []).map((f) => { const box = el("div", "feed"), topLine = el("div", "top"); topLine.append(el("b", "", f.feed), el("span", "tag" + (f.works ? " ok" : ""), f.works ? "Works" : "Not yet")); const chips = el("div", "chips"); (f.fields || []).forEach((k) => chips.append(el("code", "", k))); box.append(topLine, el("div", "sub", f.note || ""), chips); return box; }));
+  if (!d.allowed) return; overview = d;
+  $("when").textContent = dayName(d.day) + " · read from Crunchtime";
+  $("tabs").replaceChildren(...TABS.map(([k, name]) => { const b = el("button", "", name); b.dataset.t = k; b.onclick = () => showTab(k); return b; }));
+  showTab(tab);
 }
 async function load() {
   const { data: s } = await db.auth.getSession();
