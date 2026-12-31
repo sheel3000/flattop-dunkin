@@ -1,0 +1,23 @@
+# Flattop for Dunkin' stores
+
+First look, Dec 31, 2026. Everything is read-only: nothing is ever changed in Crunchtime, Oracle, Supplyit or National DCP.
+
+- Page: https://flattop-dunkin.netlify.app (Netlify site `flattop-dunkin`, id `8e160538-1679-4ae4-96eb-18fd5eb5aaeb`). Store numbers show only after sign-in, and only to people in the `members` table.
+- Database: Supabase project `dunkin` (`aivtwfnbawtiprbtsgma`). Tables `ct_locations`, `ct_sales_day`, `ct_feeds`, `ct_pulls`, `members`: row security on, no policies; the page reads through `dunkin_overview()`.
+- Functions: `crunchtime-pull` (store list + one day's sales totals; body `{"back": days}`), `crunchtime-test` (field names and counts only).
+- Credentials live only in the project's secrets (`CRUNCHTIME_*`). Never in chat or in this repo.
+
+## What Crunchtime answered (key tested Dec 31)
+
+Works: stores (115, 108 open; IL and IN mostly), vendors (30), sales totals by day, sales by daypart, items sold check by check, stock on hand, orders and bills, clock-ins and hours.
+Not yet: stock counts, deliveries received and schedules (nothing came back at the stores tried; may be the date or a missing permission), sales forecast (refused: the login is not linked to the stores for that feed).
+
+Dec 30: 104 of 108 open stores had sales, $343,349 net. Gross minus net equals sales tax. Over/short and bank deposits look unfilled in Crunchtime, so the page leaves them out.
+
+## Rules
+
+Read-only. Few requests (one a store a day for sales; stop on a 429). Staff names never go to an AI model. No real numbers on a public page. Oracle is Dunkin' Brands' tenant: no reads there without Bud's okay.
+
+## To do
+
+Daily pull on a timer; replace the one-off test word on the two functions with a proper secret; other feeds into tables; Supplyit key from Jera; Oracle API account from Dunkin' IT.

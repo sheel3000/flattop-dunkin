@@ -1,0 +1,2 @@
+-- Applied Dec 31, 2026 as migration dunkin_first_tables (see the project's migration history for the full text):
+-- members, ct_locations, ct_sales_day, ct_feeds, ct_pulls (row security on, no policies) and dunkin_overview() for signed-in members.
