@@ -65,3 +65,10 @@ The page is now a React app in `app/`, built on Flattop's own shell and Ingot co
 - Oracle's session lasts roughly 12 to 20 minutes; ask Kernel to re-sign in (mode relogin) right before an Oracle pull.
 - Oracle's order channels are not set up (only "Default" and a blank one), so the Order Channel report is useful for today's sales by store, not for a drive-thru / app / delivery split. Delivery apps show up in Crunchtime's payment types instead.
 - Migrations applied today (full text in the project's migration history): dunkin_first_tables, dunkin_tabs, look_allow, raw_pulls_and_more, tidy_from_raw, dunkin_more.
+
+## Dec 31, 6:00 PM: everything explored so far, pulled
+
+- Crunchtime: weekly stock counts exist on Saturdays (`ct_counts`, Dec 19 and Dec 26, 94 stores) through `crunchtime-try` + `counts_refresh()`. Recipes answer (4,000 kept raw, not tidied). Vendor prices answer for every market on the site, including other franchisees': the raw rows were removed and that feed is not used. Deliveries received, schedules, budgets and transfers return nothing; the sales forecast is refused for this login.
+- Oracle (kept raw, flattened by `orc_flat(what)`): tender (includes cash), major group, speed of service by store, plus today's sales by store. Sales mix and order channel sales mix are bigger than the 1.5 MB cap and were cut: not usable yet. Discount, over/short, hourly, system sales and processed transactions came back empty at default settings.
+- National DCP: its store list has 105 stores; 94 match Crunchtime's; 12 of our stores are not on that DCP login and 10 of its stores are not in Crunchtime. Item history needs a search per store and category (not read yet). The delivery tracker showed nothing scheduled.
+- `dunkin_extra(p_what)` for the app: tender, groups, speed, counts.
