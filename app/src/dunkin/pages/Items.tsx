@@ -1,19 +1,34 @@
+// Items: what sold, by dollars or by count, for one day or the last seven, with sales by hour.
 import * as React from "react";
 import { Columns } from "@/components/charts";
-import { Card, Page, Seg } from "@/components/kit";
+import { Card, Page, Seg, SubTabs } from "@/components/kit";
 import { k } from "@/lib/format";
-import { count, dayName, hour, money, num } from "@/dunkin/core";
-import { None, Pending, Ranked, Stats, useTab } from "@/dunkin/parts";
+import { H, S, addD, agg, cents, codesArg, count, hour, ids, md, money, num, scopeLabel, useAsk, useS, wd } from "@/dunkin/core";
+import { None, Note, Pending, Ranked, Stats } from "@/dunkin/parts";
+import { byHour, open } from "@/dunkin/pages/Today";
+import { Categories, Paid } from "@/dunkin/pages/Mix";
 
-type D = { day: string | null; stores: number | null; hours?: { hour: number; amount: number; checks: number }[]; items?: { item: string; qty: number; amount: number; stores: number }[]; parts?: { item: string; qty: number; amount: number }[] };
+const TABS = [{ k: "", l: "Items" }, { k: "categories", l: "Categories" }, { k: "paid", l: "How it was paid" }];
+
+type D = { days?: string[]; stores: number | null; all?: { amount: number; qty: number; items: number }; items?: { item: string; qty: number; amount: number; stores: number; by?: number[] }[]; parts?: { item: string; qty: number; amount: number }[] };
 export function Items() {
-  const { d, err } = useTab<D>("items"), [by, setBy] = React.useState("Dollars");
-  if (!d) return <Page title="Items" sub="Read from Crunchtime"><Pending err={err} t="items" /></Page>;
-  const hrs = d.hours || [], checks = hrs.reduce((t, h) => t + Number(h.checks || 0), 0), amt = hrs.reduce((t, h) => t + Number(h.amount || 0), 0), busy = hrs.slice().sort((a, b) => b.amount - a.amount)[0], items = (d.items || []).slice().sort((a, b) => (by === "Dollars" ? b.amount - a.amount : b.qty - a.qty)), parts = d.parts || [];
-  return <Page title="Items" sub={dayName(d.day) + ", read from Crunchtime"}>
-    <Stats items={[["Checks", hrs.length ? num(checks) : "Not in"], ["Average check", checks ? "$" + (amt / checks).toFixed(2) : "Not in"], ["Busiest hour", busy && busy.amount > 0 ? hour(busy.hour) : "Not in"], ["Stores read", num(d.stores)]]} />
-    <Card title="Sales by hour" sub="All stores together, net sales. Tap a bar for its number">{hrs.length ? <Columns height={innerWidth < 640 ? 200 : 240} name="Net sales" values={false} fmt={k} data={hrs.map((h) => ({ l: hour(h.hour, false), t: hour(h.hour) + " to " + hour((h.hour + 1) % 24), v: Math.max(0, Number(h.amount) || 0), f: money(h.amount) + ", " + num(h.checks) + " checks" }))} /> : <None t="Nothing loaded yet." />}</Card>
-    <Card title="Top items" sub={by === "Dollars" ? "By dollars sold" : "By how many were sold"} right={<Seg o={["Dollars", "Count"]} v={by} on={setBy} />}><Ranked wide key={by} word="items" rows={items.map((r) => ({ k: r.item, name: r.item, sub: by === "Dollars" ? num(r.qty) + " sold, " + count(r.stores, "store") : money(r.amount) + ", " + count(r.stores, "store"), t: by === "Dollars" ? money(r.amount) : num(r.qty), v: by === "Dollars" ? r.amount : r.qty }))} /></Card>
-    {parts.length ? <Card title="Most-used add-ons" sub="Lines rung under another item: flavors, sizes, extras"><Ranked wide word="add-ons" rows={parts.map((r) => ({ k: r.item, name: r.item, sub: Number(r.amount) ? money(r.amount) : "No charge", t: num(r.qty), v: r.qty }))} /></Card> : null}
+  useS(); const sub = S.sub === "categories" || S.sub === "paid" ? S.sub : "", tabs = <SubTabs page="items" tabs={TABS} cur={sub} />;
+  if (sub) return <Page title="Items" sub={sub === "paid" ? "How the day was paid. Read from Crunchtime" : "Sales by menu category. Read from Crunchtime"} tabs={tabs}>{sub === "paid" ? <Paid /> : <Categories />}</Page>;
+  return <List tabs={tabs} />;
+}
+function List({ tabs }: { tabs: React.ReactNode }) {
+  useS(); const [per, setPer] = React.useState("Day"), [by, setBy] = React.useState("Dollars"), I = ids(), a = per === "Day" ? S.day : addD(S.day, -6), z = S.day, any = H.itemDays.some((d) => d >= a && d <= z);
+  const q = useAsk<D>("dunkin_items", any ? { p_from: a, p_to: z, p_codes: codesArg() } : null), hq = useAsk<{ rows?: [string, string, number, number, number][] }>("dunkin_hours", H.checks[S.day] ? { p_from: S.day } : null), d = q.d;
+  const head = (S.scope.type === "all" ? "" : scopeLabel() + ". ") + (per === "Day" ? wd(S.day, "long") + ", " + md(S.day) : md(a) + " to " + md(z)) + ". Read from Crunchtime", right = <Seg o={["Day", "7 days"]} v={per} on={setPer} />;
+  if (!any) return <Page title="Items" sub={head} right={right} tabs={tabs}><Card><None t={"Items aren't on file for " + (per === "Day" ? "this day" : "these days") + ". They are on file for " + (H.itemDays.length ? md(H.itemDays[0]) + " to " + md(H.itemDays[H.itemDays.length - 1]) : "no days yet") + "."} /></Card></Page>;
+  if (!d) return <Page title="Items" sub={head} right={right} tabs={tabs}><Pending err={q.err} again={q.again} /></Page>;
+  const days = d.days || [], t = agg(I, a, z), ha = byHour(hq.d, I, 4), hc = byHour(hq.d, I, 3), hs = ha ? open(ha) : [], busy = ha ? hs.slice().sort((x, y) => ha[y] - ha[x])[0] : undefined, tot = d.all?.amount || 0;
+  const items = (d.items || []).slice().sort((x, y) => (by === "Dollars" ? y.amount - x.amount : y.qty - x.qty)), best = (r: { by?: number[] }) => { if (per === "Day" || !r.by || days.length < 2) return ""; const i = r.by.indexOf(Math.max(...r.by)); return days[i] ? "most on " + wd(days[i]) + " " + md(days[i]) : ""; };
+  return <Page title="Items" sub={head} right={right} tabs={tabs}>
+    <Stats items={[["Checks", num(t.tx), per === "Day" ? undefined : days.length + " days"], ["Average check", cents(t.ticket)], ["Busiest hour", busy != null && ha && ha[busy] > 0 ? hour(busy) : "Not in", wd(S.day, "long") + ", " + md(S.day)], ["Stores read", num(d.stores), count(d.all?.items, "item") + " rung"]]} />
+    {per !== "Day" && days.length < 7 ? <Note>Items are on file for {days.length} of these 7 days ({days.map((x) => md(x)).join(", ")}), so the totals cover only those days.</Note> : null}
+    <Card title="Sales by hour" sub={wd(S.day, "long") + ", " + md(S.day) + ". Net sales for the stores in view. Tap a bar for its number"}>{!H.checks[S.day] ? <None t="Sales by hour aren't on file for this day" /> : !ha ? <None t={hq.err || "Loading"} /> : hs.length ? <Columns height={innerWidth < 640 ? 200 : 240} name="Net sales" values={false} fmt={k} data={hs.map((h) => ({ l: hour(h, false), t: hour(h) + " to " + hour((h + 1) % 24), v: Math.max(0, ha[h]), f: money(ha[h]) + ", " + num(hc ? hc[h] : 0) + " checks" }))} /> : <None t="No sales by hour for these stores on this day" />}</Card>
+    <Card title="Top items" sub={by === "Dollars" ? "By dollars sold" : "By how many were sold"} right={<Seg o={["Dollars", "Count"]} v={by} on={setBy} />}><Ranked wide key={by + per} word="items" rows={items.slice(0, 60).map((r) => ({ k: r.item, name: r.item, sub: [by === "Dollars" ? num(r.qty) + " sold" : money(r.amount), tot ? ((100 * r.amount) / tot).toFixed(1) + "% of item sales" : "", count(r.stores, "store"), best(r)].filter(Boolean).join(", "), t: by === "Dollars" ? money(r.amount) : num(r.qty), v: by === "Dollars" ? r.amount : r.qty }))} /></Card>
+    {(d.parts || []).length ? <Card title="Most-used add-ons" sub="Lines rung under another item: flavors, sizes, extras"><Ranked wide word="add-ons" rows={(d.parts || []).map((r) => ({ k: r.item, name: r.item, sub: Number(r.amount) ? money(r.amount) : "No charge", t: num(r.qty), v: r.qty }))} /></Card> : null}
   </Page>;
 }

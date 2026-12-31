@@ -3,14 +3,16 @@ import { Button } from "@/components/ui/button";
 import { R, boot, signOut, useS } from "@/dunkin/core";
 import { Shell } from "@/dunkin/Shell";
 import { SignIn, Splash } from "@/dunkin/SignIn";
-import { Sales } from "@/dunkin/pages/Sales";
+import { Today } from "@/dunkin/pages/Today";
+import { Stores } from "@/dunkin/pages/Stores";
+import { Dcp } from "@/dunkin/pages/Dcp";
 import { Items } from "@/dunkin/pages/Items";
 import { Labor } from "@/dunkin/pages/Labor";
 import { Stock } from "@/dunkin/pages/Stock";
 import { Orders } from "@/dunkin/pages/Orders";
 import { Data } from "@/dunkin/pages/Data";
 
-const P: Record<string, React.ComponentType> = { sales: Sales, items: Items, labor: Labor, stock: Stock, orders: Orders, data: Data };
+const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, dcp: Dcp, items: Items, labor: Labor, stock: Stock, orders: Orders, data: Data };
 boot();
 class Guard extends React.Component<{ children: React.ReactNode }, { e: any }> {
   state = { e: null as any };
@@ -25,6 +27,6 @@ export function App() {
   if (R.err && !R.over) return <Splash err={R.err} onOut={signOut} />;
   if (!R.over) return <Splash />;
   if (!R.over.allowed) return <Splash title="You're signed in" err="Your sign-in hasn't been added to this page yet. Tell Sheel, then reload." onOut={signOut} />;
-  const page = P[S.page] ? S.page : "sales", C = P[page];
-  return <Shell page={page}><Guard key={page}><C /></Guard></Shell>;
+  const page = P[S.page] ? S.page : "today", C = P[page];
+  return <Shell page={page}><Guard key={page + (page === "stores" ? S.sub : "") + S.scope.type + S.scope.value}><C key={page + S.scope.type + S.scope.value} /></Guard></Shell>;
 }
