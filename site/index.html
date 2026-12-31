@@ -1,141 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-system="loopo">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
 <title>Flattop for Dunkin' stores</title>
-<style>
-  :root { --bg:#f6f5f2; --card:#fff; --ink:#1c1b19; --soft:#6b6861; --line:#e6e3dc; --good:#1f7a4d; --goodbg:#e7f3ec; --gray:#f0eee9; --bar:#3d5a80; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#151412; --card:#1f1e1b; --ink:#f1efe9; --soft:#a5a199; --line:#33312c; --good:#6fcf9b; --goodbg:#1d3328; --gray:#2a2824; --bar:#8fb1dd; } }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 960px; margin: 0 auto; padding: 20px 16px 60px; }
-  h1 { font-size: 22px; margin: 0; } h2 { font-size: 17px; margin: 0 0 2px; }
-  .sub { color: var(--soft); font-size: 14px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: 14px; }
-  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
-  @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
-  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
-  .tile b { display:block; font-size: 24px; font-variant-numeric: tabular-nums; } .tile span { color: var(--soft); font-size: 13px; }
-  .row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); align-items: center; }
-  .row:first-of-type { border-top: 0; }
-  .row .n { font-weight: 600; font-variant-numeric: tabular-nums; }
-  .track { grid-column: 1 / -1; height: 6px; background: var(--gray); border-radius: 3px; overflow: hidden; } .track i { display:block; height:100%; background: var(--bar); border-radius: 3px; }
-  .tag { display:inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--gray); color: var(--soft); white-space: nowrap; }
-  .tag.ok { background: var(--goodbg); color: var(--good); }
-  .feed { padding: 12px 0; border-top: 1px solid var(--line); } .feed:first-of-type { border-top: 0; }
-  .feed .top { display:flex; justify-content: space-between; gap: 10px; align-items: baseline; }
-  .chips { margin-top: 6px; display:flex; flex-wrap: wrap; gap: 4px; } .chips code { font-size: 11px; background: var(--gray); color: var(--soft); padding: 1px 6px; border-radius: 6px; }
-  input, button { font: inherit; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); width: 100%; margin-top: 8px; }
-  button { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; cursor: pointer; }
-  button.plain { white-space: nowrap; background: transparent; color: var(--soft); border: 0; width: auto; padding: 6px 0; font-weight: 400; margin: 0; }
-  .head { display:flex; justify-content: space-between; align-items: center; gap: 10px; }
-  #msg { color: var(--soft); font-size: 14px; margin-top: 10px; min-height: 20px; }
-  .tabs { display:flex; gap:6px; overflow-x:auto; margin: 14px -16px 0; padding: 0 16px 4px; scrollbar-width: none; } .tabs::-webkit-scrollbar { display:none; }
-  .tabs button { width:auto; margin:0; padding: 8px 14px; border-radius: 999px; background: var(--card); color: var(--soft); border: 1px solid var(--line); font-weight: 500; white-space: nowrap; }
-  .tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  .cols { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; } @media (max-width: 760px) { .cols { grid-template-columns: 1fr; gap: 0; } }
-  .hours { display:flex; align-items:flex-end; gap:3px; height:140px; margin-top:12px; } .hours div { flex:1; background: var(--bar); border-radius: 3px 3px 0 0; min-height: 1px; }
-  .hx { display:flex; gap:3px; margin-top:4px; } .hx span { flex:1; text-align:center; font-size:10px; color: var(--soft); }
-  .note { color: var(--soft); font-size: 13px; margin-top: 10px; }
-  [hidden] { display: none !important; }
-</style>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="theme-color" content="#f5f5f5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flattop">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://aivtwfnbawtiprbtsgma.supabase.co" crossorigin>
+  <script type="module" crossorigin src="./assets/index-DElLCz8Z.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-i2K9wVXu.css">
 </head>
-<body>
-<main>
-  <div class="head"><div><h1>Flattop for Dunkin' stores</h1><div class="sub" id="when">First look at what Crunchtime gives us</div></div><button class="plain" id="out" hidden>Sign out</button></div>
-
-  <section class="card" id="signin" hidden>
-    <h2>Sign in</h2>
-    <div class="sub">Store numbers are only shown to people who have been added.</div>
-    <input id="email" type="email" autocomplete="email" placeholder="Email">
-    <input id="pass" type="password" autocomplete="current-password" placeholder="Password">
-    <button id="go">Sign in</button>
-    <button class="plain" id="new">First time here? Create your sign-in</button>
-    <div id="msg"></div>
-  </section>
-
-  <section class="card" id="wait" hidden><h2>You're signed in</h2><div class="sub">Your sign-in hasn't been added to this page yet. Tell Sheel, then reload.</div></section>
-
-  <div id="app" hidden>
-    <div class="tabs" id="tabs"></div>
-    <div id="view"></div>
-  </div>
-</main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-const db = supabase.createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb_publishable_jfJnn7N7ROwQ2KJCtqU4ag_K7zyGvAA");
-const $ = (id) => document.getElementById(id), show = (id, on) => { $(id).hidden = !on; };
-const money = (n) => n == null ? "—" : (n < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US");
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const num = (n) => n == null ? "—" : Math.round(Number(n)).toLocaleString("en-US");
-const dayName = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) : "No day loaded yet";
-const TABS = [["sales", "Sales"], ["items", "Items"], ["labor", "Labor"], ["stock", "Stock"], ["orders", "Orders"], ["data", "Data"]];
-const cache = {}, open = {}; let tab = "sales", overview = null;
-const tiles = (list) => { const w = el("div", "tiles"); w.append(...list.map(([b, s]) => { const t = el("div", "tile"); t.append(el("b", "", b), el("span", "", s)); return t; })); return w; };
-const card = (title, sub, ...kids) => { const c = el("section", "card"); c.append(el("h2", "", title)); if (sub) c.append(el("div", "sub", sub)); c.append(...kids.filter(Boolean)); return c; };
-// a ranked list with bars: rows of { name, sub, value text, size }. Shows 10, then all on tap
-function ranked(key, rows, word) {
-  const box = el("div"), top = Math.max(1, ...rows.map((r) => Number(r.size) || 0));
-  const draw = () => { const list = open[key] ? rows : rows.slice(0, 10);
-    box.replaceChildren(...list.map((r) => { const row = el("div", "row"), left = el("div"); left.append(el("div", "", r.name)); if (r.sub) left.append(el("div", "sub", r.sub)); const bar = el("div", "track"), fill = el("i"); fill.style.width = Math.max(0, Number(r.size) || 0) / top * 100 + "%"; bar.append(fill); row.append(left, el("div", "n", r.value), bar); return row; }));
-    if (rows.length > 10) { const m = el("button", "plain", open[key] ? "Show fewer" : "Show all " + rows.length + " " + word); m.onclick = () => { open[key] = !open[key]; draw(); }; box.append(m); }
-    if (!rows.length) box.append(el("div", "note", "Nothing loaded yet.")); };
-  draw(); return box;
-}
-const place = (r) => [r.city, r.state].filter(Boolean).join(", ");
-const VIEWS = {
-  sales(d) { const rows = d.by_store || [], got = rows.filter((r) => r.net != null), net = got.reduce((t, r) => t + Number(r.net), 0), comps = got.reduce((t, r) => t + Number(r.comps || 0), 0);
-    return [tiles([[money(net), "Net sales"], [got.length + " of " + rows.length, "Stores reporting"], [money(got.length ? net / got.length : null), "Average store"], [money(comps), "Comps and discounts"]]),
-      card("Net sales by store", (rows.length - got.length) + " open stores had no sales in Crunchtime for this day", ranked("sales", rows.map((r) => ({ name: r.name || r.code, sub: place(r), value: r.net == null ? "No sales in yet" : money(r.net), size: r.net })), "stores"))]; },
-  items(d) { const hrs = d.hours || [], top = Math.max(1, ...hrs.map((h) => Number(h.amount) || 0)), bars = el("div", "hours"), axis = el("div", "hx"), checks = hrs.reduce((t, h) => t + Number(h.checks || 0), 0), amt = hrs.reduce((t, h) => t + Number(h.amount || 0), 0);
-    hrs.forEach((h) => { const b = el("div"); b.style.height = Math.max(1, Number(h.amount) / top * 100) + "%"; b.title = h.hour + ":00  " + money(h.amount) + "  " + num(h.checks) + " checks"; bars.append(b); axis.append(el("span", "", h.hour % 3 === 0 ? (h.hour % 12 || 12) + (h.hour < 12 ? "a" : "p") : "")); });
-    const busy = hrs.slice().sort((a, b) => b.amount - a.amount)[0];
-    return [tiles([[num(checks), "Checks"], [money(checks ? amt / checks : null), "Average check"], [busy ? (busy.hour % 12 || 12) + (busy.hour < 12 ? " AM" : " PM") : "—", "Busiest hour"], [num(d.stores), "Stores read"]]),
-      card("Sales by hour", "All stores together, net sales", bars, axis),
-      card("Top items", "By dollars sold", ranked("items", (d.items || []).map((r) => ({ name: r.item, sub: num(r.qty) + " sold · " + r.stores + " stores", value: money(r.amount), size: r.amount })), "items")),
-      (d.parts || []).length ? card("Most-used add-ons", "Lines rung under another item: flavors, sizes, extras", ranked("parts", d.parts.map((r) => ({ name: r.item, sub: Number(r.amount) ? money(r.amount) : "No charge", value: num(r.qty), size: r.qty })), "add-ons")) : null].filter(Boolean); },
-  labor(d) { const t = d.total || {}, pct = d.net > 0 ? (100 * t.cost / d.net).toFixed(1) + "%" : "—";
-    return [tiles([[pct, "Labor of net sales"], [money(t.cost), "Labor dollars"], [num(t.hours), "Hours worked"], [num(t.ot), "Overtime hours"]]),
-      card("Labor by store", "Highest share of sales first. " + num(t.stores) + " stores had clock-ins. Shown, not judged: no targets set yet.", ranked("labor", (d.stores || []).map((r) => ({ name: r.name, sub: place(r) + " · " + r.hours + " hours · " + r.people + " people" + (Number(r.ot) ? " · " + r.ot + " overtime" : ""), value: r.pct == null ? money(r.cost) : r.pct + "%", size: r.pct == null ? 0 : r.pct })), "stores")),
-      el("div", "note", "Store totals only. No names or employee numbers are kept.")]; },
-  stock(d) { return [tiles([[money(d.value), "On hand, all stores"], [num(d.stores), "Stores read"], [money(d.stores ? d.value / d.stores : null), "Average store"], [num(d.below) + " of " + num(d.lines), "Lines below zero"]]),
-      el("div", "note", "This is Crunchtime's running stock (deliveries in, sales out), not a count. " + num(d.below) + " lines sit below zero, worth " + money(d.below_value) + ", so treat the totals as rough until counts are in."),
-      card("By category", "Dollars on the shelf, from Crunchtime's running stock", ranked("cat", (d.categories || []).map((r) => ({ name: r.category, sub: r.products + " products", value: money(r.value), size: r.value })), "categories")),
-      card("Biggest products on hand", "Across all stores", ranked("prod", (d.products || []).map((r) => ({ name: r.product, sub: [r.category, num(r.qty) + " " + (r.unit || ""), r.stores + " stores", r.low && r.high && r.high > r.low * 1.02 ? "$" + Number(r.low).toFixed(2) + " to $" + Number(r.high).toFixed(2) + " each" : null].filter(Boolean).join(" · "), value: money(r.value), size: r.value })), "products")),
-      card("By store", "", ranked("stockstore", (d.by_store || []).map((r) => ({ name: r.name, sub: place(r) + " · " + r.products + " products in stock", value: money(r.value), size: r.value })), "stores"))]; },
-  orders(d) { return [tiles([[num(d.orders), "Orders"], [money(d.total), "Order dollars"], [num(d.stores), "Stores ordering"], [d.orders ? Math.round(100 * d.auto / d.orders) + "%" : "—", "Auto orders"]]),
-      card("By vendor", d.from ? "Orders created " + dayName(d.from) + (d.to !== d.from ? " to " + dayName(d.to) : "") + ", read once" : "", ranked("vend", (d.vendors || []).map((r) => ({ name: r.vendor, sub: r.orders + " orders · " + r.stores + " stores", value: money(r.total), size: r.total })), "vendors")),
-      card("By store", "", ranked("ordstore", (d.by_store || []).map((r) => ({ name: r.name, sub: place(r) + " · " + r.orders + " orders", value: money(r.total), size: r.total })), "stores"))]; },
-  data(d) { const box = el("div"); box.append(...(d.feeds || []).map((f) => { const b = el("div", "feed"), topLine = el("div", "top"); topLine.append(el("b", "", f.feed), el("span", "tag" + (f.works ? " ok" : ""), f.works ? "Works" : "Not yet")); const chips = el("div", "chips"); (f.fields || []).forEach((k) => chips.append(el("code", "", k))); b.append(topLine, el("div", "sub", f.note || ""), chips); return b; }));
-    return [card("What Crunchtime gives us", "Read-only. Nothing is ever changed in Crunchtime.", box)]; },
-};
-async function showTab(t) {
-  tab = t; [...$("tabs").children].forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  let d = t === "sales" || t === "data" ? overview : cache[t];
-  if (!d) { $("view").replaceChildren(el("div", "note", "Loading…")); const r = await db.rpc("dunkin_tab", { p_tab: t }); if (r.error || !r.data) { $("view").replaceChildren(el("div", "note", "Couldn't load this. Try again in a minute.")); return; } d = cache[t] = r.data; if (tab !== t) return; }
-  $("view").replaceChildren(...VIEWS[t](d));
-}
-function render(d) {
-  show("signin", false); show("wait", !d.allowed); show("app", !!d.allowed); show("out", true);
-  if (!d.allowed) return; overview = d;
-  $("when").textContent = dayName(d.day) + " · read from Crunchtime";
-  $("tabs").replaceChildren(...TABS.map(([k, name]) => { const b = el("button", "", name); b.dataset.t = k; b.onclick = () => showTab(k); return b; }));
-  showTab(tab);
-}
-async function load() {
-  const { data: s } = await db.auth.getSession();
-  if (!s.session) { show("signin", true); show("app", false); show("wait", false); show("out", false); return; }
-  const { data, error } = await db.rpc("dunkin_overview");
-  if (error) { show("signin", true); $("msg").textContent = "Couldn't load. Try again in a minute."; return; }
-  render(data);
-}
-const creds = () => ({ email: $("email").value.trim(), password: $("pass").value });
-$("go").onclick = async () => { $("msg").textContent = "Signing in…"; const { error } = await db.auth.signInWithPassword(creds()); $("msg").textContent = error ? "That email and password didn't work." : ""; if (!error) load(); };
-$("new").onclick = async () => { const c = creds(); if (!c.email || c.password.length < 10) { $("msg").textContent = "Type your email and a password of 10 or more characters, then tap this again."; return; } const { error } = await db.auth.signUp({ ...c, options: { emailRedirectTo: location.origin } }); $("msg").textContent = error ? "Couldn't create it. Try again in a minute." : "Check your email for a confirmation link, then sign in here."; };
-$("out").onclick = async () => { await db.auth.signOut(); load(); };
-load();
-</script>
-</body>
+<body><div id="root"></div></body>
 </html>
