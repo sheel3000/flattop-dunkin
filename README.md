@@ -50,3 +50,9 @@ The page is now a React app in `app/`, built on Flattop's own shell and Ingot co
 - Work on it: `cd app && npm install && npm run dev`. Check it: `npx tsc --noEmit -p . && npx vite build`.
 - `site/` holds the built files that are live, plus `netlify.toml`. To publish: build, copy `app/dist/*` over `site/` (keep `netlify.toml`), deploy `site/` to the Netlify site above.
 - No sample numbers anywhere: what is not loaded says so. No targets are set, so nothing is colored red or green as a judgment.
+
+## Dec 31, 4:50 PM: sample pulls
+
+- Oracle, Order Channel Sales and Operations (report 15): opening it runs four POSTs to /reports/v1/reports/generate/15/{id} (allowed by name in the reader: it runs a report, changes nothing). The main answer is JSON with the whole table (order channel, location, revenue center; net sales, checks, average check, share of total), about 233 rows for the most recent business day, all locations. Give the page about 30 seconds.
+- National DCP, /invoices: a plain table, 213 rows for the first store: Profit Center, Invoice #, PO Number, Order #, Order Type (Std Order Shipment, OS&D Credit, Debit Memo Request, Credit Memo Request), Invoice Date, Desc, Amount, Due, Payment and check date.
+- National DCP, picking another store posts to /api/changepc, which the reader stops (the word "change"). It only changes which store the session shows. Allow it by name before reading other stores or item history.
