@@ -12,7 +12,7 @@ First look, Dec 31, 2026. Everything is read-only: nothing is ever changed in Cr
 Works: stores (115, 108 open; IL and IN mostly), vendors (30), sales totals by day, sales by daypart, items sold check by check, stock on hand, orders and bills, clock-ins and hours.
 Not yet: stock counts, deliveries received and schedules (nothing came back at the stores tried; may be the date or a missing permission), sales forecast (refused: the login is not linked to the stores for that feed).
 
-Dec 30: 104 of 108 open stores had sales, $343,349 net. Gross minus net equals sales tax. Over/short and bank deposits look unfilled in Crunchtime, so the page leaves them out.
+Gross minus net equals sales tax. Over/short and bank deposits look unfilled in Crunchtime, so the page leaves them out.
 
 ## Rules
 
@@ -43,3 +43,10 @@ Daily pull on a timer; replace the one-off test word on the two functions with a
 - Oracle: Kernel re-signed in on request (`site-look` mode relogin; Sheel said yes) and looks now save the refreshed session back (`save: true`). The report library is in `docs/oracle_reports.md`: 420 reports, 262 open to this login. Worth pulling first: Order Channel Sales and Operations, Income Audit by Tender / Discount / Major Group, Speed of Service, No Sale Transactions, NEW HOURLY SALES, Menu Item Waste, Over/Short Report.
 - National DCP: My NDCP draws its tool in a frame served by ndcp-zend.natdcp.com (opens after /MyNDCP has loaded). Pages: /orderguides, /orders/tracking, /orders/inquiry (Order #, PO Number, Order Date, Type, Ship Via, Ship Date, Order Amount, Order Status), /invoices (Invoice #, Profit Center, PO Number, Order Type, Invoice Date, Desc, Amount, Due, Payment, Check, Check Date; filters for paid/unpaid and credit memos), /itemhistory (by category, item and ship dates), /catalog (about 60 categories). 105 stores in its picker. Not in Crunchtime: paid/unpaid and check details, credit memos, item purchase history by ship date, the catalog.
 - Never opened: order guides' ordering buttons, cart, checkout, payment. The reader refuses them.
+## The app (Dec 31, evening)
+
+The page is now a React app in `app/`, built on Flattop's own shell and Ingot components (sidebar on a laptop, bottom tabs and a More sheet on a phone, the same cards, bars, fonts and colors). Pages: Sales, Items, Labor, Stock (Categories, Products, Stores), Orders, Data. Tapping a store opens everything on file for it. It reads the same two database calls as before (`dunkin_overview`, `dunkin_tab`) and writes nothing.
+
+- Work on it: `cd app && npm install && npm run dev`. Check it: `npx tsc --noEmit -p . && npx vite build`.
+- `site/` holds the built files that are live, plus `netlify.toml`. To publish: build, copy `app/dist/*` over `site/` (keep `netlify.toml`), deploy `site/` to the Netlify site above.
+- No sample numbers anywhere: what is not loaded says so. No targets are set, so nothing is colored red or green as a judgment.

@@ -1,0 +1,30 @@
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { R, boot, signOut, useS } from "@/dunkin/core";
+import { Shell } from "@/dunkin/Shell";
+import { SignIn, Splash } from "@/dunkin/SignIn";
+import { Sales } from "@/dunkin/pages/Sales";
+import { Items } from "@/dunkin/pages/Items";
+import { Labor } from "@/dunkin/pages/Labor";
+import { Stock } from "@/dunkin/pages/Stock";
+import { Orders } from "@/dunkin/pages/Orders";
+import { Data } from "@/dunkin/pages/Data";
+
+const P: Record<string, React.ComponentType> = { sales: Sales, items: Items, labor: Labor, stock: Stock, orders: Orders, data: Data };
+boot();
+class Guard extends React.Component<{ children: React.ReactNode }, { e: any }> {
+  state = { e: null as any };
+  static getDerivedStateFromError(e: any) { return { e }; }
+  render() { return this.state.e ? <div className="mx-auto flex max-w-[520px] flex-col items-start gap-4 px-6 py-20"><h1 className="text-[21px] font-medium text-foreground">This page couldn't be drawn</h1><p className="text-[15px]">The other pages still work. Try another page, or reload this one.</p><Button onClick={() => location.reload()}>Reload</Button><p className="text-[14px] text-muted-foreground">{String(this.state.e?.message || this.state.e)}</p></div> : this.props.children; }
+}
+export function App() {
+  const S = useS();
+  React.useLayoutEffect(() => { document.documentElement.dataset.theme = S.dark ? "dark" : "light"; }, [S.dark]);
+  if (!R.ready) return <Splash />;
+  if (!R.user) return <SignIn />;
+  if (R.err && !R.over) return <Splash err={R.err} onOut={signOut} />;
+  if (!R.over) return <Splash />;
+  if (!R.over.allowed) return <Splash title="You're signed in" err="Your sign-in hasn't been added to this page yet. Tell Sheel, then reload." onOut={signOut} />;
+  const page = P[S.page] ? S.page : "sales", C = P[page];
+  return <Shell page={page}><Guard key={page}><C /></Guard></Shell>;
+}
