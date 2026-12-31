@@ -1,20 +1,20 @@
-// Sign-in, the two database reads the pages use, and the little bit of state the shell keeps. Read-only: nothing here writes anything.
-import { useSyncExternalStore } from "react";
+// Sign-in, the database reads the pages use, the days and stores added up for them, and the little bit of state the shell keeps. Read-only: nothing here writes anything.
+import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { host } from "@/lib/host";
 
 const db = createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb_publishable_jfJnn7N7ROwQ2KJCtqU4ag_K7zyGvAA");
 
-export type StoreDay = { code: string; name: string; city: string | null; state: string | null; net: number | null; voids: number | null; void_count: number | null; comps: number | null };
+export type Store = { code: string; name: string; city: string | null; state: string | null; /** the street part of the name */ short: string; /** the store number in front of it */ no: string };
 export type Feed = { feed: string; works: boolean; note: string | null; fields: string[] | null };
-export type Overview = { allowed: boolean; day: string | null; stores?: { all: number; active: number; states: Record<string, number> }; by_store?: StoreDay[]; feeds?: Feed[]; pulled?: string | null };
-export type TabName = "items" | "labor" | "stock" | "orders";
+export type History = { allowed: boolean; stores?: { code: string; name: string; city: string | null; state: string | null }[]; in_crunchtime?: { all: number; active: number }; sales?: any[][]; labor?: any[][]; checks?: any[][]; item_days?: { day: string; stores: number }[]; feeds?: Feed[]; pulled?: string | null };
+export type Scope = { type: "all" | "state"; value: string | null };
 
 /** What came back from the database. Nothing is made up here: a number that is not loaded stays missing */
-export const R = { ready: false, user: null as { email: string } | null, over: null as Overview | null, err: "", busy: 0, tabs: {} as Record<string, any>, tabErr: {} as Record<string, string> };
-type State = { page: string; sub: string; peek: string | null; dark: boolean; info: { t: string; b: string[] } | null };
-const parse = () => { const m = /^#\/([a-z]+)(?:\/([^/?#]+))?/.exec(location.hash); return { page: m ? m[1] : "sales", sub: m && m[2] ? decodeURIComponent(m[2]) : "" }; };
-export const S: State = { ...parse(), peek: null, dark: false, info: null };
+export const R = { ready: false, user: null as { email: string } | null, over: null as History | null, err: "", busy: 0 };
+type State = { page: string; sub: string; peek: string | null; dark: boolean; info: { t: string; b: string[] } | null; day: string; scope: Scope };
+const parse = () => { const m = /^#\/([a-z]+)(?:\/([^/?#]+))?/.exec(location.hash); return { page: m ? (m[1] === "sales" ? "today" : m[1]) : "today", sub: m && m[2] ? decodeURIComponent(m[2]) : "" }; };
+export const S: State = { ...parse(), peek: null, dark: false, info: null, day: "", scope: { type: "all", value: null } };
 try { S.dark = localStorage.getItem("ft-dark") === "1"; } catch { /* starts light */ }
 
 let v = 0; const subs = new Set<() => void>();
@@ -26,21 +26,72 @@ export const go = (page: string, sub?: string) => { const h = "#/" + page + (sub
 export const setDark = (d: boolean) => { try { localStorage.setItem("ft-dark", d ? "1" : "0"); } catch { /* only this visit */ } set({ dark: d }); };
 Object.assign(host, { go, set, dark: () => S.dark });
 
-const forget = () => { R.over = null; R.err = ""; R.tabs = {}; R.tabErr = {}; asked = {}; };
+// ---- days
+const DT = (d: string) => new Date(d + "T12:00:00Z");
+export const addD = (d: string, n: number) => { const x = DT(d); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+export const monday = (d: string) => addD(d, -((DT(d).getUTCDay() + 6) % 7));
+export const range = (a: string, n: number) => Array.from({ length: Math.max(0, n) }, (_, i) => addD(a, i));
+export const between = (a: string, z: string) => range(a, Math.round((DT(z).getTime() - DT(a).getTime()) / 864e5) + 1);
+export const fmtD = (d: string, o: Intl.DateTimeFormatOptions) => DT(d).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
+export const wd = (d: string, l: "short" | "long" = "short") => fmtD(d, { weekday: l }), md = (d: string) => fmtD(d, { month: "short", day: "numeric" });
+
+// ---- every store and every loaded day, kept so any day, week or group of stores can be added up here
+type Day<T> = Record<string, Record<string, T>>;
+export const H = { stores: [] as Store[], by: {} as Record<string, Store>, /** [net, gross, voids, void count, comps] */ sales: {} as Day<number[]>, /** [hours, overtime hours, dollars, people, punches still open] */ labor: {} as Day<number[]>, /** [checks, dollars] */ checks: {} as Day<number[]>, days: [] as string[], itemDays: [] as string[], FROM: "", LATEST: "" };
+function build(d: History) {
+  H.stores = (d.stores || []).map((s) => { const m = /^\s*(\d+)\s*-\s*(.+)$/.exec(s.name || ""); return { ...s, name: s.name || s.code, short: m ? m[2] : s.name || s.code, no: m ? m[1] : "" }; });
+  H.by = Object.fromEntries(H.stores.map((s) => [s.code, s]));
+  const fill = (rows: any[][] | undefined): Day<number[]> => { const o: Day<number[]> = {}; for (const r of rows || []) if (H.by[r[0]]) (o[r[1]] ||= {})[r[0]] = r.slice(2).map((x) => Number(x) || 0); return o; };
+  H.sales = fill(d.sales); H.labor = fill(d.labor); H.checks = fill(d.checks);
+  H.days = Object.keys(H.sales).sort(); H.FROM = H.days[0] || ""; H.LATEST = H.days[H.days.length - 1] || "";
+  H.itemDays = (d.item_days || []).map((x) => x.day).sort();
+  if (!S.day || !H.sales[S.day]) S.day = H.LATEST;
+}
+export type Agg = { /** days in the stretch with sales on file */ days: number; /** stores with sales on file in it */ stores: number; net: number; gross: number; comps: number; voids: number; voidN: number; /** labor, when every one of those days has clock-ins on file */ cost: number | null; hours: number | null; ot: number | null; people: number | null; open: number | null; pct: number | null; /** sales for each labor hour */ perHour: number | null; laborStores: number; /** checks, when every one of those days has them on file */ tx: number | null; ticket: number | null; compPct: number | null };
+/** One stretch of days for some stores. A part that isn't on file for the whole stretch comes back missing, never as a smaller number */
+export function agg(codes: string[], a: string, z = a): Agg {
+  let net = 0, gross = 0, comps = 0, voids = 0, voidN = 0, days = 0, cost = 0, hours = 0, ot = 0, people = 0, open = 0, lnet = 0, tx = 0, txAmt = 0, lOk = true, cOk = true; const seen = new Set<string>(), lSeen = new Set<string>();
+  for (const d of between(a, z)) { const s = H.sales[d]; if (!s) continue; days++; const l = H.labor[d], c = H.checks[d]; if (!l) lOk = false; if (!c) cOk = false;
+    for (const id of codes) { const x = s[id]; if (x) { net += x[0]; gross += x[1]; voids += x[2]; voidN += x[3]; comps += x[4]; seen.add(id); } const y = l && l[id]; if (y) { hours += y[0]; ot += y[1]; cost += y[2]; people += y[3]; open += y[4]; lSeen.add(id); if (x) lnet += x[0]; } const q = c && c[id]; if (q) { tx += q[0]; txAmt += q[1]; } } }
+  const L = days > 0 && lOk, C = days > 0 && cOk && tx > 0;
+  return { days, stores: seen.size, net, gross, comps, voids, voidN, cost: L ? cost : null, hours: L ? hours : null, ot: L ? ot : null, people: L ? people : null, open: L ? open : null, pct: L && lnet > 0 ? (100 * cost) / lnet : null, perHour: L && hours > 0 ? lnet / hours : null, laborStores: lSeen.size, tx: C ? tx : null, ticket: C ? txAmt / tx : null, compPct: net > 0 ? (100 * comps) / net : null };
+}
+/** Percent up or down on the same days a week before, counting only stores with a number on both. Missing unless both sides are on file */
+export function versus(codes: string[], a: string, z = a, what: "net" | "tx" = "net", back = 7): number | null {
+  const T = what === "net" ? H.sales : H.checks; let now = 0, was = 0, any = false;
+  for (const d of between(a, z)) { const s = T[d]; if (!s) { if (H.sales[d]) return null; continue; } const p = T[addD(d, -back)]; if (!p) return null; any = true; for (const id of codes) if (s[id] && p[id]) { now += s[id][0]; was += p[id][0]; } }
+  return any && was > 0 ? (now / was - 1) * 100 : null;
+}
+/** The same stretch a week before, only when all of it is on file */
+export function before(codes: string[], a: string, z = a, back = 7): Agg | null { const A = addD(a, -back), Z = addD(z, -back); return between(a, z).every((d) => !H.sales[d] || !!H.sales[addD(d, -back)]) && between(A, Z).some((d) => !!H.sales[d]) ? agg(codes, A, Z) : null; }
+export const scoped = (): Store[] => (S.scope.type === "state" ? H.stores.filter((s) => (s.state || "No state") === S.scope.value) : H.stores);
+export const ids = () => scoped().map((s) => s.code);
+/** What a database read is told: nothing for every store, or the stores in view */
+export const codesArg = (): string[] | null => (S.scope.type === "all" ? null : ids());
+export const states = () => Array.from(new Set(H.stores.map((s) => s.state || "No state"))).sort();
+export const STATE: Record<string, string> = { IL: "Illinois", IN: "Indiana", MI: "Michigan", WI: "Wisconsin", MO: "Missouri", OH: "Ohio", IA: "Iowa", KY: "Kentucky" };
+export const scopeLabel = (s: Scope = S.scope) => (s.type === "all" ? "All stores" : STATE[s.value || ""] || s.value || "");
+
+const forget = () => { R.over = null; R.err = ""; got = {}; bad = {}; sent = {}; };
 async function load() {
   R.busy++; R.err = ""; notify();
-  try { const { data, error } = await db.rpc("dunkin_overview"); if (error || !data) R.err = "Couldn't load. Try again in a minute."; else R.over = data as Overview; }
+  try { const { data, error } = await db.rpc("dunkin_history"); if (error || !data) R.err = "Couldn't load. Try again in a minute."; else { if ((data as History).allowed) build(data as History); R.over = data as History; } }
   catch { R.err = "Couldn't load. Check your connection and try again."; }
   R.busy--; notify();
 }
-let asked: Record<string, boolean> = {};
-/** One read per section, the first time it is opened */
-export function loadTab(t: TabName) {
-  if (asked[t] || !R.over?.allowed) return; asked[t] = true; R.busy++; delete R.tabErr[t]; notify();
-  const fail = () => { R.tabErr[t] = "Couldn't load this. Try again in a minute."; };
-  db.rpc("dunkin_tab", { p_tab: t }).then(({ data, error }) => { if (error || !data) fail(); else R.tabs[t] = data; }, fail).then(() => { R.busy--; notify(); });
+let got: Record<string, any> = {}, bad: Record<string, string> = {}, sent: Record<string, boolean> = {};
+/** One read per question, the first time it is on screen. The answer is kept for the visit */
+function fetchOnce(key: string, fn: string, args: Record<string, any>) {
+  if (sent[key] || !R.over?.allowed) return; sent[key] = true; R.busy++; delete bad[key]; notify();
+  const fail = () => { bad[key] = "Couldn't load this. Try again in a minute."; };
+  db.rpc(fn, args).then(({ data, error }) => { if (error || !data || (data as any).allowed === false) fail(); else got[key] = data; }, fail).then(() => { R.busy--; notify(); });
 }
-export const retryTab = (t: TabName) => { asked[t] = false; loadTab(t); };
+/** Ask the database a question from a page. No args means nothing to ask yet */
+export function useAsk<T = any>(fn: string, args: Record<string, any> | null): { d: T | null; err: string; again: () => void } {
+  useS(); const key = args ? fn + JSON.stringify(args) : "";
+  useEffect(() => { if (args) fetchOnce(key, fn, args); });
+  return { d: (key && (got[key] as T)) || null, err: (key && bad[key]) || "", again: () => { sent[key] = false; if (args) fetchOnce(key, fn, args); } };
+}
 export function boot() {
   db.auth.getSession().then(({ data }) => { const u = data.session?.user; if (u) { R.user = { email: u.email || "" }; load(); } R.ready = true; notify(); }, () => { R.ready = true; notify(); });
   // a sign-in from the confirmation link in the email arrives here
@@ -69,3 +120,10 @@ export const hour = (h: number, long = true) => (h % 12 || 12) + (long ? (h < 12
 /** "1 order", "2 orders" */
 export const count = (n: number | null | undefined, w: string) => num(n) + " " + w + (Number(n) === 1 ? "" : "s");
 export const place = (r: { city?: string | null; state?: string | null }) => [r.city, r.state].filter(Boolean).join(", ");
+export const p1 = (n: number | null | undefined) => (n == null ? "Not in" : Number(n).toFixed(1) + "%");
+export const hrs = (n: number | null | undefined) => (n == null ? "Not in" : Number(n) >= 100 ? Math.round(Number(n)).toLocaleString("en-US") : (Math.round(Number(n) * 10) / 10).toLocaleString("en-US"));
+export const cents = (n: number | null | undefined) => (n == null ? "Not in" : "$" + Number(n).toFixed(2));
+/** "+4.2%" */
+export const chg = (n: number) => (Math.abs(n) < 0.05 ? "0.0%" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1) + "%");
+/** "Naperville, IL", then the store number when there is one */
+export const where = (s: Store) => [place(s), s.no ? "#" + s.no : ""].filter(Boolean).join(", ");
