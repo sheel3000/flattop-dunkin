@@ -167,7 +167,7 @@ export function Planner({ store, week, got, before: before0 }: { store: Store; w
         <span role="status" className="text-[14px] text-muted-foreground max-sm:order-last max-sm:w-full">{usualSaid || status}</span>
         <UndoButton on={w.undo} off={!w.canUndo} /><RedoButton on={w.redo} off={!w.canRedo} />
         <Button variant="outline" size="sm" className="h-10" onClick={() => setRosterOpen(true)} data-roster><Icon name="user" className="max-sm:hidden" />Roster</Button>
-        <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="h-10" data-more>Week<Icon name="chevron-down" /></Button></DropdownMenuTrigger><DropdownMenuContent className="min-w-[240px]">
+        <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="h-10" data-more>More<Icon name="chevron-down" /></Button></DropdownMenuTrigger><DropdownMenuContent className="min-w-[240px]">
           <DropdownMenuItem disabled={!last} onSelect={copyLast}><Icon name="calendar" />Copy last week</DropdownMenuItem>
           <DropdownMenuItem disabled={!usualWeek.length} onSelect={startUsual}><Icon name="calendar-check" />Start from the usual week</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setTimeout(() => setPaste(""), 0)}><Icon name="copy" />Paste a sheet</DropdownMenuItem>
