@@ -14,12 +14,18 @@ import { oclock } from "@/dunkin/pages/SoFar";
 import { open } from "@/dunkin/pages/Today";
 import { Years } from "@/dunkin/pages/Years";
 import { OrderTab } from "@/dunkin/pages/Order";
+import { MonthsView } from "@/dunkin/pages/Months";
 
 const TABS = [{ k: "table", l: "Table" }, { k: "days", l: "Over time" }, { k: "compare", l: "Compare" }, { k: "order", l: "How people order" }, { k: "years", l: "Years" }];
 export function Stores() {
   useS(); const sub = S.sub; if (H.by[sub]) return <StoreView id={sub} />;
   const cur = sub === "compare" || sub === "days" || sub === "years" || sub === "order" ? sub : "table";
-  return <Page title="Stores" sub={cur === "order" ? "How each store's checks were rung, by month. Read from Oracle" : (cur === "years" ? "Each month's sales next to the same month a year before" : cur === "table" ? wd(S.day, "long") + ", " + mdY(S.day) : cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked" : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day)) + ". Read from Crunchtime"} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "order" ? <OrderTab /> : cur === "years" ? <Years /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <StoreTable start="Day" />}</Page>;
+  return <Page title="Stores" sub={cur === "order" ? "How each store's checks were rung, by month. Read from Oracle" : cur === "years" ? "Each month next to the same month a year before. Oracle's monthly totals first, then Crunchtime's days on file" : (cur === "table" ? wd(S.day, "long") + ", " + mdY(S.day) : cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked" : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day)) + ". Read from Crunchtime"} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "order" ? <OrderTab /> : cur === "years" ? <YearsTab /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <StoreTable start="Day" />}</Page>;
+}
+/** Years: Oracle's 24 whole months first (the seasonal question), or Crunchtime's days on file held against the same dates a year before */
+function YearsTab() {
+  const [v, setV] = React.useState("Month by month");
+  return <><div className="flex flex-wrap items-center gap-x-3 gap-y-1"><Seg o={["Month by month", "Same dates"]} v={v} on={setV} /><span className="text-[14px] text-muted-foreground">{v === "Month by month" ? "Whole months from Oracle, two years" : "The days on file in Crunchtime, against the same dates a year before"}</span></div>{v === "Month by month" ? <MonthsView /> : <Years />}</>;
 }
 type HM = "Sales" | "Labor" | "Checks";
 /** The two weeks on file: a line for the stores in view, then every store against every day */

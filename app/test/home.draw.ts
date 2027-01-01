@@ -5,7 +5,8 @@
 //
 // The folder holds: dunkin_history.json, dunkin_me.json, dunkin_worth.json, donuts.json (dunkin_worth_more),
 // dunkin_food_months.json, dunkin_food_stores.json and dunkin_food_<store>.json, dunkin_prices.json and
-// dunkin_prices_<store>.json, kitchen.json (dunkin_orc_kitchen). A missing file reads as "did not load".
+// dunkin_prices_<store>.json, kitchen.json (dunkin_orc_kitchen), dunkin_orc_store_months.json (every store; a store's page gets
+// its own rows) and dunkin_orc_month_order_type.json. A missing file reads as "did not load".
 // It also checks the order of the reads: the short list first, and the bills only on the screens that show them.
 //
 // Run, from the repo: (cd app && npm run build) && NODE_PATH=$(npm root -g) npx tsx app/test/home.draw.ts <answers folder> <pictures folder> [store code ...]
@@ -38,6 +39,9 @@ function answer(fn: string, body: any): unknown {
   if (fn === "dunkin_prices") return body?.p_store ? read("dunkin_prices_" + body.p_store) : read("dunkin_prices");
   if (fn === "dunkin_orc_kitchen") return read("kitchen");
   if (fn === "dunkin_food") return body?.p_store ? read("dunkin_food_" + body.p_store) : read("dunkin_food_" + body?.p_what) || read("dunkin_food");
+  // Oracle's store months: the one saved answer holds every store; a store's own question gets only its rows, as the function gives it
+  if (fn === "dunkin_orc_store_months") { const a = read(fn) as any; return a && body?.p_code ? { ...a, store: body.p_code, rows: (a.rows || []).filter((r: any[]) => r[0] === body.p_code) } : a; }
+  if (fn === "dunkin_orc_month") return read("dunkin_orc_month_" + body?.p_kind);
   return read(fn);
 }
 async function open(look: Look, hash: string) {
@@ -120,7 +124,7 @@ async function run(look: Look) {
   const back = o.page.getByRole("button", { name: /Previous day|day before/i }).first(); if (await back.count()) { await back.click(); await sleep(1500); await o.shot("06c-home-day-before"); }
   await o.ctx.close();
   let n = 7;
-  for (const code of STORES) { o = await open(look, "#/store/" + code); await o.has("Worth a look here"); await o.has(/Time on the kitchen screen/); await sleep(2200); if (o.most() > 1) problems.push("store " + code + " " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); t = await o.shot(String(n++).padStart(2, "0") + "-store-" + code); want(t, "store " + code + " " + look.name, ["Sales", "Checks and average check", "Labor", "Food cost", "Vendor prices that stepped", "Cash, voids and comps", "Store totals only"]); await o.ctx.close(); }
+  for (const code of STORES) { o = await open(look, "#/store/" + code); await o.has("Worth a look here"); await o.has(/Time on the kitchen screen/); await o.has("How people order"); await sleep(2600); if (o.most() > 1) problems.push("store " + code + " " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); t = await o.shot(String(n++).padStart(2, "0") + "-store-" + code); want(t, "store " + code + " " + look.name, ["Sales", "Checks and average check", "Labor", "Food cost", "Vendor prices that stepped", "Cash, voids and comps", "Store totals only", "Month by month", "How people order"]); await o.ctx.close(); }
 }
 
 fs.mkdirSync(OUT, { recursive: true });
