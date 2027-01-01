@@ -5,7 +5,7 @@ import { Card, Key, Page, Pager, Seg, SubTabs } from "@/components/kit";
 import { k } from "@/lib/format";
 import { soft } from "@/components/ui/chart-kit";
 import { BLUE } from "@/lib/palette";
-import { H, S, count, fmtD, md, money, num, set, useAsk, useS, wd, where } from "@/dunkin/core";
+import { H, S, count, fmtD, md, mdY, money, num, set, useAsk, useS, wd, where } from "@/dunkin/core";
 import { Find, None, NotLoaded, Note, Only, Ranked, Shade, SortTable, Stats, Wait, shade, tiny, type TC } from "@/dunkin/parts";
 import { readAt } from "@/dunkin/pages/Dcp";
 
@@ -95,7 +95,7 @@ const DSC: TC<NonNullable<DayD["stores"]>[number]>[] = [{ k: "total", l: "Billed
 const DPC: TC<NonNullable<DayD["products"]>[number]>[] = [{ k: "total", l: "Billed", get: (r) => r.total, fmt: (v) => money(v), phone: true }, { k: "units", l: "Pieces", get: (r) => r.units, fmt: (v) => num(v), phone: true }, { k: "stores", l: "Stores", get: (r) => r.stores, fmt: (v) => num(v) }];
 /** One day of donut orders. Follows the day picker */
 function ByDay() {
-  const q = useAsk<DayD>("dunkin_donuts", S.day ? { p_what: "day", p_store: null, p_day: S.day } : null), d = q.d, name = wd(S.day, "long") + ", " + md(S.day);
+  const q = useAsk<DayD>("dunkin_donuts", S.day ? { p_what: "day", p_store: null, p_day: S.day } : null), d = q.d, name = wd(S.day, "long") + ", " + mdY(S.day);
   if (!d && !q.err) return <Wait h={320} />;
   if (!d) return <NotLoaded title="Donuts by day" what="The day's donut orders couldn't be read just now. This page will try again by itself in a minute." />;
   if (!d.has_day) return <><div className="flex flex-wrap items-center gap-2"><Only t={d.first_day && d.last_day ? "Only has " + md(d.first_day) + " to " + md(d.last_day) : "No days on file"} /></div><Card><None t={"No donut orders on file for " + name + "."} /></Card></>;
@@ -214,7 +214,7 @@ function Prices() {
 }
 export function Donuts() {
   useS(); const sub = TABS.some((t) => t.k === S.sub) ? S.sub : "", needs = sub === "" || sub === "stores" || sub === "products", q = useAsk<Over>("dunkin_donuts", needs ? { p_what: "overview", p_store: null, p_day: null } : null), d = q.d, tabs = <SubTabs page="donuts" tabs={TABS} cur={sub} />, head = SUB + (S.scope.type === "all" ? "" : ". All stores on Supplyit together: this isn't split by state"), tag = <Only t="Not by the day picker" />;
-  if (sub === "day") return <Page title="Donuts" sub={wd(S.day, "long") + ", " + md(S.day) + ". " + head} tabs={tabs}><ByDay /></Page>;
+  if (sub === "day") return <Page title="Donuts" sub={wd(S.day, "long") + ", " + mdY(S.day) + ". " + head} tabs={tabs}><ByDay /></Page>;
   if (sub === "rung") return <Page title="Donuts" sub={head} right={tag} tabs={tabs}><SellThrough /></Page>;
   if (sub === "prices") return <Page title="Donuts" sub={head} right={tag} tabs={tabs}><Prices /></Page>;
   if (!d && !q.err) return <Page title="Donuts" sub={head} tabs={tabs}><Wait h={320} /></Page>;
