@@ -50,6 +50,7 @@ function answer(fn: string, body: any): unknown {
   if (fn === "dunkin_orc_store_months") { const a = read(fn) as any; return a && body?.p_code ? { ...a, store: body.p_code, rows: (a.rows || []).filter((r: any[]) => r[0] === body.p_code) } : a; }
   if (fn === "dunkin_orc_month") return read("dunkin_orc_month_" + body?.p_kind);
   // Crunchtime's months for a store's page: dunkin_years_months_<store>.json
+  if (fn === "dunkin_use") return read("dunkin_use" + (body?.p_store ? "_" + body.p_store : "")) || { allowed: true, none: true };   // no saved answer: the card is left out
   if (fn === "dunkin_years") return read("dunkin_years_" + body?.p_what + (body?.p_store ? "_" + body.p_store : ""));
   // questions to ask: how many are open for Home, the whole list for a store's page. No file: none on file
   if (fn === "dunkin_questions") { const a = read(fn) as any, n = (x: string) => (a?.rows || []).filter((q: any) => !q.away && q.state === x).length; return body?.p_what === "count" ? { allowed: true, open: n("open"), asked: n("asked"), answered: n("answered") } : a || { allowed: true, rows: [], labor: {}, from: null, to: null }; }

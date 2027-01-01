@@ -88,8 +88,10 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
   only where a split by store is wanted; the group's mix by month comes from the all-stores answer below.
 - On file by store: adjustments (voids, manager voids, returns, cancels, error corrects) for December 2026, every store that traded: 107
   requests, about 9 seconds each, 10 or so in a look. Checked against Crunchtime's voids for the month: within 1% for the group, most
-  stores to the dollar. Oracle gives voids and returns as minus dollars, cancels and error corrects as plus dollars. Order types and
-  tenders by store are on file for part of the stores only.
+  stores to the dollar. Oracle gives voids and returns as minus dollars, cancels and error corrects as plus dollars. Order types by
+  store are on file for November and December 2026, every store that traded, and each store-month equals that store's net and checks
+  from the Order Channel report (tenders by store for part of the stores only). Read through `orc_night_add`, seven stores a look and
+  five in the first look after a sign-in, which is the slow one.
 
 ### Daily Operations, all stores together for a month : the group's order types and tenders, LOADED (24 months)
 
@@ -263,11 +265,21 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
   are within a dollar of Crunchtime.
 - The database sends its outgoing calls in batches and waits for the slowest: a long call of another job can delay the first step by a
   minute or two. That is why the steps start each other.
-- **Oracle's hours by job are not usable as hours worked.** For Dec 31 they are about twice Crunchtime's. The whole difference sits in job
-  codes with no hourly pay in Oracle (names ending in S or NC, and Franchisee), in blocks of 23.98 hours a person: a clock nobody stops.
-  Those hours do not reach Crunchtime at all: leave those codes out and Oracle's hours equal Crunchtime's within a quarter of one percent
-  for the group on Dec 31, and exactly for the one store read by job on Dec 30. Overtime is not the same in the two (Oracle has far
-  more). So hours, overtime and labor cost come from Crunchtime only; The counter shows them that way and no longer lists jobs.
-  A full 23.98-hour block that IS in Crunchtime therefore belongs to a job with hourly pay; which one is not on file by store.
+- **Oracle's hours by job are not usable as hours worked.** For Dec 31 they are about twice Crunchtime's. The difference sits in job codes
+  that are not paid by the hour (names ending in S or NC, and Franchisee), in blocks of 23.98 or 24 hours a person: a clock nobody
+  stops. Nearly all of those hours never reach Crunchtime: without those codes Oracle's hours are within about 1% of Crunchtime's for the
+  group on Dec 31, and equal for the one store read by job on Dec 30.
+- **Two stores are the exception (read by job for Dec 22, 2026, store totals only).** At 345176 the full block of overtime in Crunchtime is
+  DD MANAGER S: it is the only other job clocked that day, and the crew's hours are the same in both. At 343414 it is one of three
+  people in DD MANAGER S (two) or DD FRANCHISEE (one), all clocked a full day in Oracle; the totals cannot say which. Crunchtime takes
+  that one clock as hours worked, with overtime and cost, so labor at both stores is overstated on such days.
+- Overtime is not the same in the two systems. Hours, overtime and labor cost on the site and in the email come from Crunchtime only.
+- **Order types by store, once a month by itself** (`20270102012000_orc_month_fill.sql`, timer `20270102013000_orc_month_timer.sql`): from the
+  2nd to the 12th, `orc_month_fill()` adds up to four looks each morning behind the night's own steps: first the month's store totals,
+  discounts by store (`20270102014000_orc_month_discounts.sql`) and the group's order types and payments (4 requests), then the stores still missing, six a look. About 110 requests and six mornings a
+  month; some of those mornings need a second sign-in, inside the same limits. A look that fails is not tried again that day: the next
+  morning asks what is still missing. `select orc_month_state('2027-01');` says how many stores are in and how many equal their own
+  net and checks. It does not read payments by store, nor voids: those come from
+  Crunchtime. Oracle's count of voids is about four times Crunchtime's for the same dollars, so the two counts are never compared.
 - Each tick writes a line to `cron.job_run_details`, about 180 a day; nothing cleans that log.
 - Tests: `tools/oracle-night-tests/`.
