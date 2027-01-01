@@ -27,8 +27,8 @@ button { cursor: pointer; }
 /* one scrollbar everywhere: thin, quiet, and its space is kept so nothing moves when it shows */
 * { scrollbar-width: thin; scrollbar-color: var(--fu-line-strong) transparent; }
 @media (pointer: fine) { #main { scrollbar-gutter: stable; } }
-/* an iPhone zooms the page when a field is smaller than this */
-@media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+/* an iPhone zooms the page when a field is smaller than this. By touch, and by width too, so a phone with a mouse or a narrow window is covered as well */
+@media (pointer: coarse), (max-width: 639.98px) { input, select, textarea { font-size: 16px !important; } }
 
 /* sentences break where they read well, headings into even lines */
 p, li { text-wrap-style: pretty; } h1, h2, h3 { text-wrap-style: balance; }
