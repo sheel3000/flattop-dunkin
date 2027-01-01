@@ -285,15 +285,12 @@ select public.ct_history_status();                                              
 select public.ct_history_hold('items 2026-10-25 to 2026-12-23');                     -- stops it by hand
 ```
 
-**To go on with the load that is waiting** (stopped Jan 1, 2027, 4:27 PM Central, by one refusal after 1,371 good answers). Not before about 8:30 AM on
-Jan 2, and only if that morning's read went well:
+`ct_history_go` says no after the third "Not accepting requests" of a day, or after one 429 or other error that day (`20270102140000_history_go_on.sql`).
+A load also ends by itself when the database reaches 1,450 MB, and at the first add-on or donut-hour write that fails.
 
-```sql
-select public.ct_history_go('items 2026-10-25 to 2026-12-23');   -- starts it
-select public.ct_history_status();                               -- how far it is: "got" store-days of 2,115, "next" the day it is on, "waits" why it is waiting
-```
-
-Left: 1,830 store-days, Dec 3 (37 stores) and then every day back to Oct 25, near 9,000 requests, about 4 hours without a refusal. Newest day first.
+How far it is: "got" store-days, "next" the day it is on, "waits" why it is waiting. Days read before donut hours were kept are asked once more with
+`select public.ct_history_plan_hours('2026-12-07', '2026-12-20');`, which makes the load `donut hours 2026-12-07 to 2026-12-20`; then `ct_history_go`.
+After a run of days, `select public.keep_items();` (12 days a call, until `left` is 0) brings the kept answers up to date.
 
 Pace, measured: 7 store-days (35 requests) a call of 45 seconds, about 460 store-days an hour. Calls out of the database go in batches: a slow call to another
 function (`site-look`, up to 100 seconds) holds back the ones queued after it. That is not Crunchtime being slow. The same holds at 6:00 with Oracle's
