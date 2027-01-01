@@ -182,8 +182,24 @@ What a morning looks like (Central time):
 
 | When | Pass | What is asked |
 |---|---|---|
-| 6:00 | `six` | Yesterday's SALES, LABOR and HOURS for every open store, asked again whatever was there. The bills with lines for yesterday's month (and the month before, in a month's first seven days). |
-| 7:00 | `seven` | Yesterday for every store with no loaded answer. Then SALES and LABOR of the two days before yesterday, whole, once more. HOURS is asked for yesterday only. |
+| 6:00 | `six` | Yesterday's SALES, LABOR and ITEMS (which fill HOURS in the same read) for every open store, asked again whatever was there. The bills with lines for yesterday's month (and the month before, in a month's first seven days). Last, the STORE LIST, one request. |
+| 7:00 | `seven` | Yesterday for every store with no loaded answer, and ITEMS for every store whose lines don't add up to its net sales. Then SALES and LABOR of the two days before yesterday, whole, once more. ITEMS of those two days only where they are missing or don't add up. |
+
+Items since `20270102020000_night_items.sql` (Jan 1, 2027). Until then the step asked for the same checks and kept only the hours:
+
+- **Cost**: not one request more. One request is 100 checks, about 5 a store a day, 5.5 seconds a store, 5.3 minutes for every open store with two
+  calls at once (the hours step of Jan 1). It runs after sales and labor, before the bills, and is over by about 6:10.
+- **Whole or not**: a store's item lines have to add up to its net sales within 1%. `ct_items_off(day)` lists the stores that don't; they are asked
+  again at seven for yesterday and the two days before. A line Crunchtime has since taken off stays on file, so such a store can stay marked.
+  Of the 1,619 store-days on file on Jan 1, two are off: one by 1.8%, one by 4.7%.
+- **Size**: about 30,000 lines a day for every store, 174 bytes a line with the two indexes: 5.2 MB a day, 1.9 GB a year.
+- **How long to keep them (a proposal: nothing is deleted or summed up yet)**: full lines by store, day and item for 100 days (about 520 MB). Most findings
+  use the last 30 days or fewer; Delivered and rung up uses every day on file, and the Munchkins finding goes back to an older week, so those two would have to
+  read the sums first. Before a day leaves, two sums: items by store and week (about a quarter of the lines, 450 MB a year) and items by state and day
+  (about 2,200 lines a day, 140 MB a year). `donut_register_days` already keeps what rang up of donuts and Munchkins by store and day for good.
+  Taking full lines off is a delete, so it waits for the owner.
+- **The store list**: `{"what":"stores"}` on `crunchtime-pull` (version 10), one request. Stores that are new, closed or open again go into
+  `ct_location_changes`. A list that would close more than a tenth of the stores (or more than five, if that is more) is not believed and changes nothing.
 
 Each pass is queued as calls for half of the stores each, and a ten-second tick sends them: two in flight at most, each call
 one request to Crunchtime at a time as always. The tick exists only while there is work. A pass ends with one line in `ct_pulls`
@@ -213,17 +229,19 @@ What a member can read, `select dunkin_ct_status()` (the Data page's "pulled" on
 {"allowed":true, "switched_on":true, "late":false,
  "last":{"pass":"seven","day":"2026-12-31","started_at":"..","finished_at":"..","minutes":6.1,
          "state":"good | partly | stopped | running","why":null,"asked":0,"got":0,"nothing_there":0,
-         "tables_ok":true,"missing":[{"what":"sales | labor | hours | bills","for":"2026-12-31 | 2026-12","stores":2}]},
+         "tables_ok":true,"missing":[{"what":"sales | labor | items | hours | bills | stores","for":"2026-12-31 | 2026-12","stores":2}]},
  "passes":[..the newest 14, each like "last"..],
- "yesterday":{"day":"2026-12-31","stores":0,"feeds":[{"what":"sales","loaded":0,"nothing_there":0,"missing":0}, ..labor, hours]}}
+ "yesterday":{"day":"2026-12-31","stores":0,"feeds":[{"what":"sales","loaded":0,"nothing_there":0,"missing":0}, ..labor, {"what":"items",..,"off":0}, hours]},
+ "store_list":{"read_at":"..","open":0,"changes":[{"what":"new | closed | open again","store":"..","on":"2027-01-02"}],"not_listed":[]}}
 ```
 
 `late` is true when the timers are on, it is past 6:30 AM Central and the first pass has not started. `tables_ok` is null when no
 bills came in. Someone who is not a member gets `{"allowed":false}`.
 
-Not covered by the nightly read: a store that opens or closes (the store list, `ct_locations`, is refreshed only by
-`crunchtime-pull` with `{"what":"sales","back":1}`), items, mix detail, stock, and lines Crunchtime takes off a bill later (rows
-are only added or updated).
+For items, "loaded" counts the stores whose lines add up and "off" those whose lines don't. "not_listed" names open stores that the newest store list leaves out.
+
+Not covered by the nightly read: mix detail, stock, and lines Crunchtime takes off a day or a bill later (rows are only added or updated).
+Everything else that runs by itself is on one page: `docs/what_runs_by_itself.md`.
 
 Loads by hand go through the same queue and need no word:
 

@@ -1,5 +1,7 @@
 // Reads from Crunchtime into the dunkin database. GET only: nothing is ever sent to Crunchtime but the question.
 // Body: { what: "sales" | "items" | "labor" | "stock" | "orders" | "vendors", back: days back (default 1), from: first store, count: how many stores, size: page size }.
+//   what: "stores" reads the store list alone, in one request (the morning read sends it once a day). A list that would close more than
+//   a tenth of the stores at once is not believed and changes nothing.
 // Person fields (server ids, user names, employee numbers) are never kept: labor is stored as store totals only.
 //
 // A chosen day or run of days (for loading history), for what: "sales" | "labor" | "items":
@@ -77,15 +79,28 @@ Deno.serve(async (req: Request) => {
     return note(1, rows.length, r.status === 404 ? 1 : 0, r.status === 200 || r.status === 404 ? 0 : 1);
   }
 
+  if (what === "stores") {   // the store list alone, one request: who is new, who closed. Nothing is ever taken off ct_locations
+    const no = (why: string, more: Record<string, unknown> = {}) => Response.json({ ok: true, what, day: iso, asked: 1, got: 0, empty: 0, failed: 1, left: 1, limited, stopped: limited ? "Crunchtime asked for fewer requests" : null, calls, statuses, said: why, ...more });
+    const loc = await get("/location/v1/getAllLocations"); if (loc.status !== 200) return no(said || "the store list answered " + loc.status);
+    const all = rowsOf(loc.j).map((l: any) => { const a = l?.locationNameAddressDetails?.[0] ?? {}; return { code: String(l.locationCode ?? ""), name: a.locationName ?? null, city: a.city ?? null, state: a.stateProvince ?? null, active: /^(y|true|1)$/i.test(String(a.activeFlag)), loaded_at: stamp }; }).filter((x) => /^\d{1,12}$/.test(x.code) && x.code !== "000000" && x.name);   // a row without its details says nothing about the store
+    const r = await fetch(env("SUPABASE_URL") + "/rest/v1/ct_locations?select=code&active=is.true&code=neq.000000", { headers: { apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: "Bearer " + env("SUPABASE_SERVICE_ROLE_KEY") } }); if (!r.ok) return no("the store list on file could not be read");
+    // a list that is cut short, or that closes many stores at once, is not believed: the one on file stays as it is
+    const had: string[] = (await r.json()).map((x: any) => x.code), open = new Set(all.filter((x) => x.active).map((x) => x.code)), gone = had.filter((c) => !open.has(c)).length;
+    if (!open.size || gone > Math.max(5, had.length * 0.1)) return no("the store list looks wrong: " + open.size + " open, " + had.length + " before");
+    await db("ct_locations?on_conflict=code", all);
+    await db("ct_pulls", { what, day: iso, asked: 1, got: 1, empty: 0, failed: 0, note: "store list: " + open.size + " open of " + all.length }, "return=minimal");
+    return Response.json({ ok: true, what, day: iso, asked: 1, got: 1, empty: 0, failed: 0, left: 0, limited, stopped: null, calls, statuses, said, open: open.size, all: all.length, had: had.length, gone });
+  }
+
   const byDay = body.day !== undefined && body.day !== null;
   let stores: { code: string }[] = [];
   if (byDay) { /* a chosen day: the store list is read from ct_locations further down, with no request to Crunchtime */ }
   else if (what === "sales") {
     const loc = await get("/location/v1/getAllLocations"); if (loc.status !== 200) return Response.json({ ok: false, why: "the store list answered " + loc.status });
     const all = rowsOf(loc.j).map((l: any) => { const a = l?.locationNameAddressDetails?.[0] ?? {}; return { code: String(l.locationCode), name: a.locationName ?? null, city: a.city ?? null, state: a.stateProvince ?? null, active: /^(y|true|1)$/i.test(String(a.activeFlag)), loaded_at: stamp }; });
-    await db("ct_locations?on_conflict=code", all); stores = all.filter((s) => s.active);
+    await db("ct_locations?on_conflict=code", all); stores = all.filter((s) => s.active && s.code !== "000000");
   } else {
-    const r = await fetch(env("SUPABASE_URL") + "/rest/v1/ct_locations?select=code&active=is.true&order=code", { headers: { apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: "Bearer " + env("SUPABASE_SERVICE_ROLE_KEY") } });
+    const r = await fetch(env("SUPABASE_URL") + "/rest/v1/ct_locations?select=code&active=is.true&code=neq.000000&order=code", { headers: { apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: "Bearer " + env("SUPABASE_SERVICE_ROLE_KEY") } });
     stores = await r.json();
   }
   const from = Math.max(Number(body.from) || 0, 0), todo = stores.slice(from, from + Math.min(Math.max(Number(body.count) || 200, 1), 200));
@@ -153,8 +168,8 @@ Deno.serve(async (req: Request) => {
     const gentle = async (path: string) => { if (calls > 0) await new Promise((ok) => setTimeout(ok, pause)); return get(path); };
     const flush = async () => {
       if (sales.length) await db("ct_sales_day?on_conflict=location_code,day", sales.splice(0));
-      if (items.length) await db("ct_items_day?on_conflict=location_code,day,item,part", items.splice(0));
       if (hours.length) await db("ct_hours_day?on_conflict=location_code,day,hour", hours.splice(0));
+      if (items.length) await db("ct_items_day?on_conflict=location_code,day,item,part", items.splice(0));
       if (labor.length) await db("ct_labor_day?on_conflict=location_code,day", labor.splice(0));
       if (log.length && logOk) await db("ct_history_log?on_conflict=what,day,location_code", log.splice(0));
     };

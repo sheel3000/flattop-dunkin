@@ -323,20 +323,22 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 
 - **Stores > Years > Same dates** (`Years.tsx`, `dunkin_years('months')` and its new fields): a line of sales per store per day by month from Crunchtime's days on file, with the year before beside it where there is one. Months that are not whole are marked "Not whole" in the table and named under the chart with their days on file; a month with no days is named too. Each month's row also shows its sales a store a day. The three reads (`months`, `stores`, `heat`) now go one after another.
 - **The daily email** carries "Yesterday at the counter" (Oracle's closing read for the report's own day): `email_counter_data` was applied through the approval card and `email-reports` is at version 3 with verify_jwt on, its five files byte-equal to this repo. A day with no closed read gets no block and its email is byte-for-byte what version 2 drew. Sending is off, nobody is switched on, and nothing was sent. Not proven: the live function called by a signed-in member (no sign-in was available to the job that rolled it out); it was proven by running the same bytes on the real answers for Dec 31 and Dec 30.
-- Overtime by store and job is not built: Oracle's months by store hold order types and payments (November 2026, part of the stores) and the adjustments (December 2026) so far.
+- Overtime by store and job is not built: Oracle's hours by job are not usable (see the nightly Oracle read, below in this file).
 
 ## Jan 1, 2027, 9:45 AM Central: voids by store, and Oracle's 2025 months confirmed (branch `sites`)
 
 - December 2026 voids, manager voids, returns, cancels and error corrects are on file for every store that traded (`orc_store_month`, kind `adjust`; 107 requests). The group total agrees with Crunchtime's own voids for the month within 1%, most stores to the dollar.
-- `dunkin_stores_table` takes the voids columns from the latest month of adjustments on file, not from the month of the order types (`20270101170000_dunkin_stores_table_voids_month.sql`, applied); `periods` gains `voids_month` and `voids_stores`, and the column heading and foot on Stores name that month.
+- `dunkin_stores_table` takes the voids columns from the latest month of adjustments on file, not from the month of the order types (`20270101170000_dunkin_stores_table_voids_month.sql`, applied); `periods` gains `voids_month` and `voids_stores`, and the column heading and foot on Stores name that month. LATER THE SAME DAY (`20270102015000_dunkin_stores_table_voids_crunchtime.sql`, applied): the two voids columns come from Crunchtime instead, for the same 28 days as the sales columns, so they move with the day picked; `periods.voids` gives the dates and `voids_month` is empty. The dollars agree with Oracle's; the count is Crunchtime's own, about a quarter of Oracle's.
 - With Crunchtime's 2025 complete, all 24 Oracle months are compared: 22 tie. August and September 2025 do not (Oracle's own figures are inflated Aug 31 to Sep 3, 2025), so those two stay marked.
 
 ## Jan 1, 2027, 12:30 PM Central: the nightly Oracle read is live (branch `sites`)
 
 - Every morning at 6:00 AM Central (second pass 7:00) Oracle's finished day before is read with nobody at a keyboard: net, checks, discounts and kitchen times by store, the counter's cards, what sold, offers, voids. How it works, its limits, how to look at it and how to stop it: "The nightly read" in `docs/oracle_my_reports.md`.
 - It was run once by hand for Dec 31, 2026 and agrees with Crunchtime and with the closing read of the night before.
-- Oracle's hours by job are about twice Crunchtime's: jobs with no hourly pay are left clocked in all day there, and those hours never reach Crunchtime. Today > The counter now shows the day's hours, overtime, labor cost and labor share from Crunchtime, with one line on Oracle's number, and no list of jobs; Today so far shows no hours.
+- Oracle's hours by job are about twice Crunchtime's: jobs not paid by the hour are left clocked in all day there, and nearly none of those hours reach Crunchtime (343414 and 345176 are the exception: one such clock at each does, as overtime). Today > The counter now shows the day's hours, overtime, labor cost and labor share from Crunchtime, with one line on Oracle's number, and no list of jobs; Today so far shows no hours.
+- The daily email's "Yesterday at the counter" takes its labor share from Crunchtime, the same number as at the top of the email (`email-reports` live version 7, `verify_jwt` on, read back identical; sending is off).
 - Waste: Oracle has none recorded by any store for December 2026, so there is no waste page to build from it.
+- Order types by store are complete for November and December 2026 (every store that traded; each store-month equals its net and checks, and the stores add up to the group). Delivery's store table and Stores' "How people order" columns filled in by themselves and now stand on December. A new month comes in by itself from the 2nd, a few stores each morning after the nightly read ("Order types by store, once a month" in `docs/oracle_my_reports.md`).
 
 - Later the same day, so that the app's calls stay light (each explained at the top of its migration):
   - `dunkin_food` reads two small tables, `ct_food_month` and `ct_count_totals`, filled by `food_month_refresh(month)`. Before, it read every bill line on each call.
@@ -378,7 +380,7 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - Reviewed before it was applied; five weak spots fixed (listed in the doc). Both passes were run by hand for Dec 31, 2026: every store answered on every feed, no row lost, hours add up to sales in every store, never more than two calls at once, the food and price tables worked out again.
 - **For the Data page**: `dunkin_ct_status()` (members only) gives the last passes, their state (good, partly, stopped, running), what is missing by feed, whether the timers are on, whether this morning's read is late, and how yesterday stands. Shape in the doc. No page reads it yet.
 - **Can be retired** (still deployed, nothing deleted): `oracle-look` (replaced by `site-look`), `crunchtime-test` (field names, first day only), `crunchtime-gl` (one run, filled `ct_gl`; would be needed again only for new accounts), `crunchtime-try` (no caller can reach it: `night_call` does not list it). The first three still open with the old one-off word, which is in this repo, so they are better gone.
-- Open: the store list is not part of the morning read, so a store that opens or closes is not noticed; items, mix detail and stock are not read either.
+- Open when written: the store list and items (both read every morning since branch `items-night`, last section); mix detail and stock are still not read.
 ## Jan 1, 2027: less text, more pictures (branch `design1`)
 
 - **The rule for every page**: a number or a picture first, then at most one short line. Nothing on the page runs over two lines. Source, dates, method and caveats sit behind the small "i" next to a title (`info` on `Page`, `Card`, `CardHead`: plain lines, or `[heading, line]` pairs; empty ones are dropped). What changes how a number is read stays in sight as a `Tag` ("Oracle only", "Holiday week", "What was bought").
@@ -437,7 +439,7 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 
 ## Jan 1, 2027: fewer menu items (branch `nav`)
 
-- **The sidebar is nine groups and Settings**: Home, Today, Find money, Stores, Sales, Labor, Buying, Donuts, Guests. At most five tabs on a page, and at most three parts (the small pills) under a tab. Phone: Home, Today, Stores, Labor, More; More lists the other groups with each tab one tap away.
+- **The sidebar is nine groups and Settings**: Home, Today, Find money, Stores, Sales, Labor, Buying, Donuts, Guests. At most five tabs on a page, and at most three parts (the small pills) under a tab. Phone: Home, Today, Stores, Labor, More; More lists the other groups by name only (the owner asked for this); their tabs are on the page.
 - **`app/src/dunkin/nav.ts` is the one place that decides where a screen lives.** A page keeps its own file and its own address; a group only gathers addresses. To add a page or a tab, put its address under a tab there. `node app/test/nav.test.ts` fails on a tab that no group lists and on a link that leads nowhere.
 - **Every old address still opens the right screen** (`app/test/nav.addresses.ts` is the full list). `#/sales` still opens Today: that was Today's first name. The Sales group opens at `#/items`.
 - `components/places.tsx` draws the tabs and pills. `Page` and `SubTabs` in the kit use them by themselves: inside a group, a page's own title gives way to the group's name, and its own tabs only lend their counts ("Questions (4)") and say which ones this person gets (Settings > People is for owners).
@@ -502,6 +504,16 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Never add it** to Money back's "order less", to the estimates on Delivered and rung up, or to the Munchkins finding. Munchkins are left out of its dollars and shown apart.
 - **It rests on few days** (26 when written, three or four of each weekday). More register days change it most.
 - **Migration** `20270102010000_donut_insight.sql`, applied. `insight_assume`, `insight_rows_of` and `insights_refresh` were changed in place by that file: anyone who replaces one of them has to start from the function in the database, not from an older file. Worked out at 7:40 AM with the other findings and again at 7:45 after the morning's register days.
+
+## Jan 1, 2027: register items every morning, the store list, and what runs by itself (branch `items-night`)
+
+- **Everything on a timer is on one page**: `docs/what_runs_by_itself.md` (when, what, how to switch it off, what a failure looks like).
+- **Register items are read every morning from Jan 2, 2027** for every open store, in the same read that brought the hours, so Crunchtime gets no request more. Delivered and rung up, Money back, the donut order finding and Items then move on by themselves. A store whose item lines are more than 1% off its net sales is marked and asked again at 7:00. Migration `20270102020000_night_items.sql` (applied); cost, size and a proposal for how long to keep the lines: `docs/crunchtime_load.md`.
+- **The store list is read every morning** (one request; `crunchtime-pull` version 10). New, closed and reopened stores show on Data > Daily read.
+- **Data > Daily read** has Items sold next to Sales, Labor and Sales by hour (the hours were labeled Items before), says how many stores don't add up, and lists changes in the store list.
+- **Code 000000** (the company's own line in Crunchtime) was still counted in `dunkin_overview`, which no page reads, and four save functions would have taken it. It has no rows anywhere else. Migration `20270102020500_small_repairs.sql` (applied), which also takes the typed-in number out of the question on who changes donut orders.
+- **`home.draw.ts`** fails only when two heavy reads overlap (they are named in the file, with their times). Answers kept ready may load next to one.
+- **Waiting for the owner's yes** (nothing done): retire the functions `oracle-look`, `crunchtime-test`, `crunchtime-gl` and `crunchtime-try`; turn off public sign-ups; turn on leaked-password protection.
 
 ## Jan 1, 2027: Should have used (branch `recipes`)
 
