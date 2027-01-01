@@ -56,7 +56,7 @@ export function why(g: Pick<Group, "day" | "sold_low" | "sold_high" | "lefts" | 
   if (g.rule === "standing" && g.held !== "named day") out.push("Its own order did best in the test, so it stays."); else if (g.rule !== "model" && g.rule !== "standing") out.push("A plain rule did better here in the test: " + RULE[g.rule].toLowerCase() + ".");
   return out.map((x) => x.trim());
 }
-export const SURE: Record<Sure, string> = { good: "Good", fair: "Fair", thin: "Thin" };
+export const SURE: Record<Sure, string> = { good: "High confidence", fair: "Medium confidence", thin: "Low confidence" };
 export const sureWhy = (g: Pick<Group, "sure" | "same_days" | "day">, holiday: string | null) => (holiday ? holiday + " comes once a year" : g.same_days + " " + weekday(g.day) + (g.same_days === 1 ? "" : "s") + " on file");
 /** The slowest flavor by name at the register, when it is well under the others. Asked as a question, never as advice */
 export function slow(g: Group, days: number): { product: string; week: number; pack: number } | null {
