@@ -57,8 +57,21 @@
 // relogin: asks Kernel to sign in again with the credentials the owner saved on Kernel (owner said yes for Oracle, Dec 31). They never pass through here.
 // save: true keeps the browser's refreshed session on the Kernel login after a look, so a short-lived session stays alive.
 // No captcha solving: if the site shows one, the run says so and stops.
+// One Oracle request at a time, whoever asks: before Oracle is touched (a look, a get, a sign-in) the busy lock is taken in the database
+// (orc_lock_take) and it is given back afterwards (orc_lock_release). If it is taken, or the database cannot be asked, the answer is
+// { busy: true } and nothing is opened. A lock left behind frees itself when its time is up. The other sites are not concerned.
 import Kernel from "npm:@onkernel/sdk@0.160.0";
-const KEY = "ct-test-8f3a1c7e52d94b06";   // a one-off word while this is being tried, not a credential
+// The gate. The caller shows a word in the header x-night-gate; the database says whether it is the right one (night_gate_ok,
+// service only). The word lives in the vault: it is not in this file and is never compared here. Anything but a plain "true"
+// from the database, an error included, means no.
+async function gateOk(req: Request): Promise<boolean> {
+  const w = req.headers.get("x-night-gate") ?? ""; if (w.length < 40 || w.length > 200) return false;
+  try {
+    const key = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim(), url = (Deno.env.get("SUPABASE_URL") ?? "").trim();
+    const r = await fetch(url + "/rest/v1/rpc/night_gate_ok", { method: "POST", headers: { apikey: key, authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ p_word: w }), signal: AbortSignal.timeout(10000) });
+    return r.ok && (await r.json()) === true;
+  } catch { return false; }
+}
 const env = (k: string) => (Deno.env.get(k) ?? "").trim();
 const client = () => { const k = env("KERNEL_API_KEY"); if (!k) throw new Error("KERNEL_API_KEY is not set in this project's secrets"); return new Kernel({ apiKey: k }); };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
@@ -78,6 +91,8 @@ async function allowed(site: string): Promise<Allow[]> {
   try { const r = await fetch(env("SUPABASE_URL") + "/rest/v1/look_allow?select=host,path&site=eq." + encodeURIComponent(site), { headers: dbHead() });
     const j = await r.json(); return Array.isArray(j) ? j.filter((x) => typeof x.host === "string" && typeof x.path === "string" && x.path.length > 5 && !off.test(x.path)).slice(0, 12) : []; } catch (_e) { return []; }
 }
+const lockTake = async (by: string, seconds: number): Promise<boolean> => { try { const r = await fetch(env("SUPABASE_URL") + "/rest/v1/rpc/orc_lock_take", { method: "POST", headers: dbHead(), body: JSON.stringify({ p_by: by, p_seconds: seconds }) }); return r.ok && (await r.json()) === true; } catch (_e) { return false; } };
+const lockFree = async (by: string) => { try { await fetch(env("SUPABASE_URL") + "/rest/v1/rpc/orc_lock_release", { method: "POST", headers: dbHead(), body: JSON.stringify({ p_by: by }) }); } catch (_e) { /* it frees itself when its time is up */ } };
 // deno-lint-ignore no-explicit-any
 async function connections(k: any) { const out: any[] = []; try { for await (const c of k.auth.connections.list({})) out.push({ id: c.id, domain: c.domain, profile: c.profile_name, status: c.status, flow_status: c.flow_status ?? null, flow_step: c.flow_step ?? null, error: c.error_code ?? null, can_reauth: c.can_reauth ?? null }); } catch (_e) { /* none */ } return out; }
 // deno-lint-ignore no-explicit-any
@@ -324,7 +339,11 @@ for (const p of ${JSON.stringify(paths)}) {
 }
 return { out, sent_with: Object.keys(keep), blocked: [...new Set(blocked)].slice(0, 10) };
 `;
-async function run(S: Site, site: string, code: string, timeout = 120, save = false) {
+// deno-lint-ignore no-explicit-any
+async function run(S: Site, site: string, code: string, timeout = 120, save = false): Promise<any> {
+  const by = site === "oracle" ? crypto.randomUUID() : "";
+  if (by && !(await lockTake(by, timeout + 60))) return { busy: true };
+  try {
   const k = client(), cs = await connections(k), c = cs.filter((x) => S.is.test(`${x.domain} ${x.profile}`))[0];
   const profile = c?.profile ?? (await profiles(k)).filter((p) => S.is.test(p))[0];
   if (!profile) throw new Error("no " + site + " login found on Kernel yet");
@@ -335,9 +354,10 @@ async function run(S: Site, site: string, code: string, timeout = 120, save = fa
     // deno-lint-ignore no-explicit-any
     return { login: { domain: c?.domain ?? null, profile, status: c?.status ?? "profile only" }, saved: save, result: r.result as any };
   } finally { await k.browsers.deleteByID(b.session_id).catch(() => {}); }
+  } finally { if (by) await lockFree(by); }
 }
 Deno.serve(async (req) => {
-  if (req.headers.get("x-test") !== KEY) return new Response("no", { status: 401 });
+  if (!(await gateOk(req))) return new Response("no", { status: 401 });
   const body = await req.json().catch(() => ({})), site = String(body.site || "oracle").replace(/[^a-z0-9_]/g, ""), S = await siteOf(site), save = body.save === true;
   if (!S) return json({ error: "unknown site" }, 400);
   const HOST = new RegExp(S.hosts, "i");
@@ -379,6 +399,7 @@ Deno.serve(async (req) => {
       const budget = 60 + urls.length * 12 + clicks.length * (values.length ? 18 : 10) + settle / 1000 + (each ? each.count * (each.wait / 1000 + (each.press ? 12 : 1) + (dates.length ? 6 : 0)) : 0) + (eachClick ? eachClick.labels.length * (9 + more.length * per) : more.length * per) + (first ? Object.keys(pickOpt).length * 6 : 0);
       if (again) again.until = (Math.min(138, Math.round(budget + 80)) - 14) * 1000;
       const res = await run(S, site, EXPLORE(S.hosts, await allowed(site), urls, clicks, o), Math.min(138, Math.round(budget + (again ? 80 : 0))), save);
+      if (res.busy) return json({ mode: "explore", site, busy: true });
       if (!keep) return json({ mode: "explore", site, refused, spec_taken: specAsked ? !!spec : undefined, ...res });
       // deno-lint-ignore no-explicit-any
       const r = res.result ?? {}, all = (r.out ?? []).flatMap((x: any) => x.calls ?? []), txt = all.filter((c: any) => c.text).map((c: any) => ({ at: c.at, sent: c.sent, text: c.text }));
@@ -404,9 +425,13 @@ Deno.serve(async (req) => {
     if (body.mode === "relogin") {
       const c = (await connections(k)).filter((x) => S.is.test(`${x.domain} ${x.profile}`))[0];
       if (!c) return json({ mode: "relogin", error: "no " + site + " login found on Kernel" });
+      const by = site === "oracle" ? crypto.randomUUID() : "";
+      if (by && !(await lockTake(by, 120))) return json({ mode: "relogin", site, busy: true });
+      try {
       let started = "asked"; try { await k.auth.connections.login(c.id); } catch (e) { started = "kernel said: " + String((e as Error).message).slice(0, 200); }
       let now = c; for (let i = 0; i < 16; i++) { await new Promise((ok) => setTimeout(ok, 5000)); now = (await connections(k)).filter((x) => x.id === c.id)[0] ?? now; if (i > 1 && now.flow_status && !/progress|pending|running/i.test(String(now.flow_status))) break; }
       return json({ mode: "relogin", site, started, before: brief(c), after: brief(now) });
+      } finally { if (by) await lockFree(by); }
     }
     const cs = await connections(k), ps = await profiles(k);
     return json({ mode: "status", site, logins: cs.filter((x) => S.is.test(`${x.domain} ${x.profile}`)).map(brief), profiles: ps.filter((p) => S.is.test(p)), allowed: await allowed(site), logins_in_all: cs.length, profiles_in_all: ps.length });

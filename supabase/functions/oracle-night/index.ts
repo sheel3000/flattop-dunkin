@@ -1,4 +1,3 @@
-// NOT DEPLOYED. Waiting for the owner's yes.
 // The nightly Oracle read, one step per call: a database timer calls this every few minutes in the morning, and each call either
 // signs in (through site-look's relogin), or runs ONE look through site-look, or does nothing. It never touches Oracle itself:
 // every request goes through site-look and its guard. The plan, the sign-in rule and the stop switch live in the database

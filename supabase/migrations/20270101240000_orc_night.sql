@@ -1,4 +1,4 @@
--- NOT APPLIED. Waiting for the owner's yes. Adds only; deletes nothing.
+-- Adds only; deletes nothing. No timer is set here (that is a later file, after one night run by hand).
 -- The nightly Oracle read: a plan of steps per business day, the busy lock, the sign-in rule, the stop switch, a status for the app.
 
 create table if not exists public.orc_night_state (
