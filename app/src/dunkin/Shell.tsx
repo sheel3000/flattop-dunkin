@@ -7,8 +7,8 @@ import { Drawer } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/Calendar";
-import { H, R, S, STATE, go, scoped, set, setDark, signOut, states, useS, where } from "@/dunkin/core";
-import { StorePeek } from "@/dunkin/parts";
+import { H, R, S, STATE, dayIn, gapLine, go, mdY, pickDay, scoped, set, setDark, signOut, states, useS, wd, where } from "@/dunkin/core";
+import { StorePeek, Wait } from "@/dunkin/parts";
 
 type P = { k: string; l: string; i: IconName };
 export const NAV: P[] = [{ k: "today", l: "Today", i: "home" }, { k: "stores", l: "Stores", i: "store" }, { k: "labor", l: "Labor", i: "clock" }, { k: "schedule", l: "Schedule", i: "calendar-check" }, { k: "items", l: "Items", i: "chart-capsule" }, { k: "orders", l: "Orders", i: "truck" }, { k: "stock", l: "Stock", i: "layers" }, { k: "dcp", l: "National DCP", i: "invoice-add" }, { k: "donuts", l: "Donuts", i: "chef-hat" }];
@@ -26,7 +26,7 @@ function ViewAs({ className }: { className?: string }) {
     <SelectTrigger aria-label="View as" className={className}><SelectValue /></SelectTrigger><SelectContent align="end" className="max-h-[60vh]"><SelectItem value="all|">All stores</SelectItem>{o.map((x) => <SelectItem key={x} value={"state|" + x}>{STATE[x] || x}</SelectItem>)}</SelectContent></Select>;
 }
 /** Arrows, the day, and a month to pick from. Only days that are on file can be picked */
-export function DayPick() { useS(); return H.LATEST ? <Calendar start v={S.day} min={H.FROM} max={H.LATEST} on={(d) => set({ day: d })} /> : null; }
+export function DayPick() { useS(); return H.LATEST ? <Calendar start v={S.day} min={H.FROM} max={H.LATEST} days={H.all} gap={gapLine()} on={(d, step) => (step ? pickDay(d) : set({ day: d }))} /> : null; }
 const Logo = ({ s = 28 }: { s?: number }) => <img src="./favicon.svg" alt="" width={s} height={s} className="rounded-[8px]" />;
 
 function Find({ open: o, close }: { open: boolean; close: () => void }) {
@@ -55,7 +55,8 @@ export function Shell({ page, children }: { page: string; children: React.ReactN
       <header className="no-print flex h-[60px] shrink-0 items-center gap-1.5 border-b border-border bg-card px-3 sm:gap-2 sm:px-6">{byDay(page) && S.day ? <span className="shrink-0 lg:-ml-1"><DayPick /></span> : <><span className="ml-1 lg:hidden"><Logo s={30} /></span><span className="hidden text-[15px] text-muted-foreground lg:block">{pg ? pg.l : ""}</span></>}<span className="flex-1" />
         <span className="lg:hidden"><IconButton icon="search" label="Search" onClick={() => setFind(true)} /></span><ViewAs className="min-w-0 max-w-[190px] max-lg:gap-1 max-lg:px-2.5 max-[23.4rem]:px-2 max-[23.4rem]:[&>svg]:hidden [&>span]:block [&>span]:truncate [&>svg]:shrink-0" /><span className="-mr-2 lg:hidden"><AccountMenu small who={who} role="" dark={S.dark} onDark={() => setDark(!S.dark)} onSignOut={signOut} /></span></header>
       {busy ? <i role="status" aria-label="Loading" className="absolute inset-x-0 top-[59px] z-30 h-[2px] animate-pulse" style={{ background: "var(--fu-blue)" }} /> : null}
-      <main id="main" className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+      {S.note ? <p role="status" className="no-print flex items-start justify-between gap-3 border-b border-border bg-fu-track px-4 py-2 text-[14px] leading-snug text-fu-body sm:px-6"><span>{S.note}</span><button type="button" aria-label="Close this note" onClick={() => set({ note: null })} className="-my-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><Icon name="x" size={16} /></button></p> : null}
+      <main id="main" className="min-h-0 flex-1 overflow-y-auto">{byDay(page) && S.day && !dayIn(S.day) && R.dayWait === S.day ? <div role="status" aria-label={"Loading " + wd(S.day, "long") + ", " + mdY(S.day)} className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 pb-28 pt-5 sm:px-6 lg:pt-7"><p className="text-[15px] text-muted-foreground">Loading {wd(S.day, "long")}, {mdY(S.day)}</p><Wait h={62} /><Wait h={360} /></div> : children}</main>
     </div>
     <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pb-[calc(env(safe-area-inset-bottom)+var(--nb))] lg:hidden">{TABS.map((t) => { const p = ALL.find((x) => x.k === t)!; return <button key={t} type="button" aria-current={page === t ? "page" : undefined} onClick={() => go(t)} className={cn("flex h-[52px] flex-1 flex-col items-center justify-center text-[13px] font-medium leading-[17px]", page === t ? "text-foreground" : "text-fu-axis")}><Icon name={p.i} size={21} strokeWidth={page === t ? 2 : 1.5} />{p.l}</button>; })}
       <button type="button" onClick={() => setMore(true)} className={cn("flex h-[52px] flex-1 flex-col items-center justify-center text-[13px] font-medium leading-[17px]", inMore ? "text-foreground" : "text-fu-axis")}><Icon name="menu" size={21} />More</button></nav>

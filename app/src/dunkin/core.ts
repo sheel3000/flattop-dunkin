@@ -8,21 +8,21 @@ export const db = createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb_p
 
 export type Store = { code: string; name: string; city: string | null; state: string | null; /** the street part of the name */ short: string; /** the store number in front of it */ no: string };
 export type Feed = { feed: string; works: boolean; note: string | null; fields: string[] | null };
-export type History = { allowed: boolean; stores?: { code: string; name: string; city: string | null; state: string | null }[]; in_crunchtime?: { all: number; active: number }; sales?: any[][]; labor?: any[][]; checks?: any[][]; item_days?: { day: string; stores: number }[]; feeds?: Feed[]; pulled?: string | null };
+export type History = { allowed: boolean; stores?: { code: string; name: string; city: string | null; state: string | null }[]; in_crunchtime?: { all: number; active: number }; sales?: any[][]; labor?: any[][]; checks?: any[][]; item_days?: { day: string; stores: number }[]; feeds?: Feed[]; pulled?: string | null; /** every day on file: [day, stores with sales, stores with labor]. Absent on the older function */ days?: [string, number, number][]; /** the first day the store rows cover */ from?: string };
 export type Scope = { type: "all" | "state"; value: string | null };
 
 /** What came back from the database. Nothing is made up here: a number that is not loaded stays missing */
-export const R = { ready: false, user: null as { email: string } | null, over: null as History | null, err: "", busy: 0 };
-type State = { page: string; sub: string; peek: string | null; dark: boolean; info: { t: string; b: string[] } | null; day: string; scope: Scope };
+export const R = { ready: false, user: null as { email: string } | null, over: null as History | null, err: "", busy: 0, /** a day further back whose store rows are being read right now */ dayWait: "" };
+type State = { page: string; sub: string; peek: string | null; dark: boolean; info: { t: string; b: string[] } | null; day: string; scope: Scope; /** one quiet line under the top bar, such as the days a step skipped */ note: string | null };
 const parse = () => { const m = /^#\/([a-z]+)(?:\/([^/?#]+))?/.exec(location.hash); return { page: m ? (m[1] === "sales" ? "today" : m[1]) : "today", sub: m && m[2] ? decodeURIComponent(m[2]) : "" }; };
-export const S: State = { ...parse(), peek: null, dark: false, info: null, day: "", scope: { type: "all", value: null } };
+export const S: State = { ...parse(), peek: null, dark: false, info: null, day: "", scope: { type: "all", value: null }, note: null };
 try { S.dark = localStorage.getItem("ft-dark") === "1"; } catch { /* starts light */ }
 
 let v = 0; const subs = new Set<() => void>();
 const notify = () => { v++; subs.forEach((f) => f()); };
 export const useS = () => { useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => v); return S; };
-export const set = (p: Partial<State>) => { Object.assign(S, p); notify(); };
-window.addEventListener("hashchange", () => { set({ ...parse(), peek: null }); document.getElementById("main")?.scrollTo(0, 0); });
+export const set = (p: Partial<State>) => { const moved = p.day != null && p.day !== S.day; if (moved && p.note === undefined) S.note = null; Object.assign(S, p); if (moved) wantDay(S.day); notify(); };
+window.addEventListener("hashchange", () => { set({ ...parse(), peek: null, note: null }); document.getElementById("main")?.scrollTo(0, 0); });
 export const go = (page: string, sub?: string) => { const h = "#/" + page + (sub ? "/" + encodeURIComponent(sub) : ""); if (location.hash === h) set({ peek: null }); else location.hash = h; };
 export const setDark = (d: boolean) => { try { localStorage.setItem("ft-dark", d ? "1" : "0"); } catch { /* only this visit */ } set({ dark: d }); };
 Object.assign(host, { go, set, dark: () => S.dark });
@@ -38,16 +38,49 @@ export const wd = (d: string, l: "short" | "long" = "short") => fmtD(d, { weekda
 
 // ---- every store and every loaded day, kept so any day, week or group of stores can be added up here
 type Day<T> = Record<string, Record<string, T>>;
-export const H = { stores: [] as Store[], by: {} as Record<string, Store>, /** [net, gross, voids, void count, comps] */ sales: {} as Day<number[]>, /** [hours, overtime hours, dollars, people, punches still open] */ labor: {} as Day<number[]>, /** [checks, dollars] */ checks: {} as Day<number[]>, days: [] as string[], itemDays: [] as string[], FROM: "", LATEST: "" };
+export const H = { stores: [] as Store[], by: {} as Record<string, Store>, /** [net, gross, voids, void count, comps] */ sales: {} as Day<number[]>, /** [hours, overtime hours, dollars, people, punches still open] */ labor: {} as Day<number[]>, /** [checks, dollars] */ checks: {} as Day<number[]>, /** the days whose store rows have been read, oldest first */ days: [] as string[], /** every day with sales on file, read or not: the days that can be picked */ all: [] as string[], /** the stretches whose store rows have been read */ win: [] as [string, string][], itemDays: [] as string[], /** the first and the latest day on file */ FROM: "", LATEST: "" };
+type Rows = { sales?: any[][]; labor?: any[][]; checks?: any[][] };
+/** Store rows into what is kept, for the stores on file */
+function put(d: Rows) { const one = (o: Day<number[]>, rows: any[][] | undefined) => { for (const r of rows || []) if (H.by[r[0]]) (o[r[1]] ||= {})[r[0]] = r.slice(2).map((x) => Number(x) || 0); }; one(H.sales, d.sales); one(H.labor, d.labor); one(H.checks, d.checks); H.days = Object.keys(H.sales).sort(); }
 function build(d: History) {
   H.stores = (d.stores || []).map((s) => { const m = /^\s*(\d+)\s*-\s*(.+)$/.exec(s.name || ""); return { ...s, name: s.name || s.code, short: m ? m[2] : s.name || s.code, no: m ? m[1] : "" }; });
   H.by = Object.fromEntries(H.stores.map((s) => [s.code, s]));
-  const fill = (rows: any[][] | undefined): Day<number[]> => { const o: Day<number[]> = {}; for (const r of rows || []) if (H.by[r[0]]) (o[r[1]] ||= {})[r[0]] = r.slice(2).map((x) => Number(x) || 0); return o; };
-  H.sales = fill(d.sales); H.labor = fill(d.labor); H.checks = fill(d.checks);
-  H.days = Object.keys(H.sales).sort(); H.FROM = H.days[0] || ""; H.LATEST = H.days[H.days.length - 1] || "";
+  H.sales = {}; H.labor = {}; H.checks = {}; put(d);
+  // the first read carries the latest weeks of store rows and, on the newer function, the list of every day on file. Older days are read when one is picked
+  const listed = Array.isArray(d.days) ? d.days.filter((x) => Number(x[1]) > 0).map((x) => String(x[0])) : [];
+  H.all = Array.from(new Set(listed.concat(H.days))).sort(); H.FROM = H.all[0] || ""; H.LATEST = H.days[H.days.length - 1] || H.all[H.all.length - 1] || "";
+  H.win = H.days.length ? [[d.from && d.from < H.days[0] ? d.from : H.days[0], H.days[H.days.length - 1]]] : [];
   H.itemDays = (d.item_days || []).map((x) => x.day).sort();
   if (!S.day || !H.sales[S.day]) S.day = H.LATEST;
 }
+/** "Dec 10", and "Dec 10, 2025" when the day is in another year than the latest day on file: two Decembers can be on file at once */
+export const mdY = (d: string) => md(d) + (H.LATEST && d.slice(0, 4) !== H.LATEST.slice(0, 4) ? ", " + d.slice(0, 4) : "");
+/** The store rows for this day have been read */
+export const dayIn = (d: string) => H.win.some(([a, z]) => d >= a && d <= z);
+/** A day on file further back than what has been read: read the four weeks before it and the week after, and keep them. Every page then adds up as it does for a recent day */
+export function wantDay(d: string) {
+  if (!d || dayIn(d) || !H.all.includes(d) || R.dayWait === d) return;
+  const a = addD(d, -27), z = addD(d, 7), back = (why: string) => { if (S.day === d) { S.day = H.LATEST; S.note = why; } };
+  R.dayWait = d; R.busy++;
+  db.rpc("dunkin_history_days", { p_from: a, p_to: z }).then(({ data, error }) => {
+    const x = data as (Rows & { allowed?: boolean; from?: string; to?: string }) | null;
+    if (error || !x || x.allowed === false || !Array.isArray(x.sales)) back("Couldn't load " + wd(d) + ", " + md(d) + " just now. Showing the latest day.");
+    else { put(x); H.win.push([x.from || a, x.to || z]); }
+  }, () => back("Couldn't load " + wd(d) + ", " + md(d) + ". Check your connection. Showing the latest day.")).then(() => { R.busy--; if (R.dayWait === d) R.dayWait = ""; notify(); });
+}
+const lastOf = (d: string) => { const x = DT(d.slice(0, 7) + "-01"); x.setUTCMonth(x.getUTCMonth() + 1); x.setUTCDate(0); return x.toISOString().slice(0, 10); };
+/** A stretch of days in words: "January to November 2026" when it is whole months, "Jan 1 to Dec 16, 2026" when it isn't */
+export function stretch(a: string, z: string): string {
+  const ya = a.slice(0, 4), yz = z.slice(0, 4);
+  if (a.slice(8) === "01" && z === lastOf(z)) { const ma = fmtD(a, { month: "long" }), mz = fmtD(z, { month: "long" }); return a.slice(0, 7) === z.slice(0, 7) ? ma + " " + ya : ya === yz ? ma + " to " + mz + " " + yz : ma + " " + ya + " to " + mz + " " + yz; }
+  return a === z ? md(a) + ", " + ya : md(a) + (ya === yz ? "" : ", " + ya) + " to " + md(z) + ", " + yz;
+}
+/** Stretches of a week or more with no day on file, between the first day on file and the latest */
+export function gaps(): [string, string][] { const out: [string, string][] = []; for (let i = 1; i < H.all.length; i++) { const a = addD(H.all[i - 1], 1), z = addD(H.all[i], -1); if (z >= addD(a, 6)) out.push([a, z]); } return out; }
+/** "Not on file yet: January to November 2026. Past days are still loading." Nothing when there is no such stretch */
+export function gapLine(): string { const g = gaps().reverse(); return g.length ? "Not on file yet: " + g.slice(0, 2).map(([a, z]) => stretch(a, z)).join(", and ") + (g.length > 2 ? ", and " + (g.length - 2) + " more " + (g.length === 3 ? "stretch" : "stretches") : "") + ". Past days are still loading." : ""; }
+/** One step with an arrow. A step that passes over days that aren't on file says which */
+export function pickDay(d: string) { const a = S.day < d ? S.day : d, z = S.day < d ? d : S.day, over = gaps().find(([p, q]) => p > a && q < z); set({ day: d, note: over ? "Skipped " + stretch(over[0], over[1]) + ": not on file yet. Past days are still loading." : null }); }
 export type Agg = { /** days in the stretch with sales on file */ days: number; /** stores with sales on file in it */ stores: number; net: number; gross: number; comps: number; voids: number; voidN: number; /** labor, when every one of those days has clock-ins on file */ cost: number | null; hours: number | null; ot: number | null; people: number | null; open: number | null; pct: number | null; /** sales for each labor hour */ perHour: number | null; laborStores: number; /** checks, when every one of those days has them on file */ tx: number | null; ticket: number | null; compPct: number | null };
 /** One stretch of days for some stores. A part that isn't on file for the whole stretch comes back missing, never as a smaller number */
 export function agg(codes: string[], a: string, z = a): Agg {

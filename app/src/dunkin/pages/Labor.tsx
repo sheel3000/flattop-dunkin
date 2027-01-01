@@ -3,7 +3,7 @@ import * as React from "react";
 import { Columns } from "@/components/charts";
 import { Card, Page, Seg, SubTabs } from "@/components/kit";
 import { k } from "@/lib/format";
-import { H, S, useAsk, addD, agg, before, cents, count, hrs, ids, md, monday, money, num, p1, range, scopeLabel, scoped, set, useS, wd, where, type Agg } from "@/dunkin/core";
+import { H, S, useAsk, addD, agg, before, cents, count, hrs, ids, md, mdY, monday, money, num, p1, range, scopeLabel, scoped, set, useS, wd, where, type Agg } from "@/dunkin/core";
 import { Move, None, Note, Ranked, Stats, StoreTable } from "@/dunkin/parts";
 import { HourHeat, hoursOf } from "@/dunkin/heat";
 
@@ -15,19 +15,19 @@ function Week() {
   return <>
     <Stats items={[["Labor of net sales", p1(w.pct), dl == null ? "Week to date" : <Move className="h-auto whitespace-normal" v={dl} t={Math.abs(dl).toFixed(1) + " pts on the week before"} />], ["Labor dollars", money(w.cost), "since " + wd(mon) + ", " + md(mon)], ["Hours worked", hrs(w.hours), w.ot != null ? hrs(w.ot) + " of them overtime" : undefined], ["Sales per labor hour", cents(w.perHour), count(w.laborStores, "store") + " with clock-ins"]]} />
     <Note>Store totals only. No names or employee numbers are kept. Nothing here is judged yet: no labor targets are set.</Note>
-    <Card title="Day by day" sub={"Every day on file. The darker bar is the day picked, " + wd(S.day) + " " + md(S.day) + ". Tap a bar to move to that day"} right={<Seg o={["% of sales", "Dollars", "Hours"]} v={m} on={setM} />}>{ds.length ? <Columns height={innerWidth < 640 ? 200 : 240} name={m === "% of sales" ? "Labor of net sales" : m === "Dollars" ? "Labor dollars" : "Hours worked"} fmt={fmt} values={innerWidth >= 640} sel={ds.indexOf(S.day)} onSel={(i) => { if (ds[i]) set({ day: ds[i] }); }} data={ds.map((d) => ({ l: wd(d).slice(0, 2), l2: String(Number(d.slice(8))), t: wd(d) + ", " + md(d), v: get(agg(I, d))!, f: m === "Dollars" ? money(get(agg(I, d))) : fmt(get(agg(I, d))!) }))} /> : <None t="No clock-ins on file for these days" />}</Card>
+    <Card title="Day by day" sub={"Every day on file. The darker bar is the day picked, " + wd(S.day) + " " + mdY(S.day) + ". Tap a bar to move to that day"} right={<Seg o={["% of sales", "Dollars", "Hours"]} v={m} on={setM} />}>{ds.length ? <Columns height={innerWidth < 640 ? 200 : 240} name={m === "% of sales" ? "Labor of net sales" : m === "Dollars" ? "Labor dollars" : "Hours worked"} fmt={fmt} values={innerWidth >= 640} sel={ds.indexOf(S.day)} onSel={(i) => { if (ds[i]) set({ day: ds[i] }); }} data={ds.map((d) => ({ l: wd(d).slice(0, 2), l2: String(Number(d.slice(8))), t: wd(d) + ", " + md(d), v: get(agg(I, d))!, f: m === "Dollars" ? money(get(agg(I, d))) : fmt(get(agg(I, d))!) }))} /> : <None t="No clock-ins on file for these days" />}</Card>
     <StoreTable title="Labor by store" start="This week" kind="labor" />
   </>;
 }
 function Overtime() {
   const [wk, setWk] = React.useState("This week"), I = ids(), mon0 = monday(S.day), mon = wk === "This week" ? mon0 : addD(mon0, -7), end = wk === "This week" ? S.day : addD(mon0, -1), days = range(mon, 7).filter((d) => d <= end && H.labor[d]), w = agg(I, mon, end), b = before(I, mon, end);
-  const L = scoped().map((s) => ({ s, by: days.map((d) => ({ d, v: H.labor[d]?.[s.code]?.[1] || 0 })) })).map((x) => ({ ...x, t: x.by.reduce((a, q) => a + q.v, 0) })).filter((x) => x.t > 0).sort((p, q) => q.t - p.t), ds = H.days.filter((d) => H.labor[d]).slice(-14);
+  const L = scoped().map((s) => ({ s, by: days.map((d) => ({ d, v: H.labor[d]?.[s.code]?.[1] || 0 })) })).map((x) => ({ ...x, t: x.by.reduce((a, q) => a + q.v, 0) })).filter((x) => x.t > 0).sort((p, q) => q.t - p.t), ds = H.days.filter((d) => H.labor[d] && d <= addD(S.day, 6)).slice(-14);
   return <>
     <Seg o={["This week", "Last week"]} v={wk} on={setWk} />
     <Stats items={[["Overtime hours", hrs(w.ot), days.length ? md(days[0]) + " to " + md(days[days.length - 1]) : "No clock-ins on file"], ["Stores with overtime", w.ot == null ? "Not in" : L.length + " of " + w.laborStores], ["Share of all hours", w.ot != null && w.hours ? ((100 * w.ot) / w.hours).toFixed(1) + "%" : "Not in"], ["The week before", b && b.ot != null ? hrs(b.ot) : "Not in", b && b.ot != null ? "same days" : "not on file"]]} />
     <Note>Crunchtime gives overtime in hours for each store and day. Overtime pay isn't split out from labor dollars, so it isn't shown. No names are kept.</Note>
     <Card title="Overtime by store" sub={(days.length ? md(days[0]) + " to " + md(days[days.length - 1]) : "") + ". Most hours first. Shown, not judged"}><Ranked wide color="var(--fu-normal)" word="stores" empty="No overtime hours on file for these days." rows={L.map((x) => ({ k: x.s.code, name: x.s.short, sub: where(x.s) + ". " + x.by.filter((q) => q.v > 0).map((q) => wd(q.d) + " " + hrs(q.v)).join(", "), t: hrs(x.t) + " hrs", v: x.t, store: x.s.code }))} /></Card>
-    <Card title="Overtime hours by day" sub={"Every day on file. The darker bar is the day picked, " + wd(S.day) + " " + md(S.day)}>{ds.length ? <Columns height={innerWidth < 640 ? 190 : 220} name="Overtime hours" fmt={(v) => num(v)} values={innerWidth >= 640} sel={ds.indexOf(S.day)} onSel={(i) => { if (ds[i]) set({ day: ds[i] }); }} data={ds.map((d) => ({ l: wd(d).slice(0, 2), l2: String(Number(d.slice(8))), t: wd(d) + ", " + md(d), v: agg(I, d).ot || 0, f: hrs(agg(I, d).ot) + " hours" }))} /> : <None t="No clock-ins on file" />}</Card>
+    <Card title="Overtime hours by day" sub={"Every day on file. The darker bar is the day picked, " + wd(S.day) + " " + mdY(S.day)}>{ds.length ? <Columns height={innerWidth < 640 ? 190 : 220} name="Overtime hours" fmt={(v) => num(v)} values={innerWidth >= 640} sel={ds.indexOf(S.day)} onSel={(i) => { if (ds[i]) set({ day: ds[i] }); }} data={ds.map((d) => ({ l: wd(d).slice(0, 2), l2: String(Number(d.slice(8))), t: wd(d) + ", " + md(d), v: agg(I, d).ot || 0, f: hrs(agg(I, d).ot) + " hours" }))} /> : <None t="No clock-ins on file" />}</Card>
   </>;
 }
 type HR = { rows?: [string, string, number, number, number][] };
@@ -35,12 +35,12 @@ type HR = { rows?: [string, string, number, number, number][] };
 function BusyHours() {
   const days = range(addD(S.day, -6), 7), on = new Set(ids()), q = days.map((d) => useAsk<HR>("dunkin_hours", H.checks[d] ? { p_from: d } : null)), w = agg(ids(), days[0], S.day);
   return <>
-    <Stats items={[["Hours worked, 7 days", hrs(w.hours), md(days[0]) + " to " + md(S.day)], ["Checks, 7 days", num(w.tx)], ["Checks per labor hour", w.tx != null && w.hours ? (w.tx / w.hours).toFixed(1) : "Not in"], ["Sales per labor hour", cents(w.perHour)]]} />
+    <Stats items={[["Hours worked, 7 days", hrs(w.hours), md(days[0]) + " to " + mdY(S.day)], ["Checks, 7 days", num(w.tx)], ["Checks per labor hour", w.tx != null && w.hours ? (w.tx / w.hours).toFixed(1) : "Not in"], ["Sales per labor hour", cents(w.perHour)]]} />
     <Note>Hours worked by hour of the day aren't on file: Crunchtime gives one labor total for each store and day. This shows when the checks and the sales come in, which is what a schedule is built from. Nothing is judged.</Note>
-    <Card title="Busy hours" sub={"The stores in view, hour by hour, " + md(days[0]) + " to " + md(S.day)}><HourHeat days={days.filter((d) => H.sales[d])} get={(d) => { const i = days.indexOf(d); return !H.checks[d] ? null : q[i].d ? hoursOf(q[i].d!.rows, d, on) : q[i].err ? null : undefined; }} /></Card>
+    <Card title="Busy hours" sub={"The stores in view, hour by hour, " + md(days[0]) + " to " + mdY(S.day)}><HourHeat days={days.filter((d) => H.sales[d])} get={(d) => { const i = days.indexOf(d); return !H.checks[d] ? null : q[i].d ? hoursOf(q[i].d!.rows, d, on) : q[i].err ? null : undefined; }} /></Card>
   </>;
 }
 export function Labor() {
   useS(); const cur = S.sub === "overtime" || S.sub === "hours" ? S.sub : "week", mon = monday(S.day);
-  return <Page title="Labor" sub={scopeSub() + (cur === "week" ? "Week of " + md(mon) + ", through " + wd(S.day, "long") + " " + md(S.day) : cur === "hours" ? "When the checks and sales come in, 7 days ending " + wd(S.day, "long") + " " + md(S.day) : "Overtime hours by store, for the week of " + md(mon) + " or the one before") + ". Read from Crunchtime"} tabs={<SubTabs page="labor" cur={cur} tabs={TABS} />}>{!Object.keys(H.labor).length ? <Card><None t="No clock-ins are on file yet." /></Card> : cur === "overtime" ? <Overtime /> : cur === "hours" ? <BusyHours /> : <Week />}</Page>;
+  return <Page title="Labor" sub={scopeSub() + (cur === "week" ? "Week of " + md(mon) + ", through " + wd(S.day, "long") + " " + mdY(S.day) : cur === "hours" ? "When the checks and sales come in, 7 days ending " + wd(S.day, "long") + " " + mdY(S.day) : "Overtime hours by store, for the week of " + md(mon) + " or the one before") + ". Read from Crunchtime"} tabs={<SubTabs page="labor" cur={cur} tabs={TABS} />}>{!Object.keys(H.labor).length ? <Card><None t="No clock-ins are on file yet." /></Card> : cur === "overtime" ? <Overtime /> : cur === "hours" ? <BusyHours /> : <Week />}</Page>;
 }
