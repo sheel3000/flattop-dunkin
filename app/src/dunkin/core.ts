@@ -1,4 +1,5 @@
-// Sign-in, the database reads the pages use, the days and stores added up for them, and the little bit of state the shell keeps. Read-only: nothing here writes anything.
+// Sign-in, the database reads the pages use, the days and stores added up for them, and the little bit of state the shell keeps. Nothing in this file writes anything.
+// The app writes one thing, and not from here: a store's week on the Schedule page, through dunkin_schedule_save. Everything else is read-only.
 import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { host } from "@/lib/host";
