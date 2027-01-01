@@ -88,7 +88,7 @@ begin
 
   if p_what in ('all', 'basket', 'steps') then
     -- One pass over the window: a row for each store and product with its earlier middle price and its deliveries since.
-    -- Basket and steps are both read off that, so the bill lines are scanned once and nothing large is sorted or set aside.
+    -- Basket and steps are both read off that, so the bill lines are read once (one sort of them, about 30 MB today).
     with g as (select x.vendor_code v, x.location_code c, x.vendor_item i, x.package k, max(x.product_number) pn,
                       (percentile_cont(0.5) within group (order by x.price_billed) filter (where x.invoice_date <= v_b1))::numeric p0,
                       array_agg(x.invoice_date) filter (where x.invoice_date > v_b1) ds, array_agg(x.price_billed) filter (where x.invoice_date > v_b1) ps,
