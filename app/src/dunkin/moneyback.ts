@@ -46,8 +46,8 @@ export const crew = (stores: number) => stores * 365 * (CREW.min / 60) * CREW.us
 /** When to have people come: the last hour that rings on most days, and never later than 9 PM */
 export const windowAt = (w: Wday | undefined) => (w && w[5] != null ? Math.min(21, w[5]) : null);
 export const clock = (h: number, half = false) => ((h + 11) % 12) + 1 + (half ? ":30 " : ":00 ") + (h % 24 < 12 ? "AM" : "PM");
-/** Stores to try first: they ring at 7 PM or later and have a bag to list on five days of the week or more. Most visits after 5 PM on top */
-export const first = (S: MStore[], p: Pick) => S.filter((s) => s.w.filter((w) => (w[5] || 0) >= LATE).length >= 5 && s.w.filter((w) => bags(w, p).n > 0).length >= 5).sort((a, b) => (b.ev || 0) - (a.ev || 0));
+/** Stores to try first: they ring at 7 PM or later and have a bag to list on five days of the week or more. Most visits after 5 PM on top; stores open all night go last: they have no closing time to count at */
+export const first = (S: MStore[], p: Pick) => S.filter((s) => s.w.filter((w) => (w[5] || 0) >= LATE).length >= 5 && s.w.filter((w) => bags(w, p).n > 0).length >= 5).sort((a, b) => Number(a.night) - Number(b.night) || (b.ev || 0) - (a.ev || 0));
 /** The words for the listing. Only what can be stood behind: no brand name or logo, a worth under what the register gets for the same box, and the allergens in Dunkin's own guide */
 export function listing(p: Pick, from: number | null): string {
   const b = p.bag; return ["End-of-day donut bag", "", (b.mix ? b.d + " donuts and " + b.m + " donut holes" : "A dozen donuts or " + b.m + " donut holes") + " left at the end of the day. We pick the flavors, and they change daily.", "Worth $" + b.worth + " or more at our menu price. Yours for $" + p.price.toFixed(2) + ".", from == null ? "" : "Pick up " + clock(from) + " to " + clock(from, true) + ".", "", "Allergens: contains eggs, milk, soy and wheat. May have touched peanuts, tree nuts, sesame, fish or shellfish. Ask us for the full list before you pick up."].filter((x, i, a) => x || a[i - 1]).join("\n");

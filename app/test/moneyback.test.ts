@@ -16,6 +16,7 @@ assert.equal(year(s, P, 8, false, { days: 6, listed: 9, sold: 9, money: 30 }).re
 assert.equal(group([s, { ...s, code: "2", w: s.w.map(() => w(0, 0)) }], P, 8).stores, 1); assert.equal(group([s], { ...P, lost: 1 }, 8).usd, 0); // a losing store sits out
 assert.equal(less({ over_cost: 2800 } as any, 28, 0.5), 18250);
 assert.equal(first([s, { ...s, code: "2", ev: 50 }, { ...s, code: "3", ev: 99, w: s.w.map(() => w(100, 400, 0, 0, 18)) }], P).map((x) => x.code).join(), "2,1");
+assert.equal(first([{ ...s, night: true, ev: 90 }, { ...s, code: "2" }], P)[0].code, "2"); // open all night goes last
 assert.equal(windowAt(w(1, 1, 0, 0, 23)), 21); assert.equal(clock(19), "7:00 PM"); assert.equal(clock(12, true), "12:30 PM"); assert.equal(clock(0), "12:00 AM");
 for (const b of [BOX, MIX]) { const t = listing({ ...P, bag: b }, 19); assert.ok(!/dunkin|munchkin/i.test(t)); assert.ok(/eggs, milk, soy and wheat/.test(t)); assert.ok(/7:00 PM to 7:30 PM/.test(t)); }
 console.log("Money back: all checks passed");
