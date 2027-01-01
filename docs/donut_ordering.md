@@ -10,7 +10,7 @@ Written Jan 1, 2027. **Nothing suggests an order yet, and nothing in this projec
 - `ordered = starting + cust_adj + sup_adj` on every line. `invoiced` is what was billed; it differs from `ordered` on about 1 line in 600. Nothing on file says what was physically counted off the truck.
 - **Packs**: 12 donuts, 6 coffee rolls or fritters, 120 Munchkins, of one kind. So the smallest change to one flavor is a dozen, and a kind a store carries costs at least one pack a day.
 - On some stores part of the standing order is worked out by Supplyit's own forecast (`calculator` in `sup_order_templates`, 148 lines). It gives loose numbers such as 46, which are then rounded by hand or by the kitchen.
-- A product on the standing order that isn't coming mostly leaves no line at all. Sixteen days after a flavor ends, its template line can still be there. So the template is not proof of what comes; the order lines are.
+- A product on the standing order that isn't coming mostly leaves no line at all. Chocolate Crunch Munchkin was in 37 stores' templates on December 14 to 31, 2026, and came to none of those stores on those days. So the template is not proof of what comes; the order lines are.
 
 ## The one function to start from
 
@@ -39,7 +39,7 @@ Only use rows with the newest `made_at`: an older one is a product no longer tak
 |---|---|---|
 | What was ordered and came, by product | Every line from May 2025 (March and April 2025 in part), 47 stores | A daily read: Supplyit is loaded by hand |
 | What sold, by group | Register items, 46 stores, 28 days (Sep 14 to 20 and Dec 7 to 30, 2026, not all) | More days. At 3 or 4 of each weekday a usual is a hint. The morning read doesn't bring items in |
-| What sold, by flavor | A flavor is picked on 37% of donuts rung up; Munchkin flavors only by the box | Flavor picked every time, or shelf counts by flavor |
+| What sold, by flavor | A flavor is picked on about 36% of donuts rung up; Munchkin flavors only by the box | Flavor picked every time, or shelf counts by flavor |
 | What was left at close | Nothing. "Left" is deliveries minus the register, the most it could be | A count at close, by flavor or at least donuts and Munchkins. Two weeks at a few stores would do to start |
 | What was thrown out or given away | Nothing: Supplyit's waste screen is empty; Oracle has a "Menu Item Waste" report nobody has pulled | A waste log, or that report if stores fill it in |
 | When a flavor ran out | Nothing direct | Sales by item and hour. A kind that sells every hour and then stops at 9 AM was ordered too low, and its day's sales read lower than what people wanted. Our item lines are by day; hours are on file for checks only |
