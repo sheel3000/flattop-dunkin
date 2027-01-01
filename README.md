@@ -169,7 +169,7 @@ Limits: Crunchtime at most four requests in flight in total (two per job), every
 - Emails also now shows words and "Try again" if the function's answer is not the settings or a preview, instead of the error screen.
 - Schedule: "Anyone with access can save a store's week." sits under Save.
 
-## Dec 31, 10:45 PM: Schedule 2, the database side (branch `schedule2-data`)
+## Dec 31, 10:30 PM: Schedule 2, the database side (branch `schedule2-data`)
 
 - Migration `20270101043000_schedule2_data.sql`, applied 10:25 PM Central (each function in the database has the same md5 as the file). Additive: table `schedule_rosters`, helpers `sched_holiday` and `sched_person` (closed to the page), and four functions for the page. How each number is built, and words the page can quote, are in `docs/schedule_data.md`.
 - `dunkin_schedule_demand(store, week)`: for each of the seven days, what the store usually does hour by hour: the average of the most recent same weekdays on file before the week (at most eight, none more than 13 weeks older than the newest, holidays left out), with the days used listed. A holiday is built from the same holiday a year earlier when that is on file by the hour. Also the same week a year earlier, what an hour of labor cost over the latest 28 days on file, and the store's own transactions and sales per labor hour and labor as a percent of sales.
