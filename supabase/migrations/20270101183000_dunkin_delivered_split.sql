@@ -1,4 +1,4 @@
--- NOT APPLIED YET. Written Jan 1, 2027 for review; tested in a rolled-back transaction.
+-- Applied Jan 1, 2027. Written and tested first in a rolled-back transaction.
 -- The daily email's donut block: what was delivered, split into rung up alone, in boxes, in combos, and not accounted for.
 -- Additive: one new helper, and email_daily_data() with the same fields as before (donuts_rung and munchkins_rung keep their old rule) plus new ones:
 --   donuts_alone, donuts_boxes, donuts_combos, donuts_left, the same four for Munchkins, and combos_open (combos rung up whose name does not say how many pieces).
