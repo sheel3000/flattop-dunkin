@@ -1,6 +1,7 @@
 // Stores: every store in one table, stores against each other, and the page for one store.
 import { Tips, change } from "@/components/hover";
 import * as React from "react";
+import { ClockTag } from "@/dunkin/clock";
 import { BLUE, Bubbles, Columns, Heat, Trend } from "@/components/charts";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { Years } from "@/dunkin/pages/Years";
 import { StreaksTab } from "@/dunkin/pages/Streaks";
 import { OrderTab } from "@/dunkin/pages/Order";
 import { MonthsView } from "@/dunkin/pages/Months";
+import { SameStores } from "@/dunkin/pages/SameStores";
 import { WideTable } from "@/dunkin/pages/StoresWide";
 import { WeatherEffects } from "@/dunkin/weatherparts";
 
@@ -25,7 +27,7 @@ export function Stores() {
   useS(); const sub = S.sub; if (H.by[sub]) return <StoreView id={sub} />;
   const cur = sub === "compare" || sub === "days" || sub === "years" || sub === "order" || sub === "streaks" ? sub : "table";
   const info: Why[] = cur === "streaks" ? ["How many weeks or months in a row each store has sold more, or less, than a year ago.", ["Source", "Sales and checks from Crunchtime."]] : cur === "order" ? ["How checks were rung: the whole group month by month, then store by store.", ["Source", "Oracle's order types and payments."]] : cur === "years" ? [["Month by month", "Whole months, two years. Crunchtime's figures wherever it holds both; Oracle's monthly totals, marked, for the rest."], ["Same dates", "The days on file in Crunchtime, against the same dates a year before."]] : cur === "table" ? [["More columns", "Sales, labor, food cost, donuts, cash and how people order."], ["Day or week", "Sales and labor for a day, a week or two weeks."]] : [["Source", "Read from Crunchtime. " + (cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked." : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day) + ".")]];
-  return <Page title="Stores" info={info} sub={cur === "streaks" ? "Weeks and months in a row against a year ago" : cur === "order" ? "How people order, from Oracle" : cur === "years" ? "Each month next to a year before" : cur === "table" ? "Side by side, " + wd(S.day, "long") + ", " + mdY(S.day) : cur === "days" ? "Day by day to " + wd(S.day) + ", " + md(S.day) : "7 days to " + wd(S.day) + ", " + md(S.day)} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "streaks" ? <StreaksTab /> : cur === "order" ? <OrderTab /> : cur === "years" ? <YearsTab /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <TableTab />}</Page>;
+  return <Page title="Stores" info={info} tags={cur === "order" || cur === "years" || cur === "streaks" ? undefined : <ClockTag />} sub={cur === "streaks" ? "Weeks and months in a row against a year ago" : cur === "order" ? "How people order, from Oracle" : cur === "years" ? "Each month next to a year before" : cur === "table" ? "Side by side, " + wd(S.day, "long") + ", " + mdY(S.day) : cur === "days" ? "Day by day to " + wd(S.day) + ", " + md(S.day) : "7 days to " + wd(S.day) + ", " + md(S.day)} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "streaks" ? <StreaksTab /> : cur === "order" ? <OrderTab /> : cur === "years" ? <YearsTab /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <TableTab />}</Page>;
 }
 /** The table: the wide one first (more than sales and labor, 28 days and the month), or the day and week table that reads what is already loaded */
 function TableTab() {
@@ -35,7 +37,7 @@ function TableTab() {
 /** Years: Oracle's 24 whole months first (the seasonal question), or Crunchtime's days on file held against the same dates a year before */
 function YearsTab() {
   const [v, setV] = React.useState("Month by month");
-  return <><Seg o={["Month by month", "Same dates"]} v={v} on={setV} />{v === "Month by month" ? <MonthsView /> : <Years />}<WeatherEffects /></>;
+  return <><SameStores /><Seg o={["Month by month", "Same dates"]} v={v} on={setV} />{v === "Month by month" ? <MonthsView /> : <Years />}<WeatherEffects /></>;
 }
 type HM = "Sales" | "Labor" | "Checks";
 /** The two weeks on file: a line for the stores in view, then every store against every day */
@@ -138,7 +140,7 @@ export function StoreView({ id }: { id: string }) {
   const it = itQ.d, st = stQ.d, od = odQ.d, pt = (v: number) => (Math.abs(v) < 0.05 ? "0.0 pts" : Math.abs(v).toFixed(1) + " pts"), dl = a.pct != null && was?.pct != null ? a.pct - was.pct : null;
   if (!s) return <Page title="Store"><Card><Empty icon="store" t="That store isn't on file" /></Card></Page>;
   return <Page title={<span className="flex items-center gap-2"><IconButton icon="arrow-left" label="All stores" onClick={() => go("stores")} className="mr-1 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{s.short}</span></span>} sub={where(s)} info={[["Source", "Everything here is read from Crunchtime, except Through the day (Oracle) and the donuts (Supplyit)."], ["Not judged", "No targets are set. Labor is store totals only, with no names kept."]]} right={list.length > 1 ? <Pager at={at} of={list.length} what="store" on={next} /> : null}>
-    <Card title={wd(day, "long") + ", " + md(day)} sub={was ? "Change is against " + wd(wkAgo) + ", " + md(wkAgo) : undefined} tags={rank && a.stores ? <Tag icon="store">No. {rank[0]} of {rank[1]} on sales</Tag> : undefined} info={["Read from Crunchtime. The small number is the change on the " + wd(day, "long") + " before. Shown, not judged."]}>{a.days && (a.stores || a.laborStores) ? <Tiles n={4}>
+    <Card title={wd(day, "long") + ", " + md(day)} sub={was ? "Change is against " + wd(wkAgo) + ", " + md(wkAgo) : undefined} tags={<>{rank && a.stores ? <Tag icon="store">No. {rank[0]} of {rank[1]} on sales</Tag> : null}<ClockTag code={id} /></>} info={["Read from Crunchtime. The small number is the change on the " + wd(day, "long") + " before. Shown, not judged."]}>{a.days && (a.stores || a.laborStores) ? <Tiles n={4}>
       <Tile l="Net sales" v={a.stores ? money(a.net) : "Not in"} d={g == null ? null : <Move v={g} />} trend={last7("Sales")} /><Tile l="Checks" v={num(a.tx)} d={<Move v={versus([id], day, day, "tx")} />} trend={last7("Checks")} /><Tile l="Average check" v={cents(a.ticket)} d={a.ticket != null && was?.ticket ? <Move v={(a.ticket / was.ticket - 1) * 100} /> : null} trend={last7("Ticket")} /><Tile l="Labor of net sales" v={p1(a.pct)} d={dl == null ? null : <Move v={dl} t={pt(dl)} />} trend={last7("Labor")} />
       <Tile l="Labor dollars" v={money(a.cost)} d={a.perHour != null ? cents(a.perHour) + " sales an hour" : null} /><Tile l="Hours worked" v={hrs(a.hours)} d={a.people != null ? num(a.people) + (a.people === 1 ? " person" : " people") : null} /><Tile l="Overtime hours" v={hrs(a.ot)} d={a.open ? num(a.open) + " no clock-out" : null} /><Tile l="Comps" v={a.stores ? money(a.comps) : "Not in"} d={a.stores ? p1(a.compPct) + ", " + count(a.voidN, "void") : null} /></Tiles> : <None t="Nothing in Crunchtime for this store on this day" />}</Card>
     <Two>

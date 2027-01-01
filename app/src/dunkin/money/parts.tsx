@@ -26,11 +26,11 @@ export function sub(r: IRow, a: Assume): string {
   switch (r.kind) {
     case "visits": return "Visits down " + Math.abs(x.pct) + "% on a year before, " + r.n + " stores";
     case "broke": return (x.codes || []).slice(0, 2).map(nm).join(" and ") + ((x.codes || []).length > 2 ? " and more" : "");
-    case "labor": return "Over in all four tests, smallest gap used";
+    case "labor": return x.clock && (x.clock.stores || []).some((s: any) => s.paid !== "paid") ? k(x.clock.file_usd) + " on file, before leaving out manager clocks" : "Over in all four tests, smallest gap used";
     case "opened": return "Within " + a.near_miles + " straight-line miles. Moved, not gone";
     case "hour": return x.start ? x.start + " of them ring under $" + a.low_hour + ". Start there" : "Sales against the cost of staying open";
     case "fees": return "A fuel surcharge was added on top";
-    case "bacon": return Math.round(a.bacon_over * 100) + "% or more, two quarters running";
+    case "bacon": return Math.round(a.bacon_over * 100) + "% or more, in two stretches on their own";
     case "prices": return "The 30 items that ring the most";
     case "munchkins": return x.weeks + " weeks of the last year had two";
     case "orders": return x.never + " of them never changed a day's order in 90 days";

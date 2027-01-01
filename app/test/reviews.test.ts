@@ -61,7 +61,7 @@ await ok("the sums", () => {
   assert.deepEqual(rating(o, all), { stores: 2, count: 400, avg: 3.75, mid: 3.5 }); assert.equal(rating(o, new Set(["C"])).avg, null); assert.equal(spread(o, all).length, 11); assert.equal(spread(o, all).reduce((t, x) => t + x.n, 0), 2);
   const m = byMonth(o, all); assert.equal(m.length, 19); assert.equal(m[0].s.avg, 5); assert.equal(m[1].s.n, 0); assert.equal(m[1].s.avg, null); assert.ok(m[18].now);
   const w = byWeek(o, all); assert.equal(w.length, 26); assert.equal(w[25].w, "2027-01-04"); assert.equal(w[25].s.low, 1); assert.equal(w[24].s.three, 2);
-  const y = yearApart(o, all)!; assert.equal(y.from, "2026-07"); assert.equal(y.to, "2026-12"); assert.equal(y.now.n, 15); assert.equal(y.was.n, 10); assert.equal(yearApart({ ...o, from: "2025-08-01" }, all), null);
+  const y = yearApart(o, all)!; assert.equal(y.from, "2026-07"); assert.equal(y.to, "2026-12"); /* B has no reviews a year before, so it is on neither side */ assert.equal(y.now.n, 10); assert.equal(y.was.n, 10); assert.equal(y.stores, 1); assert.equal(yearApart({ ...o, from: "2025-08-01" }, all), null);
   const t = topicSums(o, all, "low"); assert.equal(t[0].k, "people"); assert.equal(t[0].now, 5); assert.equal(t[0].stores[0].code, "A"); assert.equal(topicSums(o, all, "high")[0].now, 3);
   assert.deepEqual(replySums(o, all), { all: 1, year: 79, done: 1, low: 9, lowDone: 0, pct: 100 / 79 });
 });

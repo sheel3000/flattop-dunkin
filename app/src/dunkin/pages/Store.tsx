@@ -12,6 +12,7 @@ import { Meter, Move, None, Oops, Wait } from "@/dunkin/parts";
 import { StoreUse } from "@/dunkin/pages/Use";
 import { StoreDonutOrders } from "@/dunkin/pages/DonutOrders";
 import { LaborTime } from "@/dunkin/LaborTime";
+import { ClockTag } from "@/dunkin/clock";
 import { StoreReviews } from "@/dunkin/reviews/parts";
 import { StoreWeather, fact, useWeather } from "@/dunkin/weatherparts";
 import { StoreSlip, StoreStreak } from "@/dunkin/streakparts";
@@ -84,7 +85,7 @@ export function Store() {
         <Tile l="Checks, on a year ago" v={txChg(x.year) == null ? "Not in yet" : signed(txChg(x.year)!)} />
         <Tile l="Avg check, on a year ago" v={checkChg(x.year) == null ? "Not in yet" : signed(checkChg(x.year)!)} /></Four> : <None t="Checks aren't on file for these 28 days" />}</Part>
 
-    <Part t="Labor against usual" sub="Share of net sales" to={{ l: "Labor", run: () => go("labor") }} info={["Labor dollars as a share of net sales. Store totals only.", ["Not judged", "No labor target is set: the store is shown against its own last four weeks and the middle store."], x && x.labor && x.labor.hours > 0 && ["Sales an hour", cents(x.labor.net / x.labor.hours) + " of sales for each hour worked."], !!holLine && ["Holiday", holLine + ", and a slow day pushes the share up."], ["Place", "Among the stores, over the 28 days to " + md(day) + ". No. 1 is the highest share, or the most overtime. The middle store has half the stores above it and half below."], otWhy(H.stores.map((q) => q.code)), prem && ["Half-time", "About " + money(prem.usd) + ": an estimate from the store's own cost an hour. Payroll would give the real figure."]]}>
+    <Part t="Labor against usual" sub="Share of net sales" tags={<ClockTag code={id} wait={!settled} />} to={{ l: "Labor", run: () => go("labor") }} info={["Labor dollars as a share of net sales. Store totals only.", ["Not judged", "No labor target is set: the store is shown against its own last four weeks and the middle store."], x && x.labor && x.labor.hours > 0 && ["Sales an hour", cents(x.labor.net / x.labor.hours) + " of sales for each hour worked."], !!holLine && ["Holiday", holLine + ", and a slow day pushes the share up."], ["Place", "Among the stores, over the 28 days to " + md(day) + ". No. 1 is the highest share, or the most overtime. The middle store has half the stores above it and half below."], otWhy(H.stores.map((q) => q.code)), prem && ["Half-time", "About " + money(prem.usd) + ": an estimate from the store's own cost an hour. Payroll would give the real figure."]]}>
       {x && x.labor ? <Four>
         <Tile l="Labor, 7 days" v={lp7 == null ? "Not in yet" : pc1(lp7)} d={x.week?.labor_usual != null ? "usual " + pc1(x.week.labor_usual) : null} />
         <Tile l="Place on labor" v={place(rLab) || "Not in yet"} d={lp == null ? null : pc1(lp) + (midLab != null ? ", middle " + pc1(midLab) : "")} />
