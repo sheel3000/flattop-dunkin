@@ -14,6 +14,13 @@
 //   data call (path, parameter names, field names, types; for a non-JSON answer just its kind). Extras:
 //   clicks: [label] (a label starting with ~ matches part of the text; ending in #2 takes the second match), settle: ms to wait after the last click, find: "word" returns the page text around that word,
 //   pick_option { picker name: option text or "#index" }, fill_dates: ["MM/DD/YYYY", ...] (chosen on the page's own calendar),
+//   date_boxes { input name: "MM/DD/YYYY" } sets a date box BY ITS NAME through the page's own calendar (opens it, goes to the month,
+//   picks the day), in the order given; it answers with what each box held before and after. Added Jan 1, 2027; nothing else changes without it.
+//   ask_again { dates: ["YYYY-MM-DD" or "YYYY-MM-DD..YYYY-MM-DD"], only: [part of a report part's name], system, type, locations, pause, max }
+//   (oracle only, with values): after the clicks have opened a report and the page has run it, each of the page's own report requests
+//   (only those at an address named in look_allow, i.e. "generate") is asked again from the page, unchanged except for the business
+//   date (and, if given, the store list), one at a time with a pause; it stops at the first answer that is not 200 or when time runs
+//   short, and says which dates were done. Added Jan 1, 2027; nothing else changes without it.
 //   fill_text { input name: word or date }, set_checks { name: choice } chooses a radio or ticks a box of a report filter, tick: [label] ticks a box by its label,
 //   column_spec: "..." writes the column list of an export into its Column Specification box,
 //   press: "Search" | "Go" | "Apply" | "Build Report"; with post_form: true the form's answer is asked for the way the button would
@@ -78,12 +85,64 @@ await context.route("**/*", (route) => { const rq = route.request(), m = rq.meth
   if (!ok) { blocked.push(m + " " + u.hostname + u.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{20,}|\\d{4,}/gi, "{id}")); return route.abort(); } return route.continue(); });
 `;
 type Each = { name: string; from: number; count: number; wait: number; press: boolean; once: string[] } | null;
-type Opt = { values: string[]; pickOpt: Record<string, string>; press: string; rows: number; textCap: number; each: Each; more: string[]; dates: string[]; compact: boolean; texts: Record<string, string>; settle: number; eachClick: { start: string; labels: string[] } | null; vclicks: string[]; checks: Record<string, string>; ticks: string[]; form: boolean; spec: string; find: string };
+type Again = { dates: string[]; only: string[]; system: string | null; type: number; locations: string[]; pause: number; max: number; until: number } | null;
+type Opt = { values: string[]; pickOpt: Record<string, string>; press: string; rows: number; textCap: number; each: Each; more: string[]; dates: string[]; compact: boolean; texts: Record<string, string>; settle: number; eachClick: { start: string; labels: string[] } | null; vclicks: string[]; checks: Record<string, string>; ticks: string[]; form: boolean; spec: string; find: string; named: Record<string, string>; again: Again };
+// the page code for ask_again: empty unless it was asked for
+const AGAINCODE = (o: Opt) => !o.again ? "" : `
+// a report the page has just run, asked for again for other business dates: the page's own request at the same named address, with only the date (and the stores, if asked) changed
+const AGAIN = ${JSON.stringify(o.again)}, seenAsks = [], T0 = Date.now();
+page.on("request", (rq) => { try { if (rq.method() !== "POST") return; const u = new URL(rq.url()); if (!ALLOW.some((a) => u.hostname === a.host && u.pathname.startsWith(a.path))) return; const p = rq.postData(); if (!p || p.length > 60000) return; const j = JSON.parse(p); if (!j || !j.businessDateSelection) return;
+  const key = u.pathname + "|" + ((j.performanceMetricParams || {}).eventIdentifier || ""); if (!seenAsks.some((s) => s.key === key)) seenAsks.push({ key, url: rq.url(), headers: rq.headers(), body: p }); } catch {} });
+const askAgain = async () => { const mine = seenAsks.filter((s) => !AGAIN.only.length || AGAIN.only.some((w) => s.body.includes(w))).slice(0, AGAIN.max), note = { seen: seenAsks.length, chosen: mine.length, done: [], stopped: null };
+  const us = (d) => d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4);
+  let slow = 6000;
+  outer: for (const d of AGAIN.dates) { calls = []; const got = [];
+    for (const s of mine) { if (Date.now() - T0 + slow * 1.5 > AGAIN.until) { note.stopped = "out of time before " + d; break outer; } const t1 = Date.now();
+      const j = JSON.parse(s.body), b = j.businessDateSelection, ends = d.split("..");
+      b.selectionValues = [ends]; b.selectionDisplay = [ends.map(us).join(" - ")]; if (AGAIN.type) b.selectionValueTypes = [AGAIN.type]; if (AGAIN.system !== null) b.selectionSystemTypes = [AGAIN.system];
+      if (AGAIN.locations.length && j.locationSelection) j.locationSelection.locationIdList = [AGAIN.locations];
+      const h = {}; for (const k of Object.keys(s.headers)) if (/^(authorization|x-|accept$|content-type$)/i.test(k) && !/^x-forwarded|^x-real/i.test(k)) h[k] = s.headers[k];
+      const r = await page.evaluate(async ([u, h, body]) => { try { const x = new URL(u); if (x.searchParams.has("audituuid") && crypto.randomUUID) x.searchParams.set("audituuid", crypto.randomUUID()); const rs = await fetch(x.href, { method: "POST", headers: h, body, credentials: "include" }); const t = await rs.text(); return { status: rs.status, chars: t.length }; } catch (e) { return { err: String(e).slice(0, 80) }; } }, [s.url, h, JSON.stringify(j)]).catch((e) => ({ err: String(e).slice(0, 80) }));
+      got.push(r.err || (r.status + " " + r.chars)); slow = Math.max(slow, Date.now() - t1); await page.waitForTimeout(AGAIN.pause);
+      if (r.err || r.status !== 200) { note.stopped = "stopped at " + d + ": " + (r.err || r.status); out.push({ again: d, got, at: where(), calls: calls.slice(0, 40) }); break outer; } }
+    await page.waitForTimeout(400); out.push({ again: d, got, at: where(), calls: calls.slice(0, 40) }); note.done.push(d); }
+  did.again = note; };`;
+// the page code for date_boxes: empty unless it was asked for, so every other request runs exactly the code it ran before
+const NAMEDCODE = (o: Opt) => !Object.keys(o.named).length ? "" : `
+// a date box set by its name through the page's own calendar, the way a person does: open it, go to the month, pick the day
+const NAMED = ${JSON.stringify(o.named)};
+const setNamed = async () => { const done = [], got = {};
+  const shown = (cal) => cal.evaluate((b) => { const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], gs = [...b.querySelectorAll(".ui-datepicker-group")];
+    return (gs.length ? gs : [b]).map((g) => { const ys = g.querySelector(".ui-datepicker-year"), ms = g.querySelector(".ui-datepicker-month"); if (!ys || !ms) return null; return { y: Number(ys.tagName === "SELECT" ? ys.value : ys.textContent), m: ms.tagName === "SELECT" ? Number(ms.value) + 1 : MON.indexOf((ms.textContent || "").trim().toLowerCase().slice(0, 3)) + 1 }; }); });
+  const same = (v, m, day, y) => { const a = String(v).trim().match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/), b = String(v).trim().match(/^(\\d{4})-(\\d{2})-(\\d{2})/); return a ? Number(a[1]) === m && Number(a[2]) === day && Number(a[3]) === y : b ? Number(b[1]) === y && Number(b[2]) === m && Number(b[3]) === day : false; };
+  for (const name of Object.keys(NAMED)) { const [m, day, y] = NAMED[name].split("/").map(Number), short = name.split(".").slice(-1)[0].slice(0, 16); let r = "no such box";
+    for (const f of everywhere()) { try { const box = f.locator("input[name=" + JSON.stringify(name) + "]").first(); if (!(await box.count())) continue;
+        const ty = ((await box.getAttribute("type")) || "text").toLowerCase(); if (!/^(text|search|date)$/.test(ty)) { r = "not a date box"; break; }
+        const was = await box.inputValue(), cal = f.locator("#ui-datepicker-div");
+        await box.click({ timeout: 6000 }); await page.waitForTimeout(500);
+        if (!(await cal.count()) || !(await cal.isVisible()) || !(await cal.locator(".ui-datepicker-calendar").count())) { r = "was " + (was || "empty") + ", no calendar opened"; break; }
+        let why = "", at = -1;
+        for (let n = 0; n < 48; n++) { const parts = await shown(cal); if (!parts.length || parts.some((p) => !p)) { why = "no month shown"; break; }
+          at = parts.findIndex((p) => p.y === y && p.m === m); if (at >= 0) break;
+          const diff = (y - parts[0].y) * 12 + (m - parts[0].m), b = cal.locator(diff < 0 ? ".ui-datepicker-prev" : ".ui-datepicker-next").first();
+          if (!(await b.count()) || /ui-state-disabled/.test((await b.getAttribute("class")) || "")) { why = "the calendar stops at " + parts[0].m + "/" + parts[0].y; break; }
+          await b.click({ timeout: 4000 }); await page.waitForTimeout(160); }
+        if (at < 0) { r = "was " + (was || "empty") + ", " + (why || "month not reached"); await page.keyboard.press("Escape").catch(() => {}); break; }
+        const groups = cal.locator(".ui-datepicker-group"), part = (await groups.count()) ? groups.nth(at) : cal;
+        const cell = part.locator("td:not(.ui-datepicker-other-month):not(.ui-state-disabled):not(.ui-datepicker-unselectable) a").filter({ hasText: new RegExp("^\\\\s*" + day + "\\\\s*$") }).first();
+        if (!(await cell.count())) { r = "was " + (was || "empty") + ", day not offered"; await page.keyboard.press("Escape").catch(() => {}); break; }
+        await cell.click({ timeout: 4000 }); await page.waitForTimeout(450);
+        const now = await box.inputValue(); got[name] = now; r = "was " + (was || "empty") + " now " + (now || "empty") + (same(now, m, day, y) ? "" : " (NOT " + NAMED[name] + ")");
+      } catch (e) { r = String(e).slice(0, 90); } break; }
+    done.push(short + " " + r); }
+  for (const name of Object.keys(got)) { for (const f of everywhere()) { try { const box = f.locator("input[name=" + JSON.stringify(name) + "]").first(); if (!(await box.count())) continue; const v = await box.inputValue(); if (v !== got[name]) done.push(name.split(".").slice(-1)[0].slice(0, 16) + " ended as " + (v || "empty")); break; } catch { break; } } }
+  if (${o.compact ? "false" : "true"}) { for (const f of everywhere()) { try { const all = await f.evaluate(() => [...document.querySelectorAll("input.hasDatepicker, input[id^='dp']")].map((e) => (e.offsetParent || e.getClientRects().length ? "" : "hidden ") + String(e.name || e.id).split(".").slice(-2).join(".").slice(0, 34) + "=" + String(e.value).slice(0, 12)).slice(0, 8)); if (all.length) { did.boxes = all; break; } } catch {} } }
+  return done.join("; "); };`;
 const EXPLORE = (hosts: string, allow: Allow[], urls: string[], clicks: string[], o: Opt) => `${GUARD(hosts, allow)}
 const OFF = new RegExp(${JSON.stringify(OFF)}, "i"), VALUES = ${JSON.stringify(o.values)}, MINI = [${JSON.stringify(OFF)}, ${JSON.stringify(o.find)}];
 const sentOf = (v, k = "", d = 0) => v === null ? null : Array.isArray(v) ? v.slice(0, 6).map((x) => sentOf(x, k, d + 1)) : typeof v === "object" ? (d < 4 ? Object.fromEntries(Object.entries(v).slice(0, 40).map(([kk, x]) => [kk, sentOf(x, kk, d + 1)])) : "{}") : typeof v === "string" ? (/user|name|email|by$|comment|note|pass|token|secret/i.test(k) || v.length > 28 || /[@\\s]/.test(v) ? "text(" + v.length + ")" : v) : v;
 const strip = (v) => Array.isArray(v) ? v.map(strip) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== "formatting" && k !== "classes" && k !== "autoExpand").map(([k, x]) => [k, strip(x)])) : v;
-const out = []; let calls = [];
+const out = []; let calls = [];${AGAINCODE(o)}
 page.on("response", async (rs) => { try { const rq = rs.request(), u = new URL(rs.url()); if (!HOST.test(u.hostname)) return; const ct = rs.headers()["content-type"] || "";
   if (/jet-composites|\\/translation\\//.test(u.pathname)) return;
   const at = u.hostname + u.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{20,}|\\d{4,}/gi, "{id}");
@@ -125,7 +184,7 @@ for (const label of ${JSON.stringify(clicks)}) {
 }
 if (${o.settle} > 0) { calls = []; await page.waitForTimeout(${o.settle}); out.push({ settled: ${o.settle}, at: where(), calls: calls.slice(0, 40) }); }
 // reading what a page lists: choose an option in a named picker, set report choices, type dates or a search word, press its button, read the tables
-const PICK = ${JSON.stringify(o.pickOpt)}, PRESS = ${JSON.stringify(o.press)}, ROWS = ${o.rows}, EACH = ${JSON.stringify(o.each)}, MORE = ${JSON.stringify(o.more)}, DATES = ${JSON.stringify(o.dates)}, TEXTS = ${JSON.stringify(o.texts)}, EC = ${JSON.stringify(o.eachClick)}, VCLICKS = ${JSON.stringify(o.vclicks)}, CHECKS = ${JSON.stringify(o.checks)}, TICKS = ${JSON.stringify(o.ticks)}, FORM = ${o.form}, SPEC = ${JSON.stringify(o.spec)}, CAP = ${o.compact ? 300000 : 3000}, did = {};
+const PICK = ${JSON.stringify(o.pickOpt)}, PRESS = ${JSON.stringify(o.press)}, ROWS = ${o.rows}, EACH = ${JSON.stringify(o.each)}, MORE = ${JSON.stringify(o.more)}, DATES = ${JSON.stringify(o.dates)}, TEXTS = ${JSON.stringify(o.texts)}, EC = ${JSON.stringify(o.eachClick)}, VCLICKS = ${JSON.stringify(o.vclicks)}, CHECKS = ${JSON.stringify(o.checks)}, TICKS = ${JSON.stringify(o.ticks)}, FORM = ${o.form}, SPEC = ${JSON.stringify(o.spec)}, CAP = ${o.compact ? 300000 : 3000}, did = {};${o.again ? " await askAgain();" : ""}
 const readTables = async (n) => { const all = []; for (const f of everywhere()) { try { const got = await f.evaluate((n) => { const t = (b) => (b.innerText || b.textContent || "").trim().replace(/\\s+/g, " "), HIDE = /user|email|phone|driver|employee|signed|received by|delivered by|posted by|server|cashier|buyer|entered by/i;
   return [...document.querySelectorAll("table")].filter((x) => x.rows.length > 1 && x.querySelectorAll("th").length && (x.offsetParent || x.getClientRects().length)).slice(0, 6).map((x) => { const head = [...x.querySelectorAll("th")].map((h) => t(h).slice(0, 30)), body = [...x.rows].filter((r) => r.querySelectorAll("td").length);
     return { head, total: body.length, rows: body.slice(0, n).map((r) => [...r.cells].map((c, i) => HIDE.test(head[i] || "") ? "(hidden)" : t(c).replace(/\\S+@\\S+/g, "(email)").slice(0, 64))) }; }); }, n);
@@ -152,7 +211,7 @@ const fillDates = async () => { if (!DATES.length) return "none"; const errs = [
       how.push("was " + (was || "empty") + " now " + (el.value || "empty") + " by " + by.trim()); }
     return how.join("; "); }, DATES);
   if (r) return r; } catch (e) { errs.push(String(e).slice(0, 90)); } } return errs.join("; ") || "no date boxes"; };
-const fillTexts = async () => { const done = []; for (const name of Object.keys(TEXTS)) { let hit = false; for (const f of everywhere()) { try { const i = f.locator("input[name=" + JSON.stringify(name) + "]").first(); if (!(await i.count())) continue; await i.fill(TEXTS[name]); done.push(name); hit = true; break; } catch (e) { done.push(name + ": " + String(e).slice(0, 60)); hit = true; break; } } if (!hit) done.push(name + ": no such box"); } return done.join(", ") || "none"; };
+const fillTexts = async () => { const done = []; for (const name of Object.keys(TEXTS)) { let hit = false; for (const f of everywhere()) { try { const i = f.locator("input[name=" + JSON.stringify(name) + "]").first(); if (!(await i.count())) continue; await i.fill(TEXTS[name]); done.push(name); hit = true; break; } catch (e) { done.push(name + ": " + String(e).slice(0, 60)); hit = true; break; } } if (!hit) done.push(name + ": no such box"); } return done.join(", ") || "none"; };${NAMEDCODE(o)}
 // the column list of an export, written into its Column Specification box (owner said yes, Dec 31). Says how long the box was before.
 const setSpec = async () => { for (const f of everywhere()) { try { const r = await f.evaluate((spec) => { const el = [...document.querySelectorAll("textarea")].find((e) => /SpecificationFromUser$/.test(e.name || "")); if (!el) return null; const was = el.value; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(el, spec); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); return "was " + was.length + " chars, now " + el.value.length; }, SPEC); if (r) return r; } catch (e) { return String(e).slice(0, 80); } } return "no such box"; };
 // report choices: a box ticked by its label, a radio or box set by its name. An email choice is refused.
@@ -176,7 +235,7 @@ const postForm = async () => { if (!/^(search|go|view|find|refresh|apply|build r
     const params = new URLSearchParams(); let fieldsSent = 0; for (const [k, v] of data.entries()) { params.append(k, typeof v === "string" ? v.replace(/\\r?\\n/g, "\\r\\n") : ""); fieldsSent++; }
     const rs = await fetch(new URL(form.getAttribute("action") || location.href, location.href).href, { method: "POST", body: params, credentials: "include", headers: { "X-Requested-With": "XMLHttpRequest" } });
     let body = await rs.text(), kind = (rs.headers.get("content-type") || "").split(";")[0], disp = (rs.headers.get("content-disposition") || "").slice(0, 70);
-    const out = { status: rs.status, kind, disp, chars: body.length, fieldsSent, locations: [...data.keys()].filter((k) => /location/i.test(k)).length };
+    const out = { status: rs.status, kind, disp, chars: body.length, fieldsSent, locations: [...data.keys()].filter((k) => /location/i.test(k)).length };${Object.keys(o.named).length ? ` out.dated = [...data.entries()].filter(([k]) => /date/i.test(k)).map(([k, v]) => k.split(".").slice(-1)[0].slice(0, 22) + "=" + String(v).slice(0, 12)).slice(0, 10);` : ""}
     if (/json/i.test(kind)) { let j = null; try { j = JSON.parse(body); } catch {} const next = j && typeof j === "object" ? (j.urlFormatted || j.reportPageUrl) : null; if (j && typeof j === "object") out.report = { type: String(j.reportType || "").slice(0, 30), render: String(j.reportRenderType || "").slice(0, 30), keys: Object.keys(j).slice(0, 12) };
       if (typeof next === "string" && next) { const u = new URL(next, location.href); if (u.origin !== location.origin) { out.err = "the report is on another site"; return out; }
         const r2 = await fetch(u.href, { credentials: "include" }); body = await r2.text(); kind = (r2.headers.get("content-type") || "").split(";")[0]; disp = (r2.headers.get("content-disposition") || "").slice(0, 70);
@@ -194,9 +253,9 @@ const pickAll = async (skip) => { for (const name of Object.keys(PICK)) { if (sk
   const opts = await sel.locator("option").allTextContents(), want = PICK[name], i = /^#\\d+$/.test(want) ? Number(want.slice(1)) : opts.findIndex((x) => x.trim().toLowerCase().startsWith(want.toLowerCase()));
   if (i < 0 || i >= opts.length) { did[name] = "no such option"; break; } await sel.selectOption({ index: i }); did[name] = "chose option " + i + " of " + opts.length; await page.waitForTimeout(4500); break; } catch (e) { did[name] = String(e).slice(0, 100); } } } };
 let posted = null;
-const search = async (wait, skip) => { posted = null; await pickAll(skip); if (TICKS.length || Object.keys(CHECKS).length) did.checks = await setChecks(); if (Object.keys(TEXTS).length) did.text = await fillTexts(); if (DATES.length) did.dates = await fillDates(); if (SPEC) did.spec = await setSpec();
+const search = async (wait, skip) => { posted = null; await pickAll(skip); if (TICKS.length || Object.keys(CHECKS).length) did.checks = await setChecks(); if (Object.keys(TEXTS).length) did.text = await fillTexts(); if (DATES.length) did.dates = await fillDates();${Object.keys(o.named).length ? " did.date_boxes = await setNamed();" : ""} if (SPEC) did.spec = await setSpec();
   if (PRESS && FORM) { posted = await postForm(); did.press = posted.err || ("asked: " + posted.status + " " + posted.kind + " " + posted.chars); } else if (PRESS) did.press = await pressIt(wait); };
-const ACTS = !!(PRESS || SPEC || Object.keys(PICK).length || TICKS.length || Object.keys(CHECKS).length || Object.keys(TEXTS).length);
+const ACTS = !!(PRESS || SPEC || Object.keys(PICK).length || TICKS.length || Object.keys(CHECKS).length || Object.keys(TEXTS).length${Object.keys(o.named).length ? " || true" : ""});
 let tables = null, end = null, popped = null, first = null; const sets = [];
 if (!EACH && !EC && !MORE.length) { calls = []; await search(10000); popped = await readPops(); first = posted; }
 if (ROWS > 0 && !EACH && !MORE.length && !EC) { tables = await readTables(ROWS); end = await look(); }
@@ -257,6 +316,9 @@ Deno.serve(async (req) => {
       const values = site === "oracle" && Array.isArray(body.values) ? body.values.map(String).filter((v: string) => /^[\w\/-]{4,60}$/.test(v) && !off.test(v)).slice(0, 3) : [];
       const pickOpt: Record<string, string> = {}; for (const [k, v] of Object.entries(body.pick_option ?? {}).slice(0, 5)) if (pname(k)) pickOpt[k] = String(v).replace(/[^\w #,.()&-]/g, "").slice(0, 60);
       const texts: Record<string, string> = {}; for (const [k, v] of Object.entries(body.fill_text ?? {}).slice(0, 3)) { const s = String(v); if (pname(k) && (/date$/i.test(k) ? /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s) : /search|item|desc|keyword|query|number|filter/i.test(k) && /^[\w %*.-]{0,24}$/.test(s))) texts[k] = s; }
+      const named: Record<string, string> = {}; for (const [k, v] of Object.entries(body.date_boxes ?? {}).slice(0, 4)) { const s = String(v); if (pname(k) && /date/i.test(k) && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) named[k] = s; }
+      const ag = body.ask_again; let again: Again = site === "oracle" && values.length && ag && typeof ag === "object" && Array.isArray(ag.dates) ? { dates: ag.dates.map(String).filter((d: string) => /^\d{4}-\d{2}-\d{2}(\.\.\d{4}-\d{2}-\d{2})?$/.test(d)).slice(0, 16), only: (Array.isArray(ag.only) ? ag.only : []).map(String).filter((w: string) => /^[\w ]{3,40}$/.test(w)).slice(0, 6), system: typeof ag.system === "string" && /^[A-Za-z]{0,30}$/.test(ag.system) ? ag.system : null, type: Number.isInteger(ag.type) && ag.type > 0 && ag.type < 10 ? ag.type : 0, locations: (Array.isArray(ag.locations) ? ag.locations : []).map(String).filter((x: string) => /^[\w-]{1,20}$/.test(x)).slice(0, 12), pause: Math.min(Math.max(Number(ag.pause) || 2000, 1500), 8000), max: Math.min(Math.max(Number(ag.max) || 8, 1), 12), until: 0 } : null;
+      if (again && !again.dates.length) again = null;
       const checks: Record<string, string> = {}; for (const [k, v] of Object.entries(body.set_checks ?? {}).slice(0, 6)) { const s = String(v); if (pname(k) && !/mail|recipient|address/i.test(k) && /^[\w ().&-]{1,30}$/.test(s) && !/mail/i.test(s)) checks[k] = s; }
       const ticks = (Array.isArray(body.tick) ? body.tick : []).map(String).filter(label).slice(0, 3), form = body.post_form === true;
       const specAsked = String(body.column_spec ?? ""), spec = /^[\w\s\[\]{}()":,.|=\/-]{1,2500}$/.test(specAsked) && !/mail|phone|password|user/i.test(specAsked) ? specAsked : "";
@@ -268,10 +330,11 @@ Deno.serve(async (req) => {
       const ec = body.each_click, eachClick = ec && fine(String(ec.start)) && Array.isArray(ec.labels) ? { start: String(ec.start), labels: ec.labels.map(String).filter(label).slice(0, 12) } : null;
       const vclicks = (Array.isArray(body.visit_clicks) ? body.visit_clicks : []).map(String).filter(label).slice(0, 4);
       const settle = Math.min(Math.max(Number(body.settle) || 0, 0), 60000);
-      const o: Opt = { values, pickOpt, press, rows, textCap: keep ? 9000000 : 9000, each, more, dates, compact: !!keep, texts, settle, eachClick, vclicks, checks, ticks, form, spec, find };
-      const per = (press ? 11 : 4) + vclicks.length * 2 + Object.keys(pickOpt).length * 5 + (form ? 6 : 0) + (dates.length ? 6 : 0) + (ticks.length || Object.keys(checks).length ? 1 : 0);
+      const o: Opt = { values, pickOpt, press, rows, textCap: keep ? 9000000 : 9000, each, more, dates, compact: !!keep, texts, settle, eachClick, vclicks, checks, ticks, form, spec, find, named, again };
+      const per = (press ? 11 : 4) + vclicks.length * 2 + Object.keys(pickOpt).length * 5 + (form ? 6 : 0) + (dates.length ? 6 : 0) + (ticks.length || Object.keys(checks).length ? 1 : 0) + Object.keys(named).length * 6;
       const budget = 60 + urls.length * 12 + clicks.length * (values.length ? 18 : 10) + settle / 1000 + (each ? each.count * (each.wait / 1000 + (each.press ? 12 : 1) + (dates.length ? 6 : 0)) : 0) + (eachClick ? eachClick.labels.length * (9 + more.length * per) : more.length * per);
-      const res = await run(S, site, EXPLORE(S.hosts, await allowed(site), urls, clicks, o), Math.min(138, Math.round(budget)), save);
+      if (again) again.until = (Math.min(138, Math.round(budget + 80)) - 14) * 1000;
+      const res = await run(S, site, EXPLORE(S.hosts, await allowed(site), urls, clicks, o), Math.min(138, Math.round(budget + (again ? 80 : 0))), save);
       if (!keep) return json({ mode: "explore", site, refused, spec_taken: specAsked ? !!spec : undefined, ...res });
       // deno-lint-ignore no-explicit-any
       const r = res.result ?? {}, all = (r.out ?? []).flatMap((x: any) => x.calls ?? []), txt = all.filter((c: any) => c.text).map((c: any) => ({ at: c.at, sent: c.sent, text: c.text }));
@@ -305,4 +368,3 @@ Deno.serve(async (req) => {
     return json({ mode: "status", site, logins: cs.filter((x) => S.is.test(`${x.domain} ${x.profile}`)).map(brief), profiles: ps.filter((p) => S.is.test(p)), allowed: await allowed(site), logins_in_all: cs.length, profiles_in_all: ps.length });
   } catch (e) { return json({ error: String((e as Error).message).slice(0, 400) }, 200); }
 });
-
