@@ -5,6 +5,7 @@ import { useWidth } from "@/components/charts";
 import { Card, CardHead, type Why } from "@/components/kit";
 import { soft } from "@/components/ui/chart-kit";
 import { BLUE } from "@/lib/palette";
+import { host } from "@/lib/host";
 import { cn } from "@/lib/utils";
 import { None, shade } from "@/dunkin/parts";
 
@@ -69,7 +70,7 @@ export function WeekRows({ cols, rows, fmt, first = 10, word = "stores" }: { col
   const [all, setAll] = React.useState(false), L = all ? rows : rows.slice(0, first), hi = Math.max(1, ...rows.flatMap((r) => r.v.map((x) => x || 0))), grid = { gridTemplateColumns: "repeat(" + cols.length + ", minmax(0, 1fr))" }, row = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-2 sm:grid-cols-[minmax(0,230px)_minmax(0,1fr)_84px]";
   return <><div className="-mx-2"><div aria-hidden="true" className={cn(row, "pb-1 text-[13px] text-muted-foreground")}><span className="max-sm:hidden" /><span className="grid gap-1 text-center max-sm:col-span-2" style={grid}>{cols.map((c) => <span key={c}>{c}</span>)}</span><span className="text-right max-sm:hidden">Total</span></div>
     {L.map((r) => { const C: any = r.run ? "button" : "div"; return <C key={r.k} type={r.run ? "button" : undefined} onClick={r.run} className={cn(row, "w-full rounded-md py-2 text-left", r.run && "hover:bg-accent")}><span className="min-w-0"><b className="block truncate text-[15px] font-medium leading-snug text-foreground">{r.name}</b>{r.sub ? <span className="block truncate text-[13px] leading-snug text-muted-foreground">{r.sub}</span> : null}</span>
-      <span className="grid gap-1 max-sm:order-3 max-sm:col-span-2" style={grid}>{r.v.map((v, i) => <span key={i} aria-label={cols[i] + " " + (v == null ? "not on file" : fmt(v))} className="flex h-7 items-center justify-center rounded-[7px] text-[13px] font-medium tabular-nums" style={{ background: v ? wash(shade(v, 0, hi)) : "var(--fu-track-soft)", color: !v ? "var(--fu-axis)" : v / hi > 0.55 ? "#17110f" : "var(--fu-ink)" }}>{v == null ? "–" : v ? fmt(v) : ""}</span>)}</span>
+      <span className="grid gap-1 max-sm:order-3 max-sm:col-span-2" style={grid}>{r.v.map((v, i) => <span key={i} aria-label={cols[i] + " " + (v == null ? "not on file" : fmt(v))} className="flex h-7 items-center justify-center rounded-[7px] text-[13px] font-medium tabular-nums" style={{ background: v ? wash(shade(v, 0, hi)) : "var(--fu-track-soft)", color: !v ? "var(--fu-axis)" : Math.abs(shade(v, 0, hi)) > (host.dark() ? 0.86 : 0.5) ? "#17110f" : "var(--fu-ink)" }}>{v == null ? "–" : v ? fmt(v) : ""}</span>)}</span>
       <b className="text-right text-[15px] font-medium tabular-nums text-foreground">{r.t}</b></C>; })}</div>
     {rows.length > first ? <More all={all} n={rows.length} word={word} on={() => setAll(!all)} /> : null}</>;
 }
