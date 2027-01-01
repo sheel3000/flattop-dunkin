@@ -27,8 +27,23 @@ def load(n, d):
     try: return json.load(open(P(n)))
     except Exception: return d
 def next_look(done, qdone, size, ldone={}):
+    now = datetime.datetime.utcnow().isoformat(timespec='seconds')
+    pdone = load('pdone.json', {})
     for task in load('queue.json', []):
+        if task.get('not_before') and now < task['not_before']: continue      # e.g. a month asked by Oracle's name "Last Month" only once that month is over
         if task.get('t') == 'look' and task['name'] not in ldone: return 'look', [task['name']], task['body']
+        if task.get('t') == 'offers':                                      # chain-wide discounts by offer, one all-stores answer per business day
+            od = load('odone.json', {}); todo = [d for d in task['dates'] if d not in od]
+            if todo:
+                ask = todo[:size.get('offers', 5)]
+                return 'offers', ask, {"mode": "explore", "site": "oracle", "save": True, "keep": "orc_offers", "urls": [BASE + "30"], "values": ["reports/generate"], "settle": 20000,
+                                       "ask_again": {"dates": ask, "only": ["DiscountsReport_MainRpt"], "type": 1, "system": "", "pause": 2500, "margin": 1.2}}
+        if task.get('t') == 'parts':
+            todo = [l for l in task['locs'] if task['name'] + ' ' + l not in pdone]
+            if todo:
+                ask = todo[:size.get('parts', 8)]
+                return 'parts', [task['name'] + ' ' + l for l in ask], {"mode": "explore", "site": "oracle", "save": True, "keep": task['keep'], "urls": [BASE + str(task['report'])], "values": ["reports/generate"], "settle": 3000,
+                                     "ask_again": {"dates": [task['date']], "only": task['only'], "type": 3, "system": task['system'], "locations": ask, "each_location": True, "partial": True, "pause": 1500, "margin": 1.2, "max": 12}}
         if task.get('t') == 'days':
             todo = [d for d in task['dates'] if d not in done]
             if todo:
@@ -43,7 +58,7 @@ def next_look(done, qdone, size, ldone={}):
                                      "ask_again": {"dates": [task['date']], "only": ["HourRpt"], "type": 1, "system": "", "locations": ask, "each_location": True, "partial": True, "pause": 2000, "margin": 1.2}}
     return None, None, None
 def main():
-    done = load('done.json', {}); qdone = load('qdone.json', {}); ldone = load('ldone.json', {}); size = {'days': 4, 'quarters': 12}; empty = fails = 0; fresh = False
+    done = load('done.json', {}); qdone = load('qdone.json', {}); ldone = load('ldone.json', {}); size = {'days': 4, 'quarters': 12, 'parts': 8, 'offers': 5}; empty = fails = 0; fresh = False
     while True:
         held = False
         while os.path.exists(P('hold')):
@@ -85,11 +100,19 @@ def main():
         ag = (j.get('did') or {}).get('again') or {}; got = ag.get('done') or []; why = ag.get('stopped')
         chars = [t.get('chars', 0) for t in j.get('texts') or []]
         log(kind + ': asked', len(ask), 'done', len(got), 'seen', ag.get('seen'), 'chosen', ag.get('chosen'), 'stopped', why, 'texts', len(chars), 'smallest', min(chars) if chars else None, '(%ds)' % took)
-        if j.get('kept') not in ('orc_storeday', 'orc_quarters'): log('STOP: not kept:', j.get('kept')); return 6
+        if not str(j.get('kept') or '').startswith('orc_'): log('STOP: not kept:', j.get('kept')); return 6
         now = datetime.datetime.utcnow().isoformat(timespec='seconds')
         if kind == 'days':
             for d in got: done[d] = now
             json.dump(done, open(P('done.json'), 'w'))
+        elif kind == 'offers':
+            od = load('odone.json', {})
+            for d in got: od[d] = now
+            json.dump(od, open(P('odone.json'), 'w'))
+        elif kind == 'parts':
+            pd = load('pdone.json', {}); tname = ask[0].rsplit(' ', 1)[0]
+            for d in got: pd[tname + ' ' + d.split(' ')[-1]] = now
+            json.dump(pd, open(P('pdone.json'), 'w'))
         else:
             for d in got: qdone[d] = now
             json.dump(qdone, open(P('qdone.json'), 'w'))
@@ -105,5 +128,6 @@ def main():
         fresh = False
         cap = 8 if kind == 'days' else 24
         size[kind] = min(cap, len(ask) + (1 if kind == 'days' else 3)) if (len(got) == len(ask) and took < 100) else max(3, len(got) or 3)
+        if kind == 'parts' and got: size[kind] = max(3, min(cap, len(got) + (2 if took < 95 else 0)))
         time.sleep(6)
 sys.exit(main())
