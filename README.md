@@ -91,3 +91,19 @@ The page is now a React app in `app/`, built on Flattop's own shell and Ingot co
 - New functions for the app: `dunkin_sellthrough()` (donuts and Munchkins delivered next to rung up), `dunkin_donut_grid()`, `dunkin_donut_prices()`.
 - The security advisor flags `orc_num`, `csv_col`, `us_num`, `us_date` for having no fixed search path. Left that way on purpose: they are pure helpers that touch no tables, and giving `csv_col` a fixed search path stops Postgres from inlining it, which made the Supplyit tidy step time out.
 - Running in parallel, each on its own branch: `history` (Crunchtime back 18 months and `dunkin_years`), `sites` (owns `site-look`: syncs the repo copy, Supplyit custom dates and older months, Oracle "My Reports"), `schedule` (the Schedule page; does not deploy), `views5` (the app builder: delivered and rung up, donut prices, DCP price changes; the only one that deploys).
+
+## Dec 31, 8:45 PM: six jobs side by side, who owns what
+
+Merged since the last note: `views5` (Donuts > Delivered and rung up, Donuts > Prices, one-read store grid, National DCP two months). Live.
+
+Running, each in its own clone and branch; none of them deploys, the coordinator merges and does one build and deploy from main:
+- `history` (fd-history): Crunchtime back 18 months, `dunkin_years`; also checking whether Crunchtime gives order or invoice line detail.
+- `sites` (fd-sites): sole owner of `site-look` and of every read on Oracle, National DCP and Supplyit. Supplyit older months, Oracle "My Reports" (per-store hourly sales, Speed of Service with its unit and past days, Menu Item Waste, discounts and over/short), National DCP invoice lines for the two holiday boxes.
+- `schedule` (fd-schedule): the Schedule page.
+- `people` (fd-people): Settings > People, `members.role` (owner | member), `dunkin_me()`, edge function `admin-users`. Its migration goes in first.
+- `email` (fd-email): daily and weekly emailed reports, edge function `email-reports`, tables email_settings / email_prefs / email_log, "Emails" page. Sends nothing until the owner adds `RESEND_API_KEY` and turns the master switch on. No timers.
+- `gap` (fd-gap): runs down the donut and Munchkin gap from the register side and extends `dunkin_sellthrough`.
+
+Owner's targets on file: food cost 28% of sales (not confirmed whether it includes paper: show both).
+
+Queued for the end, in this order: speed of service over time, the insights pass (gaps, savings, upside), then last of all an assessment of how reliable the daily pulls are.
