@@ -85,7 +85,7 @@ begin
       or i.paid_on not between date '2019-01-01' and current_date + 31 or not exists (select 1 from ct_locations l where l.code = i.store);
   exception when data_exception or invalid_text_representation or datetime_field_overflow or numeric_value_out_of_range then return jsonb_build_object('allowed', true, 'saved', false, 'why', 'rows');
   end;
-  if bad > 0 then drop table if exists _in; return jsonb_build_object('allowed', true, 'saved', false, 'why', 'rows', 'bad', bad); end if;
+  if bad > 0 then return jsonb_build_object('allowed', true, 'saved', false, 'why', 'rows', 'bad', bad); end if;
   insert into delivery_files (app, name, from_day, to_day, payouts, net, loaded_by) select p_app, left(coalesce(nullif(trim(p_name), ''), 'file'), 120), min(coalesce(from_day, paid_on)), max(coalesce(to_day, paid_on)), count(*), round(sum(net), 2), auth.uid() from _in returning id into fid;
   insert into delivery_statements as s (app, location_code, payout_id, paid_on, from_day, to_day, orders, sales, tax, commission, other_fees, ads, promo_store, promo_app, credits, errors, adjustments, net, unexplained, file_id)
     select distinct on (store, payout, paid_on) p_app, store, left(payout, 80), paid_on, from_day, to_day, orders, sales, tax, commission, other_fees, ads, promo_store, promo_app, credits, errors, adjustments, net, unexplained, fid from _in
@@ -93,7 +93,7 @@ begin
       promo_store = excluded.promo_store, promo_app = excluded.promo_app, credits = excluded.credits, errors = excluded.errors, adjustments = excluded.adjustments, net = excluded.net, unexplained = excluded.unexplained, file_id = excluded.file_id, loaded_at = now()
       -- a file whose dates cut a payout in half must not replace the whole one
       where s.orders is null or excluded.orders is null or excluded.orders >= s.orders;
-  get diagnostics n = row_count; drop table if exists _in;
+  get diagnostics n = row_count;
   return jsonb_build_object('allowed', true, 'saved', true, 'payouts', n, 'file', fid);
 end $$;
 revoke all on function public.dunkin_delivery_add(text, text, jsonb) from public, anon;
