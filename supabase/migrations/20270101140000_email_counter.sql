@@ -1,4 +1,6 @@
--- NOT APPLIED. Written for the owner's approval card; nothing here has been run.
+-- Applied Jan 1, 2027 (as email_counter), through the approval card, as written below from the second line on. The function body in
+-- the database has the same md5 as the body in this file. Checked after applying: anon and signed-in members are refused
+-- (42501, permission denied); the service role reads it.
 -- Adds one function and changes nothing that exists. No table, no write.
 --
 -- email_counter_data(p_day): "Yesterday at the counter" for the daily email. Oracle's CLOSING read for ONE finished business
