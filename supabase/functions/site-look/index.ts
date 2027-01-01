@@ -21,11 +21,19 @@
 //   (only those at an address named in look_allow, i.e. "generate") is asked again from the page, unchanged except for the business
 //   date (and, if given, the store list), one at a time with a pause; it stops at the first answer that is not 200 or when time runs
 //   short, and says which dates were done. Added Jan 1, 2027; nothing else changes without it.
+//   A calendar date needs type: 1 and system: "" (with a named system such as MostRecentOperations or Yesterday Oracle answers for
+//   that named period whatever date is sent). Two more choices inside ask_again, added Jan 1, 2027, nothing changes without them:
+//   each_location: true asks once for EACH store of `locations` (up to 40) instead of all of them together, and
+//   partial: true keeps the answers already received when time runs short in the middle of a date.
 //   fill_text { input name: word or date }, set_checks { name: choice } chooses a radio or ticks a box of a report filter, tick: [label] ticks a box by its label,
 //   column_spec: "..." writes the column list of an export into its Column Specification box,
 //   press: "Search" | "Go" | "Apply" | "Build Report"; with post_form: true the form's answer is asked for the way the button would
 //   (following the report address it names) and read as tables or the rows of a CSV, instead of pressing.
 //   rows: N reads the first N rows of each table (columns that name a person are hidden),
+//   line_table: "word" also reads, whole, each table after a page's first six whose headings hold that word (an invoice's line table):
+//   up to `rows` of its lines, with a heading row inside it (a category) kept as ["#", its text]. Added Jan 1, 2027; nothing else changes without it.
+//   pick_first: true chooses the pick_option pickers right after the page opens, BEFORE any click (a store chosen, then an invoice
+//   clicked), and not again afterwards; if a picker cannot be chosen the run stops there. Added Jan 1, 2027; nothing else changes without it.
 //   values: [path part] (oracle only) returns the text of a report's answer,
 //   each: { name, from, count, press, once: [picker names chosen once before the walk] } walks a picker's options (choosing the other
 //   pickers, typing and pressing at each if asked) and reads the tables,
@@ -86,7 +94,7 @@ await context.route("**/*", (route) => { const rq = route.request(), m = rq.meth
 `;
 type Each = { name: string; from: number; count: number; wait: number; press: boolean; once: string[] } | null;
 type Again = { dates: string[]; only: string[]; system: string | null; type: number; locations: string[]; pause: number; max: number; until: number } | null;
-type Opt = { values: string[]; pickOpt: Record<string, string>; press: string; rows: number; textCap: number; each: Each; more: string[]; dates: string[]; compact: boolean; texts: Record<string, string>; settle: number; eachClick: { start: string; labels: string[] } | null; vclicks: string[]; checks: Record<string, string>; ticks: string[]; form: boolean; spec: string; find: string; named: Record<string, string>; again: Again };
+type Opt = { values: string[]; pickOpt: Record<string, string>; press: string; rows: number; textCap: number; each: Each; more: string[]; dates: string[]; compact: boolean; texts: Record<string, string>; settle: number; eachClick: { start: string; labels: string[] } | null; vclicks: string[]; checks: Record<string, string>; ticks: string[]; form: boolean; spec: string; find: string; named: Record<string, string>; again: Again; first: boolean; lineTable: string; againEach: boolean; againPartial: boolean };
 // the page code for ask_again: empty unless it was asked for
 const AGAINCODE = (o: Opt) => !o.again ? "" : `
 // a report the page has just run, asked for again for other business dates: the page's own request at the same named address, with only the date (and the stores, if asked) changed
@@ -96,16 +104,16 @@ page.on("request", (rq) => { try { if (rq.method() !== "POST") return; const u =
 const askAgain = async () => { const mine = seenAsks.filter((s) => !AGAIN.only.length || AGAIN.only.some((w) => s.body.includes(w))).slice(0, AGAIN.max), note = { seen: seenAsks.length, chosen: mine.length, done: [], stopped: null };
   const us = (d) => d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4);
   let slow = 6000;
-  outer: for (const d of AGAIN.dates) { calls = []; const got = [];
-    for (const s of mine) { if (Date.now() - T0 + slow * 1.5 > AGAIN.until) { note.stopped = "out of time before " + d; break outer; } const t1 = Date.now();
+  outer: for (const d of AGAIN.dates) ${o.againEach ? "for (const loc of AGAIN.locations) " : ""}{ calls = []; const got = [];
+    for (const s of mine) { if (Date.now() - T0 + slow * 1.5 > AGAIN.until) { note.stopped = "out of time before " + d${o.againEach ? ' + " " + loc' : ""};${o.againPartial ? ` if (got.length) { await page.waitForTimeout(400); out.push({ again: d,${o.againEach ? " location: loc," : ""} partial: true, got, at: where(), calls: calls.slice(0, 40) }); }` : ""} break outer; } const t1 = Date.now();
       const j = JSON.parse(s.body), b = j.businessDateSelection, ends = d.split("..");
       b.selectionValues = [ends]; b.selectionDisplay = [ends.map(us).join(" - ")]; if (AGAIN.type) b.selectionValueTypes = [AGAIN.type]; if (AGAIN.system !== null) b.selectionSystemTypes = [AGAIN.system];
-      if (AGAIN.locations.length && j.locationSelection) j.locationSelection.locationIdList = [AGAIN.locations];
+      ${o.againEach ? "if (j.locationSelection) j.locationSelection.locationIdList = [[loc]];" : "if (AGAIN.locations.length && j.locationSelection) j.locationSelection.locationIdList = [AGAIN.locations];"}
       const h = {}; for (const k of Object.keys(s.headers)) if (/^(authorization|x-|accept$|content-type$)/i.test(k) && !/^x-forwarded|^x-real/i.test(k)) h[k] = s.headers[k];
       const r = await page.evaluate(async ([u, h, body]) => { try { const x = new URL(u); if (x.searchParams.has("audituuid") && crypto.randomUUID) x.searchParams.set("audituuid", crypto.randomUUID()); const rs = await fetch(x.href, { method: "POST", headers: h, body, credentials: "include" }); const t = await rs.text(); return { status: rs.status, chars: t.length }; } catch (e) { return { err: String(e).slice(0, 80) }; } }, [s.url, h, JSON.stringify(j)]).catch((e) => ({ err: String(e).slice(0, 80) }));
       got.push(r.err || (r.status + " " + r.chars)); slow = Math.max(slow, Date.now() - t1); await page.waitForTimeout(AGAIN.pause);
-      if (r.err || r.status !== 200) { note.stopped = "stopped at " + d + ": " + (r.err || r.status); out.push({ again: d, got, at: where(), calls: calls.slice(0, 40) }); break outer; } }
-    await page.waitForTimeout(400); out.push({ again: d, got, at: where(), calls: calls.slice(0, 40) }); note.done.push(d); }
+      if (r.err || r.status !== 200) { note.stopped = "stopped at " + d + ": " + (r.err || r.status); out.push({ again: d,${o.againEach ? " location: loc," : ""} got, at: where(), calls: calls.slice(0, 40) }); break outer; } }
+    await page.waitForTimeout(400); out.push({ again: d,${o.againEach ? " location: loc," : ""} got, at: where(), calls: calls.slice(0, 40) }); note.done.push(d${o.againEach ? ' + " " + loc' : ""}); }
   did.again = note; };`;
 // the page code for date_boxes: empty unless it was asked for, so every other request runs exactly the code it ran before
 const NAMEDCODE = (o: Opt) => !Object.keys(o.named).length ? "" : `
@@ -138,6 +146,19 @@ const setNamed = async () => { const done = [], got = {};
   for (const name of Object.keys(got)) { for (const f of everywhere()) { try { const box = f.locator("input[name=" + JSON.stringify(name) + "]").first(); if (!(await box.count())) continue; const v = await box.inputValue(); if (v !== got[name]) done.push(name.split(".").slice(-1)[0].slice(0, 16) + " ended as " + (v || "empty")); break; } catch { break; } } }
   if (${o.compact ? "false" : "true"}) { for (const f of everywhere()) { try { const all = await f.evaluate(() => [...document.querySelectorAll("input.hasDatepicker, input[id^='dp']")].map((e) => (e.offsetParent || e.getClientRects().length ? "" : "hidden ") + String(e.name || e.id).split(".").slice(-2).join(".").slice(0, 34) + "=" + String(e.value).slice(0, 12)).slice(0, 8)); if (all.length) { did.boxes = all; break; } } catch {} } }
   return done.join("; "); };`;
+// the page code for pick_first: empty unless it was asked for. The same choosing pick_option does later, done before the clicks instead.
+const FIRSTCODE = (o: Opt) => !o.first ? "" : `
+const FIRST = {}; { calls = []; const WANT = ${JSON.stringify(o.pickOpt)};
+  for (const name of Object.keys(WANT)) { for (const f of everywhere()) { try { const sel = f.locator("select[name=" + JSON.stringify(name) + "]").first(); if (!(await sel.count())) continue;
+    const opts = await sel.locator("option").allTextContents(), want = WANT[name], i = /^#\\d+$/.test(want) ? Number(want.slice(1)) : opts.findIndex((x) => x.trim().toLowerCase().startsWith(want.toLowerCase()));
+    if (i < 0 || i >= opts.length) { FIRST[name] = "no such option"; break; } await sel.selectOption({ index: i }); FIRST[name] = "chose option " + i + " of " + opts.length; await page.waitForTimeout(4500); break; } catch (e) { FIRST[name] = String(e).slice(0, 100); } }
+    if (!FIRST[name]) FIRST[name] = "no such picker"; }
+  out.push({ picked: FIRST, at: where(), calls: calls.slice(0, 12) });
+  // a store that could not be chosen stops the run here, so nothing is read under another store
+  const miss = Object.keys(FIRST).find((k) => !/^chose option /.test(FIRST[k])); if (miss) return { out, stopped: "pick_first: " + miss + ": " + FIRST[miss], blocked: [...new Set(blocked)].slice(0, 40) }; }`;
+// the page code for line_table: empty unless it was asked for
+const LINECODE = (o: Opt) => !o.lineTable ? "" : `.concat([...document.querySelectorAll("table")].filter((x) => x.rows.length > 1 && x.querySelectorAll("th").length && (x.offsetParent || x.getClientRects().length)).slice(6).filter((x) => [...x.querySelectorAll("th")].some((h) => t(h).toLowerCase().includes(${JSON.stringify(o.lineTable.toLowerCase())}))).slice(0, 4).map((x) => { const first = [...x.rows].find((r) => r.querySelectorAll("th").length && !r.querySelectorAll("td").length), head = first ? [...first.cells].map((h) => t(h).slice(0, 30)) : [], lines = [...x.rows].filter((r) => r !== first && r.cells.length), body = lines.filter((r) => r.querySelectorAll("td").length);
+    return { head, whole: true, total: body.length, sections: lines.length - body.length, rows: lines.slice(0, body.length > n ? lines.indexOf(body[n]) : lines.length).map((r) => r.querySelectorAll("td").length ? [...r.cells].map((c, i) => HIDE.test(head[i] || "") ? "(hidden)" : t(c).replace(/\\S+@\\S+/g, "(email)").slice(0, 64)) : ["#", t(r).replace(/\\S+@\\S+/g, "(email)").slice(0, 64)]) }; }))`;
 const EXPLORE = (hosts: string, allow: Allow[], urls: string[], clicks: string[], o: Opt) => `${GUARD(hosts, allow)}
 const OFF = new RegExp(${JSON.stringify(OFF)}, "i"), VALUES = ${JSON.stringify(o.values)}, MINI = [${JSON.stringify(OFF)}, ${JSON.stringify(o.find)}];
 const sentOf = (v, k = "", d = 0) => v === null ? null : Array.isArray(v) ? v.slice(0, 6).map((x) => sentOf(x, k, d + 1)) : typeof v === "object" ? (d < 4 ? Object.fromEntries(Object.entries(v).slice(0, 40).map(([kk, x]) => [kk, sentOf(x, kk, d + 1)])) : "{}") : typeof v === "string" ? (/user|name|email|by$|comment|note|pass|token|secret/i.test(k) || v.length > 28 || /[@\\s]/.test(v) ? "text(" + v.length + ")" : v) : v;
@@ -175,7 +196,7 @@ for (const url of ${JSON.stringify(urls)}) {
   try { await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 }); await page.waitForTimeout(${o.each || o.more.length || o.eachClick ? 6000 : 12000}); } catch (e) { err = String(e).slice(0, 200); }
   const pg = await look(); out.push({ url, at: where(), err, page: pg, inside: await inside(), calls: calls.slice(0, 40) });
   if (pg && (pg.password || pg.captcha)) return { out, stopped: pg.password ? "asked for a password: signed out" : "captcha", blocked: [...new Set(blocked)].slice(0, 40) };
-}
+}${FIRSTCODE(o)}
 for (const label of ${JSON.stringify(clicks)}) {
   calls = []; let err = null, did = false;
   try { await clickOn(label); did = true; await page.waitForTimeout(${o.values.length ? 16000 : 8000}); } catch (e) { err = String(e).slice(0, 160); }
@@ -184,10 +205,10 @@ for (const label of ${JSON.stringify(clicks)}) {
 }
 if (${o.settle} > 0) { calls = []; await page.waitForTimeout(${o.settle}); out.push({ settled: ${o.settle}, at: where(), calls: calls.slice(0, 40) }); }
 // reading what a page lists: choose an option in a named picker, set report choices, type dates or a search word, press its button, read the tables
-const PICK = ${JSON.stringify(o.pickOpt)}, PRESS = ${JSON.stringify(o.press)}, ROWS = ${o.rows}, EACH = ${JSON.stringify(o.each)}, MORE = ${JSON.stringify(o.more)}, DATES = ${JSON.stringify(o.dates)}, TEXTS = ${JSON.stringify(o.texts)}, EC = ${JSON.stringify(o.eachClick)}, VCLICKS = ${JSON.stringify(o.vclicks)}, CHECKS = ${JSON.stringify(o.checks)}, TICKS = ${JSON.stringify(o.ticks)}, FORM = ${o.form}, SPEC = ${JSON.stringify(o.spec)}, CAP = ${o.compact ? 300000 : 3000}, did = {};${o.again ? " await askAgain();" : ""}
+const PICK = ${JSON.stringify(o.first ? {} : o.pickOpt)}, PRESS = ${JSON.stringify(o.press)}, ROWS = ${o.rows}, EACH = ${JSON.stringify(o.each)}, MORE = ${JSON.stringify(o.more)}, DATES = ${JSON.stringify(o.dates)}, TEXTS = ${JSON.stringify(o.texts)}, EC = ${JSON.stringify(o.eachClick)}, VCLICKS = ${JSON.stringify(o.vclicks)}, CHECKS = ${JSON.stringify(o.checks)}, TICKS = ${JSON.stringify(o.ticks)}, FORM = ${o.form}, SPEC = ${JSON.stringify(o.spec)}, CAP = ${o.compact ? 300000 : 3000}, did = {};${o.first ? " did.pick_first = FIRST;" : ""}${o.again ? " await askAgain();" : ""}
 const readTables = async (n) => { const all = []; for (const f of everywhere()) { try { const got = await f.evaluate((n) => { const t = (b) => (b.innerText || b.textContent || "").trim().replace(/\\s+/g, " "), HIDE = /user|email|phone|driver|employee|signed|received by|delivered by|posted by|server|cashier|buyer|entered by/i;
   return [...document.querySelectorAll("table")].filter((x) => x.rows.length > 1 && x.querySelectorAll("th").length && (x.offsetParent || x.getClientRects().length)).slice(0, 6).map((x) => { const head = [...x.querySelectorAll("th")].map((h) => t(h).slice(0, 30)), body = [...x.rows].filter((r) => r.querySelectorAll("td").length);
-    return { head, total: body.length, rows: body.slice(0, n).map((r) => [...r.cells].map((c, i) => HIDE.test(head[i] || "") ? "(hidden)" : t(c).replace(/\\S+@\\S+/g, "(email)").slice(0, 64))) }; }); }, n);
+    return { head, total: body.length, rows: body.slice(0, n).map((r) => [...r.cells].map((c, i) => HIDE.test(head[i] || "") ? "(hidden)" : t(c).replace(/\\S+@\\S+/g, "(email)").slice(0, 64))) }; })${LINECODE(o)}; }, n);
   if (got.length) all.push({ at: (() => { try { const u = new URL(f.url()); return u.hostname + u.pathname; } catch { return null; } })(), tables: got }); } catch {} } return all; };
 // a window the site opens (a built report): its tables and text are read, then it is closed
 const readPops = async () => { const got = []; for (const p of pops.splice(0)) { try { await p.waitForLoadState("domcontentloaded", { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(2500); let at = null; try { const u = new URL(p.url()); at = u.hostname + u.pathname; } catch {}
@@ -319,10 +340,13 @@ Deno.serve(async (req) => {
       const named: Record<string, string> = {}; for (const [k, v] of Object.entries(body.date_boxes ?? {}).slice(0, 4)) { const s = String(v); if (pname(k) && /date/i.test(k) && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) named[k] = s; }
       const ag = body.ask_again; let again: Again = site === "oracle" && values.length && ag && typeof ag === "object" && Array.isArray(ag.dates) ? { dates: ag.dates.map(String).filter((d: string) => /^\d{4}-\d{2}-\d{2}(\.\.\d{4}-\d{2}-\d{2})?$/.test(d)).slice(0, 16), only: (Array.isArray(ag.only) ? ag.only : []).map(String).filter((w: string) => /^[\w ]{3,40}$/.test(w)).slice(0, 6), system: typeof ag.system === "string" && /^[A-Za-z]{0,30}$/.test(ag.system) ? ag.system : null, type: Number.isInteger(ag.type) && ag.type > 0 && ag.type < 10 ? ag.type : 0, locations: (Array.isArray(ag.locations) ? ag.locations : []).map(String).filter((x: string) => /^[\w-]{1,20}$/.test(x)).slice(0, 12), pause: Math.min(Math.max(Number(ag.pause) || 2000, 1500), 8000), max: Math.min(Math.max(Number(ag.max) || 8, 1), 12), until: 0 } : null;
       if (again && !again.dates.length) again = null;
+      let againEach = !!again && ag.each_location === true; const againPartial = !!again && ag.partial === true;
+      if (again && againEach) { const ls = (Array.isArray(ag.locations) ? ag.locations : []).map(String).filter((x: string) => /^[\w-]{1,20}$/.test(x)).slice(0, 40); if (ls.length) again.locations = ls; else againEach = false; }
       const checks: Record<string, string> = {}; for (const [k, v] of Object.entries(body.set_checks ?? {}).slice(0, 6)) { const s = String(v); if (pname(k) && !/mail|recipient|address/i.test(k) && /^[\w ().&-]{1,30}$/.test(s) && !/mail/i.test(s)) checks[k] = s; }
       const ticks = (Array.isArray(body.tick) ? body.tick : []).map(String).filter(label).slice(0, 3), form = body.post_form === true;
       const specAsked = String(body.column_spec ?? ""), spec = /^[\w\s\[\]{}()":,.|=\/-]{1,2500}$/.test(specAsked) && !/mail|phone|password|user/i.test(specAsked) ? specAsked : "";
       const find = /^[\w ]{3,30}$/.test(String(body.find ?? "")) ? String(body.find) : "";
+      const first = body.pick_first === true && Object.keys(pickOpt).length > 0, lineTable = /^[\w .#]{3,30}$/.test(String(body.line_table ?? "")) ? String(body.line_table) : "";
       const press = String(body.press ?? "").replace(/[^A-Za-z ]/g, "").slice(0, 20), rows = Math.min(Math.max(Number(body.rows) || 0, 0), keep ? 20000 : 30);
       const dates = (Array.isArray(body.fill_dates) ? body.fill_dates : []).map(String).filter((d: string) => /^\d{2}\/\d{2}\/\d{4}$/.test(d)).slice(0, 2);
       const e = body.each, each: Each = keep && e && pname(String(e.name)) ? { name: String(e.name), from: Math.max(Number(e.from) || 0, 0), count: Math.min(Math.max(Number(e.count) || 1, 1), 12), wait: Math.min(Math.max(Number(e.wait) || 6000, 2000), 9000), press: e.press === true && !!press, once: (Array.isArray(e.once) ? e.once : []).map(String).filter(pname).slice(0, 4) } : null;
@@ -330,9 +354,9 @@ Deno.serve(async (req) => {
       const ec = body.each_click, eachClick = ec && fine(String(ec.start)) && Array.isArray(ec.labels) ? { start: String(ec.start), labels: ec.labels.map(String).filter(label).slice(0, 12) } : null;
       const vclicks = (Array.isArray(body.visit_clicks) ? body.visit_clicks : []).map(String).filter(label).slice(0, 4);
       const settle = Math.min(Math.max(Number(body.settle) || 0, 0), 60000);
-      const o: Opt = { values, pickOpt, press, rows, textCap: keep ? 9000000 : 9000, each, more, dates, compact: !!keep, texts, settle, eachClick, vclicks, checks, ticks, form, spec, find, named, again };
+      const o: Opt = { values, pickOpt, press, rows, textCap: keep ? 9000000 : 9000, each, more, dates, compact: !!keep, texts, settle, eachClick, vclicks, checks, ticks, form, spec, find, named, again, first, lineTable, againEach, againPartial };
       const per = (press ? 11 : 4) + vclicks.length * 2 + Object.keys(pickOpt).length * 5 + (form ? 6 : 0) + (dates.length ? 6 : 0) + (ticks.length || Object.keys(checks).length ? 1 : 0) + Object.keys(named).length * 6;
-      const budget = 60 + urls.length * 12 + clicks.length * (values.length ? 18 : 10) + settle / 1000 + (each ? each.count * (each.wait / 1000 + (each.press ? 12 : 1) + (dates.length ? 6 : 0)) : 0) + (eachClick ? eachClick.labels.length * (9 + more.length * per) : more.length * per);
+      const budget = 60 + urls.length * 12 + clicks.length * (values.length ? 18 : 10) + settle / 1000 + (each ? each.count * (each.wait / 1000 + (each.press ? 12 : 1) + (dates.length ? 6 : 0)) : 0) + (eachClick ? eachClick.labels.length * (9 + more.length * per) : more.length * per) + (first ? Object.keys(pickOpt).length * 6 : 0);
       if (again) again.until = (Math.min(138, Math.round(budget + 80)) - 14) * 1000;
       const res = await run(S, site, EXPLORE(S.hosts, await allowed(site), urls, clicks, o), Math.min(138, Math.round(budget + (again ? 80 : 0))), save);
       if (!keep) return json({ mode: "explore", site, refused, spec_taken: specAsked ? !!spec : undefined, ...res });
