@@ -22,7 +22,7 @@ export const GROUPS: Group[] = [
     { l: "Items", parts: [{ l: "Items", at: ["items", ""], also: ["items"], words: "what sold top items add-ons" }, { l: "Categories", at: ["items", "categories"], words: "menu category" }, { l: "Menu items today", at: ["items", "menu"], words: "so far" }] },
     one("Offers", "items", "offers", "discounts given away coupons"), one("How it was paid", "items", "paid", "payments cards cash tender"), one("How people order", "stores", "order", "drive-thru mobile app kiosk channels"),
     { l: "Delivery apps", parts: [{ l: "App sales", at: ["delivery", ""], words: "delivery doordash uber eats grubhub" }, { l: "What you keep", at: ["delivery", "keeps"], words: "delivery commission payouts chargebacks fees" }] }] },
-  { k: "labor", l: "Labor", i: "clock", was: ["Labor", "Schedule"], tabs: [one("This week", "labor", "", "hours clock-ins labor over time"), one("Overtime", "labor", "overtime"), one("Busy hours", "labor", "hours"), one("Schedule", "schedule", "", "shifts staff roster")] },
+  { k: "labor", l: "Labor", i: "clock", was: ["Labor", "Schedule"], tabs: [one("Overview", "labor", "", "hours clock-ins labor over time this week"), one("Overtime", "labor", "overtime"), one("Busy hours", "labor", "hours"), one("Schedule", "schedule", "", "shifts staff roster")] },
   { k: "buying", l: "Buying", i: "truck", was: ["Orders", "Prices", "National DCP", "Stock", "Home", "Should have used"], tabs: [
     one("Orders", "orders", "", "deliveries vendors"),
     { l: "Prices", parts: [{ l: "Price changes", at: ["prices", ""], words: "vendor prices went up" }, { l: "Price list", at: ["dcp", "prices"], words: "national dcp ndcp catalog" }] },
