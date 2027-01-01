@@ -266,6 +266,45 @@ o'clock pass with calls that run out of time and go on where they stopped, the s
 requests" and the seven o'clock pass picking up what was left, a 429, a refused gate, calls that die, time out or never answer,
 and loads by hand waiting behind the nightly. Never more than two in flight in any of them.
 
+## Long loads of history: `ct_history_go` (Jan 1, 2027)
+
+`20270102110000_history_loads.sql`. Use this, not `ct_load`, for anything that takes more than a few minutes. It has its own tables and its own timer,
+so a fault in it cannot touch the morning read. What is different from `ct_load`:
+
+- One call at a time. The FIRST refusal (429, "Not accepting requests", any answer that is not 200 or 404) ends the load, and `ct_history_go` starts
+  nothing again that day in Chicago. Two calls in a row with no answer from Crunchtime, or three that died on our side, end it too.
+- It makes room for the morning by itself: nothing is sent from 3:55 to 7:45 AM Central, nor while the morning's queue has work, nor after 7:45 until
+  both passes are over. If one of them was stopped, the load stops too.
+
+```sql
+select public.ct_history_plan_items('2026-10-25', '2026-12-23', '{"addons":true}');  -- makes the list: items where missing, donut-kitchen stores. Sends nothing
+select public.ct_history_go('items 2026-10-25 to 2026-12-23');                       -- starts it, or goes on after a stop
+select public.ct_history_status();                                                   -- where every load stands, and why it waits or stopped
+select public.ct_history_hold('items 2026-10-25 to 2026-12-23');                     -- stops it by hand
+```
+
+Pace, measured: 7 store-days (35 requests) a call of 45 seconds, about 460 store-days an hour. Calls out of the database go in batches: a slow call to another
+function (`site-look`, up to 100 seconds) holds back the ones queued after it. That is not Crunchtime being slow. The same holds at 6:00 with Oracle's
+calls, and can make the six o'clock pass up to about 26 minutes long.
+
+On file through it since Jan 1, 2027: the recipe list from page 41 to its end, page 105 (`raw_pulls`, two rows, because a call stops at 40 pages).
+
+## Add-on totals: what was bought together (Jan 1, 2027)
+
+`ct_addons_hour` (`20270102111000_addons_hour.sql`), filled by `crunchtime-pull/addons.ts` when an items call says `"addons":true`. Not one request more: it
+works on the pages the items read already has. Written last, and a fault in it shows only in the answer (`addons.fault`). Totals only, nothing about one
+check or one person.
+
+- One row a store, day, hour and way of ordering: checks with a drink, food, a donut, both; pieces; checks with one, two, three or more pieces; drinks by
+  cup; amounts. About 55 rows a store a day.
+- A check comes as its own group with its items, linked by `checkNumber`. `revenueCenter` on the item says how it was ordered: a code (1, 3, 9, 10, 17, 18,
+  20, 21 seen so far). The names are not in this feed. Set them only after comparing a whole month with Oracle's order types by store.
+- What is a drink, food or a donut goes by the name on the register (`kindOf`). New names fall to `other`.
+- Proof on one busy store-day: the same checks as the hours read in every hour, and amounts that add up to net sales to the cent.
+- **Off in the morning read.** `20270102112000_night_addons.sql` turns it on. It is written and tried in a rolled-back transaction, NOT applied.
+- Two sample weeks for every open store would be about 5,800 requests, near 3 hours, one call at a time. Days whose items are already on file have to be
+  asked again for this, because single checks are never kept.
+
 ## Stop rules
 
 1. A 429 from Crunchtime: the function stops at once and says `limited` above 0, the script ends with code 3. Do not start it
