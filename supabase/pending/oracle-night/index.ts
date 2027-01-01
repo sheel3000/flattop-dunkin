@@ -9,15 +9,15 @@ const head = () => ({ apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: "
 // deno-lint-ignore no-explicit-any
 const rpc = async (fn: string, args: Record<string, unknown> = {}): Promise<any> => { const r = await fetch(env("SUPABASE_URL") + "/rest/v1/rpc/" + fn, { method: "POST", headers: head(), body: JSON.stringify(args) }); if (!r.ok) throw new Error(fn + " said " + r.status); return await r.json().catch(() => null); };
 // The secret the caller presents is checked by the service-only database function of the Crunchtime job (true or false).
-// SECRET_CHECK_FUNCTION and the header name are placeholders until that job says what they are.
-const SECRET_HEADER = "x-job-secret", SECRET_CHECK_FUNCTION = "SECRET_CHECK_FUNCTION";
+// Header x-night-gate; public.night_gate_ok(p_word text) returns boolean (service only). No word is in this file and nothing is compared here.
+const SECRET_HEADER = "x-night-gate", SECRET_CHECK_FUNCTION = "night_gate_ok";
 // deno-lint-ignore no-explicit-any
 const look = async (body: unknown, secret: string): Promise<any> => { const r = await fetch(env("SUPABASE_URL") + "/functions/v1/site-look", { method: "POST", headers: { "content-type": "application/json", [SECRET_HEADER]: secret }, body: JSON.stringify(body) }); return await r.json().catch(() => ({ error: "site-look answered " + r.status })); };
 
 Deno.serve(async (req) => {
   const secret = req.headers.get(SECRET_HEADER) ?? "";
   try {
-    if (!secret || (await rpc(SECRET_CHECK_FUNCTION, { p_secret: secret })) !== true) return new Response("no", { status: 401 });
+    if (!secret || (await rpc(SECRET_CHECK_FUNCTION, { p_word: secret })) !== true) return new Response("no", { status: 401 });
     const body = await req.json().catch(() => ({})), next = await rpc("orc_night_next", { p_force: body.force === true });
     if (!next || next.do === "nothing" || next.do === "wait") return json(next ?? { do: "nothing" });
     if (next.do === "sign_in") {

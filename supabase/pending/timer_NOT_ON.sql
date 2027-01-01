@@ -4,9 +4,8 @@
 -- The first tick of the morning makes the plan for the finished day before; the 7:00 pass puts a once-failed step back.
 --
 -- select cron.schedule('orc-night-plan', '0 11-13 * * *', $$ select case when extract(hour from now() at time zone 'America/Chicago') in (6, 7) then public.orc_night_plan() end $$);
--- select cron.schedule('orc-night-tick', '1-59/3 11-13 * * *', $$ select net.http_post(
---     url := '<project url>/functions/v1/oracle-night',
---     headers := jsonb_build_object('content-type', 'application/json', '<secret header>', (select decrypted_secret from vault.decrypted_secrets where name = '<name the Crunchtime job gives>')),
---     body := '{}'::jsonb, timeout_milliseconds := 170000) $$);
+-- select cron.schedule('orc-night-tick', '1-59/3 11-13 * * *', $$ select public.night_call('oracle-night', '{}'::jsonb, 170000) $$);
+--   night_call (the Crunchtime job's, service only) reads the word inside the database and posts to this project's own function with
+--   the header x-night-gate set, so the timer never touches the word.
 --
 -- To switch it off again: select cron.unschedule('orc-night-tick'); select cron.unschedule('orc-night-plan');

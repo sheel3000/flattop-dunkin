@@ -21,5 +21,7 @@ request makes two more database calls and can now be answered "busy". So the usu
   - the guard lines unchanged, the deployed file read back and compared byte for byte, as always.
 It should be deployed only when nothing is reading Oracle (the worker stopped), together with orc_night.sql (the lock functions live there).
 
-The secret: in the same version, the temporary gate word is replaced by the database check the Crunchtime job provides
-(a service-only function that answers true or false). Not before the coordinator says so.
+The secret: in the same version, the temporary gate word is replaced by the Crunchtime job's check: read the header x-night-gate;
+missing = 401; otherwise POST <SUPABASE_URL>/rest/v1/rpc/night_gate_ok with the service key and {"p_word": <the header value>};
+go on only if the answer is exactly true; anything else, or an error, is 401. No word in the source, nothing compared in the function.
+Not before the coordinator says so.
