@@ -70,7 +70,7 @@ export function dailyEmail(d: D): Mail {
   const ot = d.overtime ?? [];
   const overtime = card("Most overtime", `Overtime hours clocked on ${esc(short(day))}. Store totals only.`,
     // deno-lint-ignore no-explicit-any
-    !anyLabor ? missing("Clock-ins for this day are not on file.") : ot.length ? rows([{ h: "Store" }, { h: "Overtime hours", w: 100 }, { h: "All hours", w: 70 }], ot.map((r: any) => [place(r.name, r.city), hrs(r.ot), hrs(r.hours)])) + note(`${s_(Number(L.ot_stores) || 0, "store")} of ${int(L.stores)} had overtime.`) : para("No store clocked overtime."));
+    !anyLabor ? missing("Clock-ins for this day are not on file.") : ot.length ? rows([{ h: "Store" }, { h: "Overtime hours", w: 100 }, { h: "All hours", w: 70 }], ot.map((r: any) => [place(r.name, r.city), hrs(r.ot), hrs(r.hours)])) + note(`${s_(Number(L.ot_stores) || 0, "store")} had overtime in all.`) : para("No store clocked overtime."));
 
   // ---- voids, comps and cash
   const V = d.voids ?? {}, K = d.discounts ?? {}, H = d.cash ?? {};

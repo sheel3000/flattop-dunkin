@@ -45,7 +45,7 @@ export const span = (a: string, z: string, full = false) => { const m: Intl.Date
 export const addDays = (d: string, n: number) => { const x = at(d); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 /** Thanksgiving and Christmas: most stores close, so a short day is expected */
 export const holiday = (d: string): string => (d.slice(5) === "12-25" ? "Christmas Day" : d.slice(5, 7) === "11" && at(d).getUTCDay() === 4 && Number(d.slice(8)) >= 22 && Number(d.slice(8)) <= 28 ? "Thanksgiving" : "");
-/** "339980 - 6747 Jefferson Blvd" is shown as its street */
+/** "900001 - 100 Sample St" is shown as its street */
 export const store = (name: unknown) => { const m = /^\s*\d+\s*-\s*(.+)$/.exec(String(name ?? "")); return (m ? m[1] : String(name ?? "")).trim() || "A store"; };
 /** "a", "a and b", "a, b and c" */
 export const list = (a: string[]) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
@@ -93,7 +93,7 @@ export const FOOT = "You get this because email reports are switched on for your
 
 /** The same email as plain words, for inboxes that do not show HTML */
 export function plainText(html: string) {
-  return html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<title[\s\S]*?<\/title>/gi, "").replace(/<div style="display:none[\s\S]*?<\/div>/i, "").replace(/<(br|\/tr|\/p|\/div|\/h\d)[^>]*>/gi, "\n").replace(/<\/t[dh]>/gi, "  ").replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2: $1").replace(/<[^>]+>/g, "")
+  return html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<title[\s\S]*?<\/title>/gi, "").replace(/<div style="display:none[\s\S]*?<\/div>/i, "").replace(/<(br|div|\/tr|\/p|\/h\d)\b[^>]*>/gi, "\n").replace(/<\/t[dh]>/gi, "  ").replace(/<\/b>/gi, " ").replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2: $1").replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#\d+;/g, "")
     .replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
