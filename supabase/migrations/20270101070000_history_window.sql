@@ -1,4 +1,4 @@
--- APPLIED Dec 31, 2026 (about 10:50 PM Central) through the owner's approval card. Two functions, no tables, no data touched.
+-- Applied Dec 31, 2026, 10:35 PM Central (as history_window). Two functions, no tables, no data touched.
 --
 -- Why: the app reads dunkin_history() once a visit and adds things up in the browser. As past days load it carries more
 -- every hour: on Dec 31 at 10:30 PM it was about 508 KB (sales 14 days, labor 58 days, checks 25 days of store rows) and
