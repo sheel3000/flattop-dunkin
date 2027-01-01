@@ -27,7 +27,8 @@ Rules built in:
 
 The secret: the caller sends the header x-night-gate; it is checked by the Crunchtime job's service-only database function
 public.night_gate_ok(p_word text) (true or false); anything but true is a 401. The timer calls public.night_call('oracle-night', ...),
-which reads the word inside the database. No word is in any source file. The temporary gate word of site-look goes only when the
+which reads the word inside the database (its fixed list holds oracle-night and site-look); oracle-night passes the same header on to
+site-look, which checks it again with night_gate_ok. No word is in any source file. The temporary gate word of site-look goes only when the
 coordinator says.
 
 None of this has been run. The SQL and the function are written from the worker that did tonight's loads by hand

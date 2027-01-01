@@ -11,6 +11,8 @@ const rpc = async (fn: string, args: Record<string, unknown> = {}): Promise<any>
 // The secret the caller presents is checked by the service-only database function of the Crunchtime job (true or false).
 // Header x-night-gate; public.night_gate_ok(p_word text) returns boolean (service only). No word is in this file and nothing is compared here.
 const SECRET_HEADER = "x-night-gate", SECRET_CHECK_FUNCTION = "night_gate_ok";
+// Every call to site-look carries the SAME x-night-gate header this function was called with, so site-look checks it itself with
+// night_gate_ok. (The timer reaches this function through night_call, whose fixed list must hold both oracle-night and site-look.)
 // deno-lint-ignore no-explicit-any
 const look = async (body: unknown, secret: string): Promise<any> => { const r = await fetch(env("SUPABASE_URL") + "/functions/v1/site-look", { method: "POST", headers: { "content-type": "application/json", [SECRET_HEADER]: secret }, body: JSON.stringify(body) }); return await r.json().catch(() => ({ error: "site-look answered " + r.status })); };
 
