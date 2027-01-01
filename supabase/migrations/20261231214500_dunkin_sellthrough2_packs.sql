@@ -1,5 +1,5 @@
 -- Written Dec 31, 2026. Tried first on an empty throwaway database: it runs, and every field of the first pass comes back the same. Whether it is applied is on the next line.
--- NOT APPLIED YET: waiting for the approval card.
+-- Applied Dec 31, 2026, 9:29 PM Central (migration dunkin_sellthrough2_packs), after the approval card was answered. This file is the function as applied (same md5 as the database).
 -- dunkin_sellthrough2, second pass: every field of the first pass stays, under the same name with the same math. dunkin_sellthrough() is not touched.
 -- New on top:
 --   smallest: the smallest pack of every kind a store took (12 donuts, 6 fancies, 120 Munchkins on the days on file; read from the lines, not typed in) added up,
