@@ -161,16 +161,32 @@ export function warnLines(w: Warns): Warn[] { const seen = new Set<string>(), or
 
 // ---- what the store usually does, and how many people that takes by the manager's own number
 export type DemandHour = { hour: number; checks: number; sales: number };
-export type DemandDay = { day: string; weekday: number; holiday: string | null; n_days: number; based_on: string[]; hours: DemandHour[]; checks: number; sales: number };
-export type Demand = { days: DemandDay[]; last_year: { day: string; checks: number; sales: number }[]; rate: { hourly: number; from: string; to: string } | null; usual: { checks_per_labor_hour: number; sales_per_labor_hour: number; labor_share: number; from: string; to: string } | null };
+/** basis says what the days in based_on are: ordinary same weekdays, the same holiday a year earlier, or same weekdays that are all holidays because nothing else is on file */
+export type DemandDay = { day: string; weekday: number; holiday: string | null; n_days: number; based_on: string[]; basis: "weekdays" | "same_holiday" | "holidays_only" | null; hours: DemandHour[]; checks: number; sales: number };
+export type Demand = { days: DemandDay[]; /** the same days 364 days earlier, where on file; checks is missing when only the day's total is on file */ last_year: { day: string; weekday: number; holiday: string | null; checks: number | null; sales: number | null }[]; rate: { hourly: number; from: string; to: string; days: number } | null; usual: { checks_per_labor_hour: number; sales_per_labor_hour: number; labor_share: number; from: string; to: string; days: number } | null };
 const n0 = (x: any) => (typeof x === "number" && isFinite(x) ? x : typeof x === "string" && x.trim() && isFinite(Number(x)) ? Number(x) : 0);
+const nn = (x: any): number | null => (x == null || x === "" || !isFinite(Number(x)) ? null : Number(x));
 const day10 = (x: any) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : "");
 export function tidyDemand(x: any): Demand {
-  const days: DemandDay[] = (Array.isArray(x?.days) ? x.days : []).filter((d: any) => d && typeof d === "object" && day10(d.day)).map((d: any) => { const hours: DemandHour[] = (Array.isArray(d.hours) ? d.hours : []).filter((h: any) => h && Number(h.hour) >= 0 && Number(h.hour) < 24).map((h: any) => ({ hour: Math.floor(Number(h.hour)), checks: n0(h.checks), sales: n0(h.sales) })); return { day: day10(d.day), weekday: new Date(day10(d.day) + "T12:00:00Z").getUTCDay(), holiday: typeof d.holiday === "string" && d.holiday.trim() ? d.holiday.trim() : null, n_days: Math.max(0, Math.round(n0(d.n_days))), based_on: (Array.isArray(d.based_on) ? d.based_on : []).map(day10).filter(Boolean), hours, checks: d.checks != null ? n0(d.checks) : hours.reduce((a, h) => a + h.checks, 0), sales: d.sales != null ? n0(d.sales) : hours.reduce((a, h) => a + h.sales, 0) }; });
+  const days: DemandDay[] = (Array.isArray(x?.days) ? x.days : []).filter((d: any) => d && typeof d === "object" && day10(d.day)).map((d: any) => { const hours: DemandHour[] = (Array.isArray(d.hours) ? d.hours : []).filter((h: any) => h && Number(h.hour) >= 0 && Number(h.hour) < 24).map((h: any) => ({ hour: Math.floor(Number(h.hour)), checks: n0(h.checks), sales: n0(h.sales) })); return { day: day10(d.day), weekday: new Date(day10(d.day) + "T12:00:00Z").getUTCDay(), holiday: typeof d.holiday === "string" && d.holiday.trim() ? d.holiday.trim() : null, n_days: Math.max(0, Math.round(n0(d.n_days))), based_on: (Array.isArray(d.based_on) ? d.based_on : []).map(day10).filter(Boolean).sort(), basis: d.basis === "weekdays" || d.basis === "same_holiday" || d.basis === "holidays_only" ? d.basis : null, hours, checks: d.checks != null ? n0(d.checks) : hours.reduce((a, h) => a + h.checks, 0), sales: d.sales != null ? n0(d.sales) : hours.reduce((a, h) => a + h.sales, 0) }; });
   const r = x?.rate, u = x?.usual;
-  return { days, last_year: (Array.isArray(x?.last_year) ? x.last_year : []).filter((d: any) => d && day10(d.day)).map((d: any) => ({ day: day10(d.day), checks: n0(d.checks), sales: n0(d.sales) })),
-    rate: r && n0(r.hourly) > 0 ? { hourly: n0(r.hourly), from: day10(r.from), to: day10(r.to) } : null,
-    usual: u && typeof u === "object" ? { checks_per_labor_hour: n0(u.checks_per_labor_hour), sales_per_labor_hour: n0(u.sales_per_labor_hour), labor_share: n0(u.labor_share), from: day10(u.from), to: day10(u.to) } : null };
+  return { days, last_year: (Array.isArray(x?.last_year) ? x.last_year : []).filter((d: any) => d && day10(d.day)).map((d: any) => ({ day: day10(d.day), weekday: new Date(day10(d.day) + "T12:00:00Z").getUTCDay(), holiday: typeof d.holiday === "string" && d.holiday.trim() ? d.holiday.trim() : null, checks: nn(d.checks), sales: nn(d.sales) })),
+    rate: r && n0(r.hourly) > 0 ? { hourly: n0(r.hourly), from: day10(r.from), to: day10(r.to), days: Math.round(n0(r.days)) } : null,
+    usual: u && typeof u === "object" ? { checks_per_labor_hour: n0(u.checks_per_labor_hour), sales_per_labor_hour: n0(u.sales_per_labor_hour), labor_share: n0(u.labor_share), from: day10(u.from), to: day10(u.to), days: Math.round(n0(u.days)) } : null };
+}
+/** Under four days is an early read: said wherever the expectation is shown */
+export const EARLY = 4;
+/** "from 4 days", "from 3 days, early read", or nothing when no day is on file */
+export const builtShort = (x: DemandDay | null) => (!x || !x.n_days ? "" : "from " + x.n_days + (x.n_days === 1 ? " day" : " days") + (x.n_days < EARLY ? ", early read" : ""));
+/** What a day's usual is built from, in a sentence or two. md writes a date as "Dec 28" */
+export function builtFrom(x: DemandDay, md: (d: string) => string): string {
+  const wd = DAYS[x.weekday], a = x.based_on, span = a.length ? (a[0] === a[a.length - 1] ? md(a[0]) : md(a[0]) + " to " + md(a[a.length - 1])) : "", n = x.n_days, early = n < EARLY ? " An early read: " + (n === 1 ? "1 day" : n + " days") + "." : "";
+  if (!n) return "No " + wd + "s are on file yet to build it from.";
+  if (x.basis === "same_holiday") return md(x.day) + " is " + (x.holiday || "a holiday") + ", so this is built from the same holiday a year earlier" + (a[0] ? ", " + md(a[0]) + ", " + a[0].slice(0, 4) : "") + ", not from a usual " + wd + "." + early;
+  const last = (n === 1 ? "1 " + wd : "the last " + n + " " + wd + "s") + " on file" + (span ? ", " + span : "");
+  if (x.basis === "holidays_only") return "Built from " + last + ". The only " + wd + "s on file are holidays, so it may not look like a usual " + wd + "." + early;
+  if (x.holiday) return md(x.day) + " is " + x.holiday + ". Built from ordinary " + wd + "s (" + last + "). Holidays usually run differently." + early;
+  return "Built from " + last + "." + early;
 }
 /** The answer's entry for one date of the week, or nothing */
 export const demandDay = (D: Demand | null, day: string) => (D ? D.days.find((x) => x.day === day) || null : null);
@@ -189,12 +205,12 @@ const onWord = (v: number) => (v <= 0 ? "no one on" : h1(v) + " on");
 export const needLine = (x: HourLine) => hr(x.h) + ": " + onWord(x.on) + (x.need == null ? "" : ", about " + x.need + " needed");
 /** The first and last hour with a usual transaction, or nothing */
 export function openHours(day: DemandDay | null): [number, number] | null { const hs = (day ? day.hours : []).filter((h) => h.checks >= 1).map((h) => h.hour); return hs.length ? [Math.min(...hs), Math.max(...hs)] : null; }
-/** The stretch a day's timeline shows, in minutes from that day's midnight and on whole hours: from the store's first usual hour to its last, widened to hold every shift, with an hour of room each side. Past 1440 is the next morning */
+/** The stretch a day's timeline shows, in minutes from that day's midnight and on whole hours: from the store's first usual hour to its last, widened to hold every shift, with an hour of room each side where the day has it. Past 1440 is the next morning, shown only when a shift runs into it */
 export function daySpan(day: DemandDay | null, shifts: Shift[], carriedTo = 0): { from: number; to: number } {
   const o = openHours(day), a: number[] = [], z: number[] = [];
   if (o) { a.push(o[0] * 60); z.push((o[1] + 1) * 60); } for (const x of shifts) { a.push(x.s); z.push(x.e); } if (carriedTo > 0) { a.push(0); z.push(carriedTo); }
   if (!a.length) return { from: 5 * 60, to: 22 * 60 };
-  const from = Math.max(0, Math.floor(Math.min(...a) / 60) * 60 - 60), to = Math.min(48 * 60, Math.ceil(Math.max(...z) / 60) * 60 + 60);
+  const end = Math.ceil(Math.max(...z) / 60) * 60, from = Math.max(0, Math.floor(Math.min(...a) / 60) * 60 - 60), to = end <= 1440 ? Math.min(1440, end + 60) : Math.min(48 * 60, end + 60);
   return { from, to: Math.max(to, from + 6 * 60) };
 }
 
@@ -219,7 +235,6 @@ export function usualShifts(name: string, d: number, weeks: Row[][], most = 4): 
 
 // ---- planned next to worked, for days already worked
 export type Actual = { days: { day: string; clocked_hours: number | null; overtime_hours: number | null; cost: number | null; net: number | null; checks: number | null }[] };
-const nn = (x: any): number | null => (x == null || x === "" || !isFinite(Number(x)) ? null : Number(x));
 export function tidyActual(x: any): Actual { return { days: (Array.isArray(x?.days) ? x.days : []).filter((d: any) => d && day10(d.day)).map((d: any) => ({ day: day10(d.day), clocked_hours: nn(d.clocked_hours), overtime_hours: nn(d.overtime_hours), cost: nn(d.cost), net: nn(d.net), checks: nn(d.checks) })) }; }
 export type PlanDay = { day: string; d: number; /** hours on the schedule, by the day a shift starts */ planned: number; clocked: number | null; overtime: number | null; cost: number | null; net: number | null; checks: number | null; usualSales: number | null; usualChecks: number | null; worked: boolean };
 export function plannedWorked(W: Week, week: string[], D: Demand | null, A: Actual | null): PlanDay[] {

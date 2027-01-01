@@ -2,7 +2,7 @@
 // Every name here is made up ("Person A"). Real names never go in this repo.
 import assert from "node:assert/strict";
 import { addUp, readCell, type Row, type Shift } from "../src/dunkin/schedule.ts";
-import { addShift, asPct, canEdit, cellText, copyToDays, dayNeeds, daySpan, fit, hm, hmText, inWindow, laborOf, long, moveShift, needFor, needLine, notInRoster, notOnWeek, openHours, people, plannedWorked, pullEnd, pullStart, removeShift, rolesOf, setCell, setOff, setShift, shiftText, shiftsIn, short, slide, snap, tidyActual, tidyDemand, tidyRoster, timeText, usualShifts, warnLines, warnings, type RosterPerson } from "../src/dunkin/schedule/model.ts";
+import { addShift, asPct, builtFrom, builtShort, canEdit, cellText, copyToDays, dayNeeds, daySpan, fit, hm, hmText, inWindow, laborOf, long, moveShift, needFor, needLine, notInRoster, notOnWeek, openHours, people, plannedWorked, pullEnd, pullStart, removeShift, rolesOf, setCell, setOff, setShift, shiftText, shiftsIn, short, slide, snap, tidyActual, tidyDemand, tidyRoster, timeText, usualShifts, warnLines, warnings, type RosterPerson } from "../src/dunkin/schedule/model.ts";
 
 let n = 0; const ok = (name: string, f: () => void) => { f(); n++; void name; };
 const R = (name: string, ...c: string[]): Row => ({ n: name, c: Array.from({ length: 7 }, (_, i) => c[i] || "") });
@@ -149,7 +149,7 @@ ok("nothing to say about a quiet week, and nothing said about a cell that was no
   assert.deepEqual(w.list, []); assert.deepEqual(w.over, []); assert.equal(w.near, 0);
 });
 
-const flat = (day: string, by: Record<number, number>, each = 9, more: any = {}) => ({ day, weekday: 0, holiday: null, n_days: 6, based_on: ["2026-11-22", "2026-11-29"], hours: Object.entries(by).map(([h, c]) => ({ hour: Number(h), checks: c, sales: c * each })), ...more });
+const flat = (day: string, by: Record<number, number>, each = 9, more: any = {}) => ({ day, weekday: 0, holiday: null, n_days: 6, based_on: ["2026-11-22", "2026-11-29"], basis: "weekdays", hours: Object.entries(by).map(([h, c]) => ({ hour: Number(h), checks: c, sales: c * each })), ...more });
 ok("people needed: usual transactions divided by the manager's own number", () => {
   assert.equal(needFor(100, 25), 4); assert.equal(needFor(88, 25), 4); assert.equal(needFor(87, 25), 3); assert.equal(needFor(3, 25), 1); assert.equal(needFor(0.4, 25), 0); assert.equal(needFor(0, 25), 0); assert.equal(needFor(100, null), null); assert.equal(needFor(100, 0), null);
   const D = tidyDemand({ allowed: true, days: [flat("2027-01-03", { 5: 12, 6: 60, 7: 100, 8: 90, 9: 40, 14: 30 })] }), on = Array(24).fill(0); on[4] = 1; on[5] = 1; on[6] = 2; on[7] = 3; on[8] = 3.5; on[9] = 4; on[14] = 0;
@@ -167,14 +167,20 @@ ok("the store's hours, and what a day's timeline shows", () => {
   assert.deepEqual(openHours(D.days[0]), [5, 21]); assert.equal(openHours(null), null);
   assert.deepEqual(daySpan(D.days[0], []), { from: 4 * 60, to: 23 * 60 });
   assert.deepEqual(daySpan(D.days[0], [{ s: 4 * 60 + 30, e: 11 * 60 }, { s: 19 * 60, e: 29 * 60 }]), { from: 3 * 60, to: 30 * 60 });
+  // a store that never closes shows the whole day and stops at midnight unless a shift runs past it
+  const all = tidyDemand({ days: [flat("2027-01-03", Object.fromEntries(Array.from({ length: 24 }, (_, h) => [h, 5])))] }).days[0];
+  assert.deepEqual(daySpan(all, [{ s: 360, e: 840 }]), { from: 0, to: 1440 }); assert.deepEqual(daySpan(all, [{ s: 22 * 60, e: 30 * 60 }]), { from: 0, to: 31 * 60 });
   assert.deepEqual(daySpan(null, []), { from: 300, to: 1320 }); assert.deepEqual(daySpan(null, [{ s: 0, e: 120 }]), { from: 0, to: 360 });
   // last night's overnight shift is on the morning's timeline
   assert.deepEqual(daySpan(null, [{ s: 600, e: 900 }], 5 * 60), { from: 0, to: 16 * 60 });
 });
 ok("the database's answers, tidied: missing or misshapen parts become plain defaults", () => {
   const D = tidyDemand({ allowed: true, store: "S", week: "2027-01-03", days: [{ day: "2027-01-04T00:00:00", weekday: 9, holiday: " New Year's Day ", n_days: "4", based_on: ["2026-12-07", 5], hours: [{ hour: 7, checks: "88", sales: "812.5" }, { hour: 30, checks: 1, sales: 1 }], checks: null, sales: undefined }], last_year: [{ day: "2026-01-05", checks: 700, sales: 6100 }, {}], rate: { hourly: "14.82", from: "2026-12-01", to: "2026-12-28" }, usual: { checks_per_labor_hour: 21.4, sales_per_labor_hour: 190, labor_share: 0.241, from: "2026-12-01", to: "2026-12-28" } });
-  assert.deepEqual(D.days[0], { day: "2027-01-04", weekday: 1, holiday: "New Year's Day", n_days: 4, based_on: ["2026-12-07"], hours: [{ hour: 7, checks: 88, sales: 812.5 }], checks: 88, sales: 812.5 });
-  assert.deepEqual(D.rate, { hourly: 14.82, from: "2026-12-01", to: "2026-12-28" }); assert.equal(D.last_year.length, 1); assert.equal(D.usual!.checks_per_labor_hour, 21.4);
+  assert.deepEqual(D.days[0], { day: "2027-01-04", weekday: 1, holiday: "New Year's Day", n_days: 4, based_on: ["2026-12-07"], basis: null, hours: [{ hour: 7, checks: 88, sales: 812.5 }], checks: 88, sales: 812.5 });
+  assert.deepEqual(D.rate, { hourly: 14.82, from: "2026-12-01", to: "2026-12-28", days: 0 }); assert.deepEqual(D.last_year, [{ day: "2026-01-05", weekday: 1, holiday: null, checks: 700, sales: 6100 }]); assert.equal(D.usual!.checks_per_labor_hour, 21.4);
+  // a day with nothing on file: no hours, and a day on file last year only as a total has no transactions
+  const E = tidyDemand({ days: [{ day: "2027-01-05", weekday: 2, holiday: null, n_days: 0, based_on: [], basis: null, hours: [], checks: null, sales: null }], last_year: [{ day: "2026-01-06", weekday: 2, holiday: null, checks: null, sales: 5100.5 }], rate: { hourly: 13.58, from: "2026-12-03", to: "2026-12-30", days: 26 }, usual: { checks_per_labor_hour: 7.9, sales_per_labor_hour: 73.2, labor_share: 18.5, from: "2026-12-03", to: "2026-12-30", days: 24 } });
+  assert.equal(E.days[0].hours.length, 0); assert.equal(E.days[0].checks, 0); assert.equal(E.last_year[0].checks, null); assert.equal(E.last_year[0].sales, 5100.5); assert.equal(E.rate!.days, 26); assert.equal(E.usual!.days, 24);
   assert.deepEqual(tidyDemand(null), { days: [], last_year: [], rate: null, usual: null }); assert.equal(tidyDemand({ rate: { hourly: 0 } }).rate, null);
   assert.equal(Math.round(asPct(0.241)! * 1000) / 1000, 24.1); assert.equal(asPct(24.1), 24.1); assert.equal(asPct(null), null); assert.equal(asPct(0), null);
   const ro = tidyRoster({ allowed: true, people: [{ id: "a", name: "Person A", role: "Opener", max_hours: "32", minor: true, avail: [{ from: "06:00", to: "14:00" }, null, { from: "x", to: "y" }], note: null }, { name: 5 }, null], settings: { checks_per_person_hour: "22", roles: ["Drive-thru", "", 4], usual_week: [{ n: "Person A", c: ["6am-2pm"] }] }, updated_at: "2026-12-31T00:00:00Z" });
@@ -184,6 +190,19 @@ ok("the database's answers, tidied: missing or misshapen parts become plain defa
   assert.deepEqual(rolesOf(ro), ["Opener", "Closer", "Shift lead", "Crew", "Baker", "Drive-thru"]); assert.deepEqual(rolesOf(null), ["Opener", "Closer", "Shift lead", "Crew", "Baker"]);
   assert.deepEqual(tidyActual({ days: [{ day: "2026-12-27", clocked_hours: "61.5", overtime_hours: 0, cost: null, net: 4100.2, checks: 512 }, { nope: 1 }] }), { days: [{ day: "2026-12-27", clocked_hours: 61.5, overtime_hours: 0, cost: null, net: 4100.2, checks: 512 }] });
   assert.equal(hm("06:30"), 390); assert.equal(hm("24:00"), 1440); assert.equal(hm("24:30"), null); assert.equal(hm("6"), null); assert.equal(hmText(390), "06:30"); assert.equal(hmText(1500), "01:00");
+});
+ok("what a day's usual is built from, in words: how many days, an early read under four, and a holiday said plainly", () => {
+  const md = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const day = (more: any) => tidyDemand({ days: [{ day: "2027-01-08", holiday: null, n_days: 4, based_on: ["2026-12-11", "2026-12-18", "2026-12-04", "2026-12-25"], basis: "weekdays", hours: [{ hour: 7, checks: 50, sales: 400 }], ...more }] }).days[0];
+  assert.equal(builtFrom(day({}), md), "Built from the last 4 Fridays on file, Dec 4 to Dec 25."); assert.equal(builtShort(day({})), "from 4 days");
+  const three = day({ n_days: 3, based_on: ["2026-12-04", "2026-12-11", "2026-12-18"] });
+  assert.equal(builtFrom(three, md), "Built from the last 3 Fridays on file, Dec 4 to Dec 18. An early read: 3 days."); assert.equal(builtShort(three), "from 3 days, early read");
+  assert.equal(builtFrom(day({ n_days: 1, based_on: ["2026-12-18"] }), md), "Built from 1 Friday on file, Dec 18. An early read: 1 day."); assert.equal(builtShort(day({ n_days: 1 })), "from 1 day, early read");
+  // a holiday built from ordinary days says so; built from the same holiday a year back says that instead
+  assert.equal(builtFrom(day({ day: "2027-01-01", holiday: "New Year's Day" }), md), "Jan 1 is New Year's Day. Built from ordinary Fridays (the last 4 Fridays on file, Dec 4 to Dec 25). Holidays usually run differently.");
+  assert.equal(builtFrom(day({ day: "2027-01-01", holiday: "New Year's Day", n_days: 1, based_on: ["2026-01-01"], basis: "same_holiday" }), md), "Jan 1 is New Year's Day, so this is built from the same holiday a year earlier, Jan 1, 2026, not from a usual Friday. An early read: 1 day.");
+  assert.equal(builtFrom(day({ n_days: 1, based_on: ["2026-12-25"], basis: "holidays_only" }), md), "Built from 1 Friday on file, Dec 25. The only Fridays on file are holidays, so it may not look like a usual Friday. An early read: 1 day.");
+  const none = day({ n_days: 0, based_on: [], basis: null, hours: [] }); assert.equal(builtFrom(none, md), "No Fridays are on file yet to build it from."); assert.equal(builtShort(none), ""); assert.equal(builtShort(null), "");
 });
 const WEEK = ["2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"];
 ok("labor as the week is built: hours, an estimated cost at the store's average pay, and its share of usual sales", () => {
