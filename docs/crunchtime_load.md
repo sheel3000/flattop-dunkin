@@ -32,6 +32,9 @@ Three more feeds, added Jan 1, 2027 (`crunchtime-more` version 3), for purchases
 | ORDER LINES | `crunchtime-more` | `{"what":"orders","month":"2026-06","lines":true}` | `ct_orders` and `ct_order_lines` (product, pack, quantities, price billed) | `order_lines` | 1 a store a month, about a second |
 | STOCK COUNTS | `crunchtime-more` | `{"what":"counts","day":"2026-11-28"}` | `ct_counts` (quantity and value by product and storage place) | `counts` | about 4 a store a count |
 
+Counts loaded this way hold counted lines only: lines Crunchtime keeps under no storage place (UNASGN) are book quantities
+that are never counted, and are left out (`crunchtime-more` version 4). Dec 19 and Dec 26, 2026, loaded earlier another way,
+hold both kinds, so compare days with `storage <> 'UNASGN'`.
 Bills are found by the date on the bill. A month noted as `order_lines` also counts as done for `orders`. A month that is not
 over should be asked again later with `"again":true`, because bills keep arriving. Counts are taken on Saturdays; a day
 without a count answers 404. Orders are always asked one own store at a time. No person fields are kept from either feed.

@@ -23,6 +23,8 @@
 //   { what: "counts", day: "2026-11-28", to (optional), stores, closed, again, pause, seconds }
 //     The stock count of one store on one day (counts are taken on Saturdays). Into ct_counts, summed by product and storage place
 //     the same way counts_refresh() does. Noted as "counts". A day without a count answers 404 and is noted as nothing there.
+//     Lines Crunchtime holds under no storage place (UNASGN) are left out: they are book quantities that are never counted
+//     (donuts received and never taken out), about 45% of the rows, and no count of stock.
 //   No person fields are kept from either feed.
 const KEY = "ct-test-8f3a1c7e52d94b06";   // a one-off word while this is being tried, not a credential
 const HOST = "https://webservices.net-chef.com";
@@ -90,6 +92,7 @@ Deno.serve(async (req: Request) => {
         const m = new Map<string, any>();
         for (const x of r.rows) for (const d of (x?.physicalInventoryStandardDetailDetails ?? [])) {
           const pn = d.productNumber ?? null; if (pn === null) continue; const day = isoDay(d.inventoryDate) ?? iso, st = String(d.storageCode ?? ""), k = day + "|" + pn + "|" + st;
+          if (st === "UNASGN") continue;   // no storage place: a book quantity that is never counted, not kept
           const e = m.get(k);
           if (e) { e.qty = r2(e.qty + num(d.totalQuantity)); e.value = r2(e.value + num(d.physicalValue)); if (nn(d.unitPrice) !== null && (e.unit_price === null || Number(d.unitPrice) > e.unit_price)) e.unit_price = Number(d.unitPrice); }
           else m.set(k, { location_code: code, day, product_number: String(pn), storage: st, qty: num(d.totalQuantity), unit: d.inventoryUnit ?? null, unit_price: nn(d.unitPrice), value: num(d.physicalValue), kind: d.inventoryType ?? null });
