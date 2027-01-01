@@ -25,7 +25,7 @@ async function save(p: Record<string, unknown>, q?: Q): Promise<string> {
   try {
     const { data, error } = await db.rpc("dunkin_question_save", { p: q ? { ...p, seen: q.updated } : p, p_id: q ? q.id : null }), d = data as { saved?: boolean; why?: string; most?: number } | null;
     if (error || !d) return "It didn't save. Try again in a minute.";
-    if (!d.saved) { if (d.why === "changed") reread("dunkin_questions"); return d.why === "hours_over" ? "This store has only about " + d.most + " hours a week on file." : WHY[d.why || ""] || "It didn't save. Check what you typed."; }
+    if (!d.saved) { if (d.why === "changed") reread("dunkin_questions"); return d.why === "hours_over" ? "This store has only about " + d.most + " hours a week of labor." : WHY[d.why || ""] || "It didn't save. Check what you typed."; }
     // a change in what payroll said moves labor on every page, so everything is read again
     if (q?.clock && (p.paid !== undefined || (q.paid && (p.state !== undefined || p.away !== undefined)))) setTimeout(reload, 0); else reread("dunkin_questions");
     return "";
