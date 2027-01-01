@@ -1,4 +1,6 @@
--- NOT APPLIED. Written for the owner's approval card; nothing here has been run.
+-- Applied Jan 1, 2027 (as email_counter), through the approval card, as written below from the second line on. The function body in
+-- the database has the same md5 as the body in this file. Checked after applying: anon and signed-in members are refused
+-- (42501, permission denied); the service role reads it.
 -- Adds one function and changes nothing that exists. No table, no write.
 --
 -- email_counter_data(p_day): "Yesterday at the counter" for the daily email. Oracle's CLOSING read for ONE finished business
@@ -11,7 +13,7 @@
 --              differently from Crunchtime, so the email says so and never blends the two
 --   types      net sales and checks by Oracle order type
 --   top        the eight items with the most net sales
--- A day whose closing read is not on file answers {day, closed: false}: the email then says "Not in yet" and shows no number.
+-- A day whose closing read is not on file answers {day, closed: false}: the email then leaves the block out and is as before.
 -- For the email function only (service role). Anyone else is refused, like email_daily_data.
 create or replace function public.email_counter_data(p_day date) returns jsonb
 language sql stable security definer set search_path to 'public' as $fn$

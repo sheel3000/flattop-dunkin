@@ -3,7 +3,8 @@
 // Every comparison says what it is compared with, and counts only stores with a number on both days.
 // Store totals only: nothing here is about one employee. No targets, so nothing is called good or bad.
 // "Yesterday at the counter" is Oracle's closing read for the same day (email_counter_data), all stores together: it is drawn only
-// when the database hands it over, and its labor share is never blended with Crunchtime's.
+// when the database hands over a closed read for that day (otherwise the email is exactly as before), and its labor share is never
+// blended with Crunchtime's.
 import { addDays, card, change, esc, FOOT, has, holiday, hrs, int, isDay, list, long, type Mail, md, missing, moved, note, NOT_IN, num, p1, page, para, pct, place, plainText, rows, s_, share, short, small, T, td, tiles, usd, usd2, weekday, year } from "./look.ts";
 
 /** The donut note, word for word as on the Donuts page */
@@ -95,12 +96,12 @@ export function dailyEmail(d: D): Mail {
       : rows([{ h: "Pieces" }, { h: "Delivered", w: 78 }, { h: "Rung up", w: 70 }, { h: "Gap", w: 96 }], [["<b style=\"font-weight:600\">Donuts</b>", int(N.donuts_delivered), int(N.donuts_rung), gap(N.donuts_delivered, N.donuts_rung)], ["<b style=\"font-weight:600\">Munchkins</b>", int(N.munchkins_delivered), int(N.munchkins_rung), gap(N.munchkins_delivered, N.munchkins_rung)]]) +
         T(`<tr>${td(GAP_NOTE, "padding:10px 0 0")}</tr>`) + note("Counts these buttons: 1, 6 and 12 donuts, specialty donut, and Munchkins 1 to 50."));
 
-  // ---- the counter: Oracle's closing read for the same business day, all stores together. Only when the database hands it over
-  // (d.counter, from email_counter_data); a database without that function leaves this block out and the email is as before
-  const O = d.counter && typeof d.counter === "object" ? d.counter : null, oIn = !!O && O.closed === true && O.day === day;
+  // ---- the counter: Oracle's closing read for the same business day, all stores together. Only when the database hands over a
+  // CLOSED read for this very day (d.counter, from email_counter_data). A database without that function, a day whose closing
+  // read is not on file, or a read for another day: the block is left out and the email is exactly as it was before
+  const O = d.counter && typeof d.counter === "object" && d.counter.closed === true && d.counter.day === day ? d.counter : null, oIn = !!O;
   const oTitle = isDay(d.today) && addDays(d.today, -1) === day ? "Yesterday at the counter" : "At the counter";
   let counter = "";
-  if (O && !oIn) counter = card(oTitle, `Oracle's closing read for ${esc(short(day))}, all stores together.`, missing(`Oracle's closing read for ${esc(short(day))} is not on file yet, so nothing from the registers' own day is shown.`));
   if (oIn) {
     const oNet = num(O.net), oTx = num(O.checks), oCheck = oNet != null && oTx ? oNet / oTx : null, OL = O.labor ?? {}, gave = has(O.discounts) ? Math.abs(Number(O.discounts)) : null, before = oNet != null && gave != null ? oNet + gave : null;
     // deno-lint-ignore no-explicit-any
@@ -126,7 +127,7 @@ export function dailyEmail(d: D): Mail {
   const src = rows([{ h: "Read for this email" }, { h: "On file through", w: 120 }], [
     ["Sales: Crunchtime day totals", thru(C.sales_to)], ["Transactions: Crunchtime checks", thru(C.tx_to)], ["Labor: Crunchtime clock-ins", thru(C.labor_to)],
     ["Items rung up: Crunchtime", thru(C.items_to)], [`Donut kitchen deliveries: Supplyit, ${s_(Number(C.kitchen_stores) || 0, "store")}`, thru(C.kitchen_to)],
-    ...(O ? [["The counter: Oracle's closing read", oIn ? thru(day) : NOT_IN]] : []),
+    ...(O ? [["The counter: Oracle's closing read", thru(day)]] : []),
   ]);
   const inNotes: string[] = [`${s_(Number(S.stores) || 0, "store")} of the ${int(d.stores_open)} open stores on Crunchtime's list had sales on ${esc(short(day))}.`];
   if (stamp(C.sales_read)) inNotes.push(`Those sales were last read ${stamp(C.sales_read)}.`);

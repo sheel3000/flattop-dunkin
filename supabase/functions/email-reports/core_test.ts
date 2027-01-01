@@ -211,11 +211,10 @@ Deno.test("the daily email: yesterday at the counter, from Oracle's closing read
   yes(!m.html.includes("anything from Oracle"), "the last block no longer says nothing is from Oracle");
   yes(m.html.indexOf("Yesterday at the counter") < m.html.indexOf("Stores furthest from"), "it sits right under the day's big numbers");
 });
-Deno.test("the daily email: the counter block says Not in yet when the closing read is missing, and is left out when the database cannot give it", () => {
-  const open = dailyEmail({ ...dailyData(), counter: counterData({ open: true }) }); clean(open.html);
-  yes(open.html.includes("Yesterday at the counter") && open.text.includes("Oracle's closing read for Wed, Mar 5 is not on file yet"), "says it is not in, with the day"); yes(!open.html.includes("$8,100") && !open.html.includes("Top sellers"), "no number from a read that isn't there");
-  const other = dailyEmail({ ...dailyData(), counter: counterData({ day: "2031-03-04" }) }); yes(other.text.includes("is not on file yet") && !other.html.includes("$8,100"), "a closing read for another day is not shown as this day's");
+Deno.test("the daily email: no closed read for the day, or no counter at all, and the email is exactly as it was before", () => {
   const none = dailyEmail(dailyData()); clean(none.html); yes(!/at the counter/i.test(none.html) && none.html.includes("anything from Oracle"), "without it the email is as it was");
+  const open = dailyEmail({ ...dailyData(), counter: counterData({ open: true }) }); eq(open.html, none.html, "a day whose closing read is not on file: the block is left out and nothing else moves"); eq(open.text, none.text, "the plain text too");
+  const other = dailyEmail({ ...dailyData(), counter: counterData({ day: "2031-03-04" }) }); eq(other.html, none.html, "a closing read for another day is never shown as this day's");
   const late = dailyEmail({ ...dailyData(), today: "2031-03-08", counter: counterData() }); yes(late.html.includes("At the counter") && !late.html.includes("Yesterday at the counter"), "it is only called yesterday when the day is yesterday");
 });
 Deno.test("the counter block is an extra: a database without its function still sends the daily as before", async () => {
