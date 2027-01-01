@@ -6,7 +6,7 @@ import { None, Stats } from "@/dunkin/parts";
 import { readAt } from "@/dunkin/pages/Dcp";
 
 type Stale = { window?: { recent_from: string; recent_to: string }; stale?: { vendor: string; name: string | null; lines: number; stores: number; billed: number; expected: number; billed_over_expected_pct: number | null }[] };
-const VN: Record<string, string> = { NDCP: "National DCP", SUP: "the donut kitchen", DEAN1: "Dean Foods" };
+const VN: Record<string, string> = { NDCP: "the distributor (National DCP)", SUP: "the donut kitchen", DEAN1: "Dean Foods" };
 /** One quiet line: what the vendors billed against the prices Crunchtime expected when each bill was entered. It says how out of date Crunchtime's own price file is */
 function PriceFile() {
   const q = useAsk<Stale>("dunkin_prices", { p_what: "stale", p_vendor: null, p_store: null, p_item: null }), L = (q.d?.stale || []).filter((x) => x.billed_over_expected_pct != null && x.lines > 0), w = q.d?.window;

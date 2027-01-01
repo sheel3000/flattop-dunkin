@@ -212,6 +212,14 @@ The Schedule page is now a calendar you build a week in, on top of the same save
 - `app/tsconfig.json` has `allowImportingTsExtensions`, so the arithmetic can be run by plain `node` in the tests.
 - Not done: dragging with a finger (a tap opens the sheet instead), quarter-hour detail under the Day view (`dunkin_orc_quarters` exists for past days), and per-person worked hours, which the owner does not keep.
 
+### Jan 1, 2027: Supplyit tidy step now handles only what is new
+
+- `sup_refresh()` used to re-read every Supplyit reading and rewrite every row on each run (about 370 MB of scratch space a run, and growing). Two "No space left on device" errors on scratch files showed in the database log that night (from check queries, not from the loads), so the step was changed before it got heavier.
+- Now a one-row table, `sup_refresh_state`, remembers the last reading handled. Each run reads at most 100 newer readings, oldest first, and answers `more: true` when others are left: call it again until `more` is false. First run after the change: 33 readings, 52,005 order lines, about 80 MB of scratch space.
+- A row is filed only when the store written in the row is the store that was chosen on the page (`LocationCode` on orders, `CustomerCode` on invoices). Rows of another store are left out and counted in `skipped_other_store`; they stay in `raw_pulls`.
+- `sup_refresh_rewind(p_to)` moves the mark back (never forward) to read again from a reading id. After it, call `sup_refresh()` until `more` is false, because a newer reading must win.
+- Rule for everyone checking the database: one heavy function per statement, a store or a short date range where it takes one, never a statement that expands every reading in `raw_pulls` at once.
+
 ## Jan 1, 2027, 2:00 AM: Schedule 2 checked and live; labor cost on a store's quarter-hours (branch `views8`, second deploy)
 
 - The visual scheduler (branch `schedule2`, merged) is deployed for the first time. On this build: `node app/test/schedule.test.ts` (19) and `node app/test/schedule2.test.ts` (25) pass; `app/test/schedule.draw.ts` with `WIDE_CHECK=1` drew 247 pictures with no problems (phone, laptop and wide, light and dark, plus a 360 phone, a tablet and a 1024 laptop).
@@ -220,3 +228,49 @@ The Schedule page is now a calendar you build a week in, on top of the same save
 - Put back near Save: "Anyone with access can save a store's week." Fixed on a phone: the week picker cut its own label ("..., sav"); it now leaves "saved" to the status line right under it.
 - Left as built, and worth the owner's eye: shifts are colored by role (yellow, purple, blue, gray, pink). No red and no green, and nothing is judged by a color, but it is more than gray and blue.
 - A store's "Through the day, every 15 minutes" card has a third choice, Labor cost: Oracle's store labor cost by quarter-hour (a store total, no names), the day's labor as a share of net sales, the hours with the most and the least labor for their sales, and a table of every hour with its sales, its labor cost and labor as a share of sales ("no sales" where an hour had none). Touching the chart says the hour's share in words. It says that Crunchtime's labor dollars at the top of the page are kept differently and can differ.
+
+## Jan 1, 2027: Home, worth a look in dollars, ranks, food cost next to the line, one page per store (branch `more`)
+
+- **Where the app opens**: Home (`app/src/dunkin/pages/Home.tsx`), first in the sidebar and in the phone's bottom bar (Home, Today, Stores, Labor, More; Items moved into More). Today is unchanged. An address with no page in it opens Home.
+- **Home > Overview**: the day and the 7 days ending on it, against a week earlier and a year earlier; the short "Worth a look" list; the stores that moved most against a year ago, each with what moved it (checks or the average check); food cost for the month next to the 28% line; what is not in yet.
+  - "A year ago" is the same weekdays, 364 days back. Every comparison is the same stores on the same days on both sides, with the number of stores. When either side touches a holiday (Thanksgiving and its week, Dec 24, 25, 31, Jan 1, July 4) the page says so and gives the same-date figure as a second reading.
+  - For one state the day's year-ago figure is not split yet (the function carries it for all stores only); the 7 days are.
+- **Home > Worth a look**: every row with its store, its dollars, its dates and, on a tap, how it was worked out. Most dollars a week first; rows under $100 a week are folded into one line (the list's own cut, not a target). Rows are never added up: some are estimates and some are upper limits.
+- **Home > Ranks**: every store ranked by sales against a year ago, sales, labor share, overtime hours or food bought, each row with the numbers that drive its place and the middle store. An order, not a grade.
+- **Home > Food cost**: the owner's food cost view. Food alone and food with paper, both next to 28%, for the month picked; month by month; by store. Not colored until the owner says what the 28% counts. "Bought, not used" stays on it until month-end stock counts adjust it.
+- **One store** (`app/src/dunkin/pages/Store.tsx`, `#/store/<number>`): where the store stands and why in one line, what is worth a look there, then sales, checks and average check, labor, food cost, donuts delivered and rung up, vendor prices that stepped, cash with voids and comps, the kitchen screen. Opens from every row on Home. The older day view is one tap away (`#/stores/<number>`). To make "Open store" in the store panel land here, change `go("stores", s.code)` to `go("store", s.code)` in `parts.tsx` (not done: that file is shared).
+- **Words and math** for every row live in `app/src/dunkin/worth.ts`. Nothing is computed there except adding up the stores in view, ranks and the dollars over the 28% line (percent over the line times the month's sales).
+
+### The database side (migration `20270101090000_dunkin_worth.sql`, applied; both bodies have the same md5 as the file)
+
+- `dunkin_worth(p_day)`: head (the comparisons above), items, missing, one row a store for 28 days, and how many stores each rule judged. No target is used. Rules, each a store against its own last four weeks:
+  - labor: labor dollars as a share of sales in the 7 days, when higher than in each of its four weeks before. Dollars = the share above its own four-week share, times the 7 days' sales.
+  - overtime: an hour or more, and more than in each of its weeks before. Dollars are an estimate of the extra half-time: half the store's straight-time cost an hour (labor dollars / (regular hours + 1.5 x overtime hours)) times the hours.
+  - voids, comps: the labor rule on their share of sales.
+  - over or short: only days a deposit was keyed (a day with none reads as short by the whole day's cash, which is not cash missing), the 28 days before the day picked. Listed when short on more than half of seven or more keyed days, and short in total.
+  - missing: no sales on the day but sales on two or more of the seven before; marked open and never a day of sales; sales and no clock-ins; no deposit keyed in 28 days.
+- `dunkin_worth_more('donuts')`: from `dunkin_sellthrough2()`: stores whose share of delivered donuts or Munchkins rung up is in the lowest quarter. Dollars are an estimate and an upper limit: the pieces it would have rung up at the middle store's share, at the kitchen's price.
+- `dunkin_worth_more('prices')` is applied but NOT read by any page: vendor prices have one source, `dunkin_prices` (the Prices page's function), so Home, the store page and Prices can never show two numbers for one thing. Home takes its "Vendor prices stepped up" row from `steps` and `basket`, and "The bills show two price lists" from `lists`; the store page asks `dunkin_prices('steps', null, <store>)`.
+- Food cost comes from `dunkin_food` as it stands.
+
+### How the pages read (so the database is never asked for everything at once)
+
+Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, about half a second), then one answer at a time, each only after the one before: donuts, then the food cost months. Food cost by store and vendor prices are read from the bills only when the Worth a look tab, the Food cost tab or the food rank is opened, and are kept for the visit. The store page reads the short list, donuts, then that store's own food cost and price steps (both small), then the kitchen screen.
+
+### Check it
+
+`(cd app && npm run build) && NODE_PATH=$(npm root -g) npx tsx app/test/home.draw.ts <answers folder> <pictures folder> <store numbers>`: draws Home (every tab, one state, a day back, a row opened) and the store page on a phone and a laptop, light and dark, from saved answers, and fails on a sideways scroll, a long dash, a raw value, a page error, an unanswered request, two reads at once, or the bills being read before the list is opened. No answers are kept in the repo.
+
+## Jan 1, 2027, 3:40 AM: Home, the store page and Prices are live; all-store food cost is switched off for now (branch `views8`, third deploy)
+
+- Merged from main and deployed for the first time: Home (Overview, Worth a look, Ranks, Food cost; the app opens there) and the one-story store page at `#/store/<number>` (branch `more`). `app/test/home.draw.ts` on this build, from the saved real answers: 44 pictures, no problems, including its read order (the short list first, one read at a time).
+- **All-store food cost is OFF** (`FOOD_ALL = false` in `app/src/dunkin/worth.ts`). With 18 months of bills on file the all-store `dunkin_food` read runs past the time the app is allowed. While the switch is off no page asks for it: Home's food card, the Food cost tab and the "Food bought" rank say "Food cost is being prepared", and the food rows drop out of Worth a look. A store's own page still reads that one store's food cost. `home.draw.ts` reads the switch from the source and fails if any all-store food request is made while it is off. To turn it back on: set `FOOD_ALL = true` once the summary table the function will read is in, build, run `home.draw.ts`, deploy.
+- **Prices** (`app/src/dunkin/pages/Prices.tsx`, `#/prices`, in the sidebar and in More) reads `dunkin_prices` one part after another and only on that page: `basket`, then `steps` (one read for every vendor, the same one Home makes, so the two pages show the same counts and dollars), then `lists`; `item` when a product is tapped.
+  - One card for each vendor: what the latest delivery day's cases (pieces, for the donut kitchen) cost against the same ones at each store's own earlier price, the biggest move between two delivery days in words, and an estimate "if it holds" from the steps on the list. The line is every delivery day; gray bars under it are how many stores had a delivery that day, so a thin day reads as thin. A vendor with no change gets one sentence.
+  - "Prices that stepped and stayed": rose or fell, with was, now, the change, how many of the stores that buy it the step has reached ("at 53 of 101 stores so far"), dollars a month if it holds and, where it has not reached every store, dollars if it does. Prices are written as Home writes them (`priceOf`).
+  - Tap a product: the middle price on every delivery day on file with the lowest and highest store as a band.
+  - "Two price lists": what the bills show (each price, how many stores and which states), how far apart, and an estimate of the gap a month. It says it may simply be two kitchens or two warehouses.
+- National DCP: the "Price changes" tab (one store, month averages) is gone; a button on that page and the old address lead to Prices. `dunkin_dcp_prices` is not on any screen: each store's own price per delivery since January already comes from `dunkin_prices('item')`.
+- Data: one quiet line, "Crunchtime's own price file": what each vendor billed against the prices Crunchtime expected when the bill was entered, from `dunkin_prices('stale')`.
+- The store panel's "Open store" goes to the new store page; its last card links on to the day view (`#/stores/<number>`), where the quarter-hour card is.
+- Checked: every page at 390 and 1280 with `shot10.py` (no page scrolls sideways; the Prices page also in dark and with the function failing, which reads "Not in yet" with a Try again); the order of its reads printed by the script (basket, steps, lists, then item on a tap); Emails 52 and Settings 106 pictures, schedule 19 and 25 checks, the scheduler's phone set 31 pictures: all pass.
