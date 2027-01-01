@@ -5,6 +5,8 @@ import { Shell } from "@/dunkin/Shell";
 import { SignIn, Splash } from "@/dunkin/SignIn";
 import { Settings } from "@/dunkin/pages/Settings";
 import { Emails } from "@/dunkin/pages/Emails";
+import { Home } from "@/dunkin/pages/Home";
+import { Store } from "@/dunkin/pages/Store";
 import { Today } from "@/dunkin/pages/Today";
 import { Stores } from "@/dunkin/pages/Stores";
 import { Dcp } from "@/dunkin/pages/Dcp";
@@ -20,6 +22,8 @@ const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, d
 boot();
 P.settings = Settings;
 P.emails = Emails;
+P.home = Home;
+P.store = Store;
 class Guard extends React.Component<{ children: React.ReactNode }, { e: any }> {
   state = { e: null as any };
   static getDerivedStateFromError(e: any) { return { e }; }
@@ -33,6 +37,7 @@ export function App() {
   if (R.err && !R.over) return <Splash err={R.err} onOut={signOut} />;
   if (!R.over) return <Splash />;
   if (!R.over.allowed) return <Splash title="You're signed in" err="Your sign-in hasn't been added to this page yet. Tell Sheel, then reload." onOut={signOut} />;
-  const page = P[S.page] ? S.page : "today", C = P[page];
-  return <Shell page={page}><Guard key={page + (page === "stores" ? S.sub : "") + S.scope.type + S.scope.value}><C key={page + S.scope.type + S.scope.value} /></Guard></Shell>;
+  // Home is where the app opens: an address with no page in it, or a page that isn't one
+  const page = !/^#\/[a-z]/.test(location.hash) || !P[S.page] ? "home" : S.page, C = P[page];
+  return <Shell page={page}><Guard key={page + (page === "stores" || page === "store" ? S.sub : "") + S.scope.type + S.scope.value}><C key={page + (page === "store" ? S.sub : "") + S.scope.type + S.scope.value} /></Guard></Shell>;
 }
