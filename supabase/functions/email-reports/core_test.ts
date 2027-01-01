@@ -214,9 +214,10 @@ Deno.test("the daily email: what is missing reads Not in yet, never a zero", () 
 });
 Deno.test("the daily email: yesterday at the counter, from Oracle's closing read for the same day", () => {
   const m = dailyEmail({ ...dailyData(), counter: counterData() }); clean(m.html);
-  for (const t of ["Yesterday at the counter", "$8,100", ">900<", "$9.00", "21.0%", "$1,701 in pay", "Given away in discounts", "$450", "5.3% of sales before discounts", "How orders came in", "Drive Thru", "50.0%", "Delivery: Sample App", "2 other ways of ordering", "Top sellers", "Sample Donut", "The counter: Oracle's closing read"]) yes(m.html.includes(t), "has " + t);
-  yes(m.text.includes("Oracle keeps labor a little differently from Crunchtime, so this labor share and the one at the top of this email will not match to the dollar. Neither is changed to fit the other."), "the two labor numbers are said to be kept differently, never blended");
-  yes(m.html.includes("20.0%") && m.html.includes("21.0%"), "Crunchtime's labor share and Oracle's are both there, each as it is");
+  for (const t of ["Yesterday at the counter", "$8,100", ">900<", "$9.00", "From Crunchtime, as above", "Given away in discounts", "$450", "5.3% of sales before discounts", "How orders came in", "Drive Thru", "50.0%", "Delivery: Sample App", "2 other ways of ordering", "Top sellers", "Sample Donut", "The counter: Oracle's closing read"]) yes(m.html.includes(t), "has " + t);
+  yes(m.text.includes("The labor share is Crunchtime's, the same as at the top of this email. Oracle's own is not used: some people never clock out there, so its hours run high."), "says whose labor share it is and why");
+  const part = m.html.slice(m.html.indexOf("Yesterday at the counter"), m.html.indexOf("How orders came in")); yes(part.includes("20.0%") && m.html.slice(0, m.html.indexOf("Yesterday at the counter")).includes("20.0%") && !m.html.includes("21.0%") && !m.html.includes("1,701"), "Crunchtime's labor share stands in both places; Oracle's share and pay are nowhere");
+  const nl = dailyEmail({ ...dailyData({ labor: false }), counter: counterData() }); clean(nl.html); yes(nl.html.includes("Yesterday at the counter") && !nl.html.includes("From Crunchtime, as above") && !nl.html.includes("21.0%"), "no clock-ins on file: the share is not in yet, and Oracle's does not fill the gap");
   yes(!m.html.includes("anything from Oracle"), "the last block no longer says nothing is from Oracle");
   yes(m.html.indexOf("Yesterday at the counter") < m.html.indexOf("Stores furthest from"), "it sits right under the day's big numbers");
 });
