@@ -8,7 +8,7 @@
 // dunkin_prices_<store>.json, kitchen.json (dunkin_orc_kitchen), dunkin_orc_store_months.json (every store; a store's page gets
 // its own rows), dunkin_labor_time.json (labor over time, one answer for every stretch), dunkin_years_months_<store>.json (Crunchtime's months for a store's page) and dunkin_orc_month_order_type.json.
 // A missing file reads as "did not load".
-// It also checks the order of the reads: the short list first, and the bills only on the screens that show them.
+// It also checks the order of the reads: the short list first, the bills only on the screens that show them, and never two heavy reads (HEAVY, below) at once.
 //
 // With SAY=1 it also prints what each store page says under "Month by month" (real figures: keep that output out of the repo).
 // Run, from the repo: (cd app && npm run build) && NODE_PATH=$(npm root -g) npx tsx app/test/home.draw.ts <answers folder> <pictures folder> [store code ...]
@@ -29,6 +29,11 @@ const read = (name: string) => { const f = path.join(ANS, name + ".json"); retur
 /** Is the all-store food read switched on in the app (FOOD_ALL in worth.ts)? While it is off, the pages must say "Food cost is being prepared" and make no all-store food request */
 const FOOD_ALL = !/export const FOOD_ALL = false/.test(fs.readFileSync(path.resolve(import.meta.dirname, "../src/dunkin/worth.ts"), "utf8")), PREP = "Food cost is being prepared";
 const allFood = (asked: string[]) => asked.filter((a) => a.startsWith("dunkin_food") && !a.endsWith(":store"));
+/** The heavy reads: the ones these pages ask that took more than about 0.2 seconds on the project (timed Jan 1, 2027: vendor prices 0.6 to 6.7 s, a store's
+ *  Oracle months up to 2.3, labor over time 1, labor signs 0.65, the short list 0.25), plus food and the long lists, which are heavy for every store. A page may have
+ *  one of these on its way at a time. The rest are answers kept ready or a few rows, all under 0.2 s here (insights, questions, reviews, one store's donut orders, kitchen times,
+ *  Crunchtime months and order types), and may come in next to one. */
+const HEAVY = ["dunkin_worth", "dunkin_worth_more", "dunkin_food", "dunkin_prices", "dunkin_labor_time", "dunkin_labor_signs", "dunkin_orc_store_months"];
 type Look = { name: string; w: number; h: number; phone: boolean; dark: boolean };
 const LOOKS: Look[] = [{ name: "phone-light", w: 390, h: 844, phone: true, dark: false }, { name: "phone-dark", w: 390, h: 844, phone: true, dark: true }, { name: "laptop-light", w: 1280, h: 800, phone: false, dark: false }, { name: "laptop-dark", w: 1280, h: 800, phone: false, dark: true }];
 const problems: string[] = []; let shots = 0, browser: any;
@@ -51,7 +56,7 @@ function answer(fn: string, body: any): unknown {
   return read(fn);
 }
 async function open(look: Look, hash: string) {
-  const stray: string[] = [], errors: string[] = [], asked: string[] = []; let inFlight = 0, most = 0;
+  const stray: string[] = [], errors: string[] = [], asked: string[] = []; const now: string[] = [], pairs = new Set<string>();
   const ctx = await browser.newContext({ viewport: { width: look.w, height: look.h }, deviceScaleFactor: look.phone ? 2 : 1, isMobile: look.phone, hasTouch: look.phone });
   const session = { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: 4102444800, refresh_token: "made-up", user: { id: WHO, aud: "authenticated", role: "authenticated", email: "person.a@example.test", app_metadata: {}, user_metadata: {}, created_at: "2031-01-01T10:00:00Z" } };
   await ctx.addInitScript(([key, v, dark]: string[]) => { try { if (!localStorage.getItem("drawn")) { localStorage.setItem(key, v); localStorage.setItem("ft-dark", dark); localStorage.setItem("drawn", "1"); } } catch { /* no storage */ } }, ["sb-" + PROJECT + "-auth-token", JSON.stringify(session), look.dark ? "1" : "0"]);
@@ -64,7 +69,7 @@ async function open(look: Look, hash: string) {
     }
     if (u.origin !== API) { stray.push(req.method() + " " + u.origin + u.pathname); return route.abort(); }
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" }, body: "" });
-    if (u.pathname.startsWith("/rest/v1/rpc/")) { let body: any = {}; try { body = JSON.parse(req.postData() || "{}"); } catch { /* no body */ } const fn = u.pathname.slice(13); /* the app's own first read (dunkin_history) is not counted: it is there before any page */ asked.push(fn + (body.p_what ? ":" + body.p_what : "") + (body.p_store ? ":store" : "")); if (fn !== "dunkin_history") { inFlight++; most = Math.max(most, inFlight); await sleep(180); inFlight--; } const a = answer(fn, body); return a == null ? json(404, { message: "not in the answers folder" }) : json(200, a); }
+    if (u.pathname.startsWith("/rest/v1/rpc/")) { let body: any = {}; try { body = JSON.parse(req.postData() || "{}"); } catch { /* no body */ } const fn = u.pathname.slice(13); /* the app's own first read (dunkin_history) is not counted: it is there before any page */ asked.push(fn + (body.p_what ? ":" + body.p_what : "") + (body.p_store ? ":store" : "")); if (HEAVY.includes(fn)) { if (now.length) pairs.add(now.concat(fn).join(" + ")); now.push(fn); } if (fn !== "dunkin_history") await sleep(180); if (HEAVY.includes(fn)) now.splice(now.indexOf(fn), 1); const a = answer(fn, body); return a == null ? json(404, { message: "not in the answers folder" }) : json(200, a); }
     if (u.pathname === "/auth/v1/user") return json(200, session.user);
     if (u.pathname === "/auth/v1/logout") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" }, body: "" });
     stray.push(req.method() + " " + u.pathname); return route.abort();
@@ -97,7 +102,7 @@ async function open(look: Look, hash: string) {
   const has = async (t: string | RegExp, ms = 12000) => { await page.getByText(t).first().waitFor({ state: "visible", timeout: ms }); };
   /** What is behind a card's "i": opened, read and closed again */
   const about = async (name: string | RegExp) => { await page.getByRole("button", { name: typeof name === "string" ? "About " + name : name }).first().click(); const box = page.locator("[data-info]"); await box.waitFor({ state: "visible", timeout: 5000 }); const t = await box.innerText(); await page.keyboard.press("Escape"); await box.waitFor({ state: "hidden", timeout: 5000 }); return t; };
-  return { page, ctx, shot, has, about, asked, most: () => most };
+  return { page, ctx, shot, has, about, asked, together: () => [...pairs] };
 }
 /** Food cost is what was bought, and the page says why: Crunchtime's weekly "counts" are book quantities, so nothing worked out from them is shown */
 const BOOK = "Crunchtime's weekly counts are its own book quantities, not shelf counts, so food cost here is what was bought.";
@@ -109,11 +114,11 @@ async function run(look: Look) {
   // Home opens when the address names no page
   let o = await open(look, ""); await o.has("What changed"); await o.has("Stores that moved most"); await o.has(/Food cost, |Food cost/); await sleep(1200);
   let t = await o.shot("01-home");
-  // the home screen reads the short list, then donuts, then the food months: never food by store or vendor prices, and never two at once
+  // the home screen reads the short list, then donuts, then the food months: never food by store or vendor prices, and never two heavy ones at once
   if (o.asked.some((a) => a.startsWith("dunkin_prices") || a === "dunkin_food:stores" || a === "dunkin_food:all")) problems.push("home " + look.name + ": read the bills before the list was opened: " + o.asked.join(", "));
   if (o.asked.indexOf("dunkin_worth") < 0 || (FOOD_ALL && o.asked.indexOf("dunkin_worth") > o.asked.indexOf("dunkin_food:months"))) problems.push("home " + look.name + ": the short list was not read first: " + o.asked.join(", "));
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("home " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
-  if (o.most() > 1) problems.push("home " + look.name + ": " + o.most() + " reads at once");
+  if (o.together().length) problems.push("home " + look.name + ": heavy reads at once: " + o.together().join("; "));
   want(t, "home " + look.name, ["Home", "What changed", "Worth a look", "Stores that moved most", "The same weekdays a year ago", FOOD_ALL ? "What was bought" : PREP]); noUsed(t, "home " + look.name);
   // the long text is one tap away, behind each card's "i"
   want(await o.about("What changed"), "home, about what changed " + look.name, ["on both sides", "364 days back"]); want(await o.about("Worth a look"), "home, about worth a look " + look.name, ["Not in this short list", "An upper limit is never called waste"]); if (FOOD_ALL) { const f = await o.about(/^About Food cost/); want(f, "home, about food " + look.name, [BOOK, "28%"]); noUsed(f, "home, about food " + look.name); }
@@ -124,7 +129,7 @@ async function run(look: Look) {
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("worth " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   // vendor prices are asked a part at a time, as the Prices page asks: never the heavy "all", and in this order
   { const pa = o.asked.filter((a) => a.startsWith("dunkin_prices")); if (pa.includes("dunkin_prices:all") || pa.join(",") !== "dunkin_prices:steps,dunkin_prices:basket,dunkin_prices:lists") problems.push("worth " + look.name + ": vendor prices were not asked as steps, basket, lists: " + pa.join(", ")); }
-  if (o.most() > 1) problems.push("worth " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); want(t, "worth " + look.name, [/Most dollars|most dollars|a week across the rows|Nothing over/]); noUsed(t, "worth " + look.name); await o.ctx.close();
+  if (o.together().length) problems.push("worth " + look.name + ": heavy reads at once: " + o.together().join("; ")); want(t, "worth " + look.name, [/Most dollars|most dollars|a week across the rows|Nothing over/]); noUsed(t, "worth " + look.name); await o.ctx.close();
   o = await open(look, "#/home/ranks"); await o.has("Every store, ranked"); await sleep(800); t = await o.shot("04-ranks"); want(t, "ranks " + look.name, ["Every store, ranked", "Middle store"]);
   for (const b of ["Labor share", "Overtime hours", "Food bought"]) { await o.page.getByRole("button", { name: b, exact: true }).first().click(); await sleep(b === "Food bought" ? 900 : 250); const rt = await o.shot("05-ranks-" + b.toLowerCase().replace(/ /g, "-")); if (b === "Food bought") { want(rt, "food rank " + look.name, FOOD_ALL ? ["Food bought"] : [PREP]); noUsed(rt, "food rank " + look.name); if (FOOD_ALL) want(await o.about("Every store, ranked"), "food rank, about " + look.name, [BOOK]); } }
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("ranks " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
@@ -138,7 +143,7 @@ async function run(look: Look) {
   const back = o.page.getByRole("button", { name: /Previous day|day before/i }).first(); if (await back.count()) { await back.click(); await sleep(1500); await o.shot("06c-home-day-before"); }
   await o.ctx.close();
   let n = 7;
-  for (const code of STORES) { o = await open(look, "#/store/" + code); await o.has("Worth a look here"); await o.has(/Time on the kitchen screen/); await o.has("How people order"); await sleep(2600); if (o.most() > 1) problems.push("store " + code + " " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); t = await o.shot(String(n++).padStart(2, "0") + "-store-" + code); want(t, "store " + code + " " + look.name, ["Sales", "Checks and average check", "Labor", "Food cost", "Vendor prices that stepped", "Cash, voids and comps", "Month by month", "How people order", "What was bought"]); noUsed(t, "store " + code + " " + look.name);
+  for (const code of STORES) { o = await open(look, "#/store/" + code); await o.has("Worth a look here"); await o.has(/Time on the kitchen screen/); await o.has("How people order"); await sleep(2600); if (o.together().length) problems.push("store " + code + " " + look.name + ": heavy reads at once: " + o.together().join("; ")); t = await o.shot(String(n++).padStart(2, "0") + "-store-" + code); want(t, "store " + code + " " + look.name, ["Sales", "Checks and average check", "Labor", "Food cost", "Vendor prices that stepped", "Cash, voids and comps", "Month by month", "How people order", "What was bought"]); noUsed(t, "store " + code + " " + look.name);
     want(await o.about("Month by month"), "store, about months " + code + " " + look.name, ["Sales and checks are Crunchtime's wherever it holds both years"]); want(await o.about("Labor against usual"), "store, about labor " + code + " " + look.name, ["Store totals only"]); { const f = await o.about(/^About Food cost/); want(f, "store, about food " + code + " " + look.name, [BOOK]); noUsed(f, "store, about food " + code + " " + look.name); } if (process.env.SAY) { const i = t.lastIndexOf("Month by month"), j = t.indexOf("How people order", i); console.log("  [" + look.name + " " + code + "] " + t.slice(i, j > i ? j : i + 900).replace(/\s*\n\s*/g, " / ")); } await o.ctx.close(); }
 }
 
