@@ -71,7 +71,7 @@ export function Bar({ x, y, w, h, r = 4, color, ids, gradKey, tint, hatch, opaci
   const rr = Math.min(r, w / 2, h / 2);
   return (
     <g opacity={opacity}>
-      <rect x={x} y={y} width={w} height={h} rx={rr} style={{ fill: tint ? soft(color, 0.72) : color }} />
+      <rect data-tint={tint || undefined} x={x} y={y} width={w} height={h} rx={rr} style={{ fill: tint ? soft(color, 0.56) : color, "--full": color } as React.CSSProperties} />
       {hatch && <rect x={x} y={y} width={w} height={h} rx={rr} fill={"url(#" + ids.hatch + ")"} />}
     </g>
   );
@@ -86,22 +86,5 @@ export function GridLines({ width, height, rows, left = 0 }: { width: number; he
         return <line key={i} x1={left} x2={width} y1={y} y2={y} style={{ stroke: base ? "var(--fu-grid-base)" : "var(--fu-grid)" }} strokeDasharray={base ? undefined : "3 3"} />;
       })}
     </g>
-  );
-}
-
-export function TipCard({ title, rows, className, ...props }: { title: string; rows: { label: string; value: string; color: string }[] } & Omit<React.ComponentProps<"div">, "title">) {
-  return (
-    <div data-slot="chart-tip" className={cn("pointer-events-none min-w-40 rounded-[10px] border border-fu-tooltip-line bg-fu-tooltip px-3 py-2.5 shadow-[0_8px_20px_-4px_rgb(13_13_18/0.08),0_1px_2px_rgb(13_13_18/0.05)]", className)} {...props}>
-      <p className="text-[13px] text-fu-muted">{title}</p>
-      <div className="mt-1.5 flex flex-col gap-1">
-        {rows.map((r) => (
-          <div key={r.label} className="flex items-center gap-2 text-[13px]">
-            <span className="size-2 shrink-0 rounded-[3px]" style={{ background: r.color }} />
-            <span className="min-w-0 flex-1 text-fu-muted">{r.label}</span>
-            <span className="max-w-[65%] text-right font-medium tabular-nums text-fu-ink">{r.value}</span>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

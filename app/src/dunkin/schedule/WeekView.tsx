@@ -2,10 +2,11 @@
 // drag a shift to another day or person (hold Alt to copy). Arrow keys move around, Enter opens, Delete clears, Ctrl+C and Ctrl+V copy a day.
 // The row of days stays in view while the page scrolls, and the names stay in view while the days scroll sideways on a phone.
 import * as React from "react";
+import { Tips } from "@/components/hover";
 import { Card, Info } from "@/components/kit";
 import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
-import { md, num } from "@/dunkin/core";
+import { hour, md, num } from "@/dunkin/core";
 import { DAY3, DAYS, clock, h1, hoursOf, type Shift } from "@/dunkin/schedule";
 import { Dot, Mark, coarse, shiftLook, useSync } from "./bits";
 import { builtShort, dayNeeds, demandDay, lenWords, long, moveShift, notOnWeek, setCell, type At, type HourLine } from "./model";
@@ -15,8 +16,8 @@ const COLS = "grid grid-cols-[var(--nm)_repeat(7,minmax(var(--dc),1fr))] min-w-[
 const people = (n: number) => n + (n === 1 ? " person" : " people");
 
 /** A day's usual transactions hour by hour, as small bars. An hour a whole person short is drawn in the text color, an hour a whole person over as an outline */
-function MiniNeed({ lines, lo, hi, top }: { lines: HourLine[]; lo: number; hi: number; top: number }) {
-  return <span aria-hidden="true" className="flex h-[22px] items-end gap-px">{lines.slice(lo, hi + 1).map((x) => <i key={x.h} className={cn("min-w-0 flex-1 rounded-[1.5px]", x.word === "thin" ? "bg-foreground" : x.word === "heavy" ? "border border-fu-axis" : "")} style={{ height: Math.max(2, Math.round((x.checks / top) * 22)), background: x.word ? undefined : "color-mix(in srgb, var(--fu-blue) 55%, var(--card))" }} />)}</span>;
+function MiniNeed({ lines, lo, hi, top, t }: { /** the day */ t: string; lines: HourLine[]; lo: number; hi: number; top: number }) {
+  return <Tips as="span" mode="x" className="flex h-[22px] items-end gap-px" get={(k) => { const x = lines[Number(k)]; return x ? { t: t + ", " + hour(x.h) + " to " + hour((x.h + 1) % 24), rows: [{ k: "Usual transactions", v: num(x.checks), c: "color-mix(in srgb, var(--fu-blue) 55%, var(--card))" }, { k: "People on", v: h1(x.on) }, ...(x.need == null ? [] : [{ k: "People needed", v: h1(x.need) }])], s: [x.word === "thin" ? "A whole person short" : x.word === "heavy" ? "A whole person over" : null], open: "Open the day" } : null; }}>{lines.slice(lo, hi + 1).map((x) => <i key={x.h} data-i={x.h} data-b className={cn("min-w-0 flex-1 rounded-[1.5px]", x.word === "thin" ? "bg-foreground" : x.word === "heavy" ? "border border-fu-axis" : "")} style={{ height: Math.max(2, Math.round((x.checks / top) * 22)), background: x.word ? undefined : "color-mix(in srgb, var(--fu-blue) 55%, var(--card))" }} />)}</Tips>;
 }
 
 export function WeekView({ c }: { c: Ctx }) {
@@ -106,7 +107,7 @@ export function WeekView({ c }: { c: Ctx }) {
           {c.demandPart !== "ok" ? <div className={cn(foot, "col-span-7 border-t-0 text-left text-[14px]")}><span className="sticky left-[calc(var(--nm)+8px)] inline-block px-1.5">{c.demandPart === "wait" ? "Loading" : c.demandPart === "no" ? "Your sign-in can't see this store's usual transactions." : "Not set up yet. The store's usual transactions by hour aren't in the database yet."}</span></div>
             : needs.map((lines, d) => { const dd = demandDay(D, ds[d]), has = !!dd && dd.hours.length > 0, thin = lines.filter((x) => x.word === "thin").length, heavy = lines.filter((x) => x.word === "heavy").length;
               return <button key={d} type="button" onClick={() => c.toDay(d)} aria-label={DAYS[d] + ": " + (has ? num(dd!.checks) + " usual transactions" + (thin ? ", " + thin + " thin " + (thin === 1 ? "hour" : "hours") : "") + (heavy ? ", " + heavy + " heavy" : "") : "usual transactions not in yet") + ". Open the day"} className={cn(foot, "flex flex-col items-stretch gap-1 border-t-0 outline-offset-[-2px] hover:bg-accent", d > 0 && "border-l")}>
-                {has ? <><b className="block text-[14px] font-medium tabular-nums text-foreground">{num(dd!.checks)}</b>{anyNeed ? <MiniNeed lines={lines} lo={lo} hi={hi} top={top} /> : null}{thin || heavy ? <span className="block">{[thin ? thin + " thin" : "", heavy ? heavy + " heavy" : ""].filter(Boolean).join(", ")}</span> : null}<span className="block">{builtShort(dd)}</span></> : <span className="block py-2">Not in yet</span>}</button>; })}
+                {has ? <><b className="block text-[14px] font-medium tabular-nums text-foreground">{num(dd!.checks)}</b>{anyNeed ? <MiniNeed t={DAYS[d] + ", " + md(ds[d])} lines={lines} lo={lo} hi={hi} top={top} /> : null}{thin || heavy ? <span className="block">{[thin ? thin + " thin" : "", heavy ? heavy + " heavy" : ""].filter(Boolean).join(", ")}</span> : null}<span className="block">{builtShort(dd)}</span></> : <span className="block py-2">Not in yet</span>}</button>; })}
         </div>
       </div>
     </div>

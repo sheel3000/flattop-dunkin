@@ -32,3 +32,21 @@ button { cursor: pointer; }
 
 /* sentences break where they read well, headings into even lines */
 p, li { text-wrap-style: pretty; } h1, h2, h3 { text-wrap-style: balance; }
+
+/* the card every chart opens (components/hover.tsx): a little see-through, with its words dark enough to read over anything behind it */
+:root { --hc: rgb(255 255 255 / 0.82); --hc-line: rgb(13 13 18 / 0.1); --hc-soft: #55555b; --hc-shadow: 0 10px 28px -8px rgb(13 13 18 / 0.18), 0 1px 3px rgb(13 13 18 / 0.06); }
+[data-theme="dark"], .dark { --hc: rgb(30 30 32 / 0.82); --hc-line: rgb(255 255 255 / 0.13); --hc-soft: #b6b6be; --hc-shadow: 0 12px 30px -8px rgb(0 0 0 / 0.6), 0 1px 3px rgb(0 0 0 / 0.4); }
+[data-hover-card] { background: var(--hc); border-color: var(--hc-line); box-shadow: var(--hc-shadow); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); animation: hc-in 110ms ease-out; }
+[data-hover-card] [data-soft] { color: var(--hc-soft); }
+@keyframes hc-in { from { opacity: 0; } }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) { [data-hover-card] { background: var(--fu-tooltip); } }
+/* the bar being read stays as it is, the rest step back. A line shows its guide and its points */
+[data-chart] { outline-offset: 3px; border-radius: 6px; } [data-chart="x"], [data-chart="xy"] { touch-action: pan-y; }
+[data-b] { transition: opacity 120ms ease-out; }
+[data-hot] [data-i]:not([data-on]) [data-b], [data-hot] [data-i][data-b]:not([data-on]) { opacity: 0.42; }
+/* a part of a bar keeps its own color and gets an edge, since a paler part beside it can look just like a darker one that stepped back */
+i[data-i][data-b][data-on] { box-shadow: inset 0 0 0 2px var(--fu-ink); border-radius: 3px; }
+[data-chart="xy"] [data-on] [data-b], [data-chart="xy"] [data-b][data-on] { fill-opacity: 1; stroke: var(--fu-ink) !important; stroke-width: 2; }
+[data-on] [data-tint] { fill: var(--full) !important; }
+[data-pt] { visibility: hidden; } [data-pt][data-on] { visibility: visible; }
+[data-cell][data-on] { outline: 2px solid var(--fu-ink); outline-offset: -1px; }

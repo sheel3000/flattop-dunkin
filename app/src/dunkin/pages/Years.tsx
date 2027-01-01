@@ -33,7 +33,7 @@ const ofDays = (n: number, of: number, through?: string | null) => n + " of " + 
 
 const PERIODS: [string, Key][] = [["This month", "month"], ["Last month", "last_month"], ["3 months", "quarter"], ["12 months", "year"]];
 type Row = { code: string; name: string; sub: string; p: Same };
-const SCOLS: TC<Row>[] = [{ k: "net", l: "Sales, same dates", s: "Sales", get: (r) => r.p.net ?? null, fmt: (v) => money(v), phone: true, bar: true }, { k: "ly", l: "A year before", get: (r) => r.p.ly_net ?? null, fmt: (v) => money(v) }, { k: "chg", l: "Change", get: (r) => r.p.change ?? null, fmt: (v) => gray(plus(v)) }, { k: "pct", l: "Change in percent", s: "Change", get: (r) => r.p.change_pct ?? null, fmt: (v) => gray(chg(v)), phone: true }, { k: "days", l: "Days compared", get: (r) => r.p.days || null, fmt: (v) => num(v) }];
+const SCOLS: TC<Row>[] = [{ k: "net", l: "Sales, same dates", s: "Sales", get: (r) => r.p.net ?? null, fmt: (v) => money(v), phone: true, bar: true, adds: true }, { k: "ly", l: "A year before", get: (r) => r.p.ly_net ?? null, fmt: (v) => money(v) }, { k: "chg", l: "Change", get: (r) => r.p.change ?? null, fmt: (v) => gray(plus(v)) }, { k: "pct", l: "Change in percent", s: "Change", get: (r) => r.p.change_pct ?? null, fmt: (v) => gray(chg(v)), phone: true }, { k: "days", l: "Days compared", get: (r) => r.p.days || null, fmt: (v) => num(v) }];
 
 /** Every store against every month it can be compared in: the change on a year before, or labor as a share of sales. One color: a darker box is a bigger number, and the sign says which way */
 function ByMonth({ d, codes }: { d: Grid; codes: Set<string> | null }) {
