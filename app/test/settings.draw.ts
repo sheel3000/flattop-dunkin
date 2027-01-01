@@ -94,7 +94,8 @@ async function owner(look: Look) {
   const o = await open(look), { page, w } = o, btn = (n: string | RegExp) => page.getByRole("button", { name: n });
   await o.has("3 people with access");
   let text = await o.shot("01-people");
-  for (const t of ["Settings", "Owner: sees every store, manages people and emails. Member: sees every store", "Everyone here sees every store", "person.a@example.test", "person.b@example.test", "person.c@example.test", "1 sign-in with no access", "person.d@example.test", "You", "Add a person"]) assert.ok(text.includes(t), "people: " + t);
+  for (const t of ["Settings", "Who can open this dashboard", "Everyone here sees every store", "person.a@example.test", "person.b@example.test", "person.c@example.test", "1 sign-in with no access", "person.d@example.test", "You", "Add a person"]) assert.ok(text.includes(t), "people: " + t);
+  await btn("About Settings").click(); await o.has("Sees every store, manages people and emails."); const roles = await page.locator("[data-info]").innerText(); for (const t of ["Owner", "Member", "Sees every store."]) assert.ok(roles.includes(t), "behind the i: " + t); await btn("Close").click(); await sleep(250);
   assert.equal(await page.locator("[data-person]").count(), 3); assert.equal(await page.locator("[data-waiting]").count(), 1);
   assert.equal(await page.locator("[data-person]").first().getByRole("button").count(), 0, "no Edit on your own line");
   assert.ok(look.phone ? /Owner\. Added Dec 1(, 2026)?\. Last in Dec 30(, 2026)?/.test(text) : /Person\s+Role\s+Added\s+Last sign-in/.test(text), "role, added and last sign-in are shown");

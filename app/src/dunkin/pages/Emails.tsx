@@ -96,13 +96,13 @@ export function Emails() {
   const canSend = st.configured && st.sending_on, whyNot = !st.configured ? "Needs email to be connected first." : !st.sending_on ? "Turn sending on first." : "";
   const name = (id: string | null) => { const x = list.find((y) => y.user_id === id); return x ? (x.me ? "you" : x.email || "a member") : "someone no longer on the list"; };
 
-  return <Page title="Emails" sub="The daily and weekly reports as they would land in an inbox, drawn from what is on file right now" right={<Seg o={["Daily", "Weekly"]} v={tab} on={setTab} />}>
+  return <Page title="Emails" sub="The daily and weekly reports, as they land in an inbox" info={["Drawn from what is on file right now.", ["When they go out", "There is no morning timer yet. With sending on, they go when an owner presses Send now."]]} right={<Seg o={["Daily", "Weekly"]} v={tab} on={setTab} />}>
     {!st.configured ? <Note>{owner ? NO_KEY : "Email isn't connected yet, so nothing can be sent until an owner connects it."}</Note> : null}
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
       <div className="flex min-w-0 flex-col gap-4 lg:order-2">
         <Card title="Your emails" sub={who ? <span className={wrap}>Go to {who}</span> : undefined}>
           <div className="flex flex-col gap-4">
-            <Line t="Email me the daily report (and the weekly one on Mondays)" s={st.sending_on ? "There is no morning timer yet: an owner sends them with Send now." : "Nothing goes out while sending is off, and there is no morning timer yet."}><Switch on={st.me.reports} set={setMy} label="Email me the daily report (and the weekly one on Mondays)" off={busy === "mine"} /></Line>
+            <Line t="Email me the daily report (and the weekly one on Mondays)" s={st.sending_on ? "An owner sends them: there is no morning timer yet." : "Nothing goes out while sending is off."}><Switch on={st.me.reports} set={setMy} label="Email me the daily report (and the weekly one on Mondays)" off={busy === "mine"} /></Line>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4"><Button variant="outline" size="sm" disabled={!st.configured || !shown || !shown.ready || busy === "test"} onClick={test}>{busy === "test" ? "Sending" : "Send me a test"}</Button><span className="min-w-0 flex-1 basis-[180px] text-[14px] leading-snug text-muted-foreground">{!st.configured ? "A test needs email to be connected." : shown && !shown.ready ? "There is nothing to send yet." : "The " + kind + " report on this page, to your own address only."}</span></div>
             <Told m={mine} />
           </div>
@@ -119,7 +119,7 @@ export function Emails() {
           <Card title="Who gets them" sub={on + " of " + list.length + " switched on"}>
             {list.length ? <div className="-my-1">{list.map((x) => <div key={x.user_id} data-who className="flex items-center gap-4 border-b border-border py-3 last:border-b-0"><span className="min-w-0 flex-1"><b className={cn("block text-[15px] font-medium leading-snug text-foreground", wrap)}>{x.email || "No address on file"}</b><span className="block text-[14px] text-muted-foreground">{x.role === "owner" ? "Owner" : "Member"}{x.me ? ", you" : ""}</span></span><Switch on={x.reports} set={(v) => setFor(x, v)} label={"Email reports for " + (x.email || "this person")} off={busy === "who" + x.user_id} /></div>)}</div> : <p className="py-6 text-center text-[15px] text-muted-foreground">Nobody has access yet.</p>}
           </Card>
-          <Card title="Recent sends" sub="The last 30, newest first. Tests are marked">
+          <Card title="Recent sends" sub="Newest first" info={["The last 30, newest first. Tests are marked."]}>
             {(st.log || []).length ? <div className="-my-1">{(st.log || []).map((l) => <div key={l.id} data-sent className="border-b border-border py-2.5 last:border-b-0"><p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><b className="text-[15px] font-medium text-foreground">{l.kind === "weekly" ? "Weekly" : "Daily"}, {day(l.report_date)}</b><span className="flex items-center gap-1.5">{l.test ? <Badge>Test</Badge> : null}{l.status === "sent" ? <Badge variant="success">Sent</Badge> : <Badge variant="destructive">Did not go</Badge>}</span></p><p className={cn("text-[14px] leading-snug text-muted-foreground", wrap)}>To {name(l.user_id)}, {stamp(l.created_at)}{l.status !== "sent" && l.error ? ". " + l.error : ""}</p></div>)}</div> : <p className="py-6 text-center text-[15px] text-muted-foreground">Nothing has been sent yet.</p>}
           </Card>
         </> : null}

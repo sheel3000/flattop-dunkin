@@ -47,7 +47,7 @@ export function SheetView({ c, at, paste }: { c: Ctx; /** the box to put the cur
         <tfoot><tr><th scope="row" className={cn(foot, "sticky left-0 z-[1] pl-4 text-left font-medium sm:pl-5")}>People</th>{W.heads.map((v, j) => <td key={j} className={foot}>{v || ""}</td>)}<td className={foot} /><td className={foot} /></tr>
           <tr><th scope="row" className={cn(foot, "sticky left-0 z-[1] border-t-0 pl-4 text-left font-medium sm:pl-5")}>Hours</th>{W.written.map((v, j) => <td key={j} className={cn(foot, "border-t-0")}>{v ? h1(v) : ""}</td>)}<td className={cn(foot, "border-t-0 font-medium")}>{W.hours ? h1(W.hours) : ""}</td><td className={cn(foot, "border-t-0")} /></tr></tfoot>
       </table></div>
-      : <div className="flex flex-col items-center gap-3 px-5 py-10 text-center"><p className="text-[15px] font-medium text-foreground">Nobody on this week yet</p><p className="max-w-[460px] text-[14px] leading-snug text-muted-foreground">Paste the week from your spreadsheet, or add people one at a time. Type shifts the way you already write them.</p></div>}
+      : <div className="flex flex-col items-center gap-3 px-5 py-10 text-center"><p className="text-[15px] font-medium text-foreground">Nobody on this week yet</p><p className="max-w-[460px] text-[14px] leading-snug text-muted-foreground">Paste the week from your spreadsheet, or add a line.</p></div>}
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border p-4 sm:px-5">
       <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={add}><Icon name="plus" />Add a line</Button><Button variant="outline" size="sm" onClick={() => paste("")}><Icon name="copy" />Paste a sheet</Button></div>
       <p className="text-[14px] text-muted-foreground">{W.unread ? W.unread + (W.unread === 1 ? " box wasn't read. It is left out of the hours until it is fixed." : " boxes weren't read. They are left out of the hours until they are fixed.") : "Type shifts the way you write them. What you type is what is saved."}</p>
@@ -81,7 +81,7 @@ export function PrintView({ c }: { c: Ctx }) {
   const k = box.w ? Math.min(1, box.w / PAGE) : 1;
   return <Card data-view="print" title="Print" sub="One landscape page, laid out like your sheet" right={<Button size="sm" className="px-5" disabled={!lines.length} onClick={() => window.print()}>Print</Button>}>
     {lines.length ? <><div ref={outer} className="overflow-hidden rounded-lg border border-border bg-white shadow-fu-card" style={{ height: box.h ? Math.ceil(box.h * k) : undefined }}><div ref={inner} style={{ width: PAGE, padding: 28, transform: "scale(" + k + ")", transformOrigin: "top left", background: "#fff" }}><Paper store={c.store} week={c.week} lines={lines} /></div></div>
-      <p className="pt-3 text-[14px] leading-snug text-muted-foreground">Each box prints exactly as it is on the sheet. In the print window choose Landscape if it isn't already. {lines.length > 26 ? "With this many people the type is smaller so it stays on one page." : ""}</p></>
+      <p className="pt-3 text-[14px] leading-snug text-muted-foreground">Prints exactly as the sheet. Choose Landscape in the print window. {lines.length > 26 ? "With this many people the type is smaller so it stays on one page." : ""}</p></>
       : <p className="py-8 text-center text-[15px] text-muted-foreground">Nothing to print yet: nobody is on this week.</p>}
   </Card>;
 }
