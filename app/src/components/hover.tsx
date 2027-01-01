@@ -108,7 +108,7 @@ const against = (n: string) => (/^the .*line$/i.test(n) ? "" : /^middle store/i.
 export function change(a: number | null | undefined, b: number | null | undefined, name: string, pct: boolean): string | null {
   if (a == null || b == null || (!pct && !(b > 0))) return null; const d = pct ? a - b : (a / b - 1) * 100, n = Math.abs(d).toFixed(1) + (pct ? " pts" : "%"), to = against(name);
   if (!to) return Math.abs(d) < 0.05 ? "On " + name.charAt(0).toLowerCase() + name.slice(1) : n + (d > 0 ? " over " : " under ") + name.charAt(0).toLowerCase() + name.slice(1);
-  return Math.abs(d) < 0.05 ? "Level with " + to : (d > 0 ? "+" : "\u2212") + n + (/middle|expected|usual/i.test(to) ? " against " : " on ") + to;
+  return Math.abs(d) < 0.05 ? "Level with " + to : (d > 0 ? "+" : "\u2212") + n + (/middle|expected|usual|rung|named|picked/i.test(to) ? " against " : " on ") + to;
 }
 /** Is this line something to hold another one against: last year, the week before, the middle store, a target line */
 const REF = /before$|last year|^middle store|line$|usual/i;

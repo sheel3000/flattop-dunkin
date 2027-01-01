@@ -451,6 +451,16 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - **Standing orders**: table `sup_order_templates` (1,785 rows, one a store and product: Sunday to Saturday quantities, start and end day, and whether Supplyit's own forecast works the order out) and `dunkin_standing_order(p_day, p_store)`, members only; the answer's shape is in the migration. It is the template as read that night, not its history. 148 lines are worked out by forecast, so their typed quantities are only a base. Two holiday Munchkins kept being ordered after the end date on their line, so an end date is not proof that a product stopped.
 - **Watch**: `dunkin_donuts('overview')` took 4.3 seconds and `dunkin_donut_prices()` 3.8 on 600,966 order lines; the page's limit is 8. Both read the whole table, so make them lighter before much more history goes in.
 
+## Jan 1, 2027: Donuts > Orders (branch `donutorders`)
+
+- **Donuts > Orders** (`#/donuts/orders`, `pages/DonutOrders.tsx`, arithmetic in `donutorders.ts`): every store for a day or a week (standing order, changed by the store, rounded up by the kitchen, delivered, dollars), who changes their order, one store's week as an order sheet with copy and CSV, and the same weekday over the last weeks next to the register. `#/donuts/orders?store=<code>&week=<a day in it>` opens a sheet; `openSheet(code)` does it from code. A small card on a store's page leads there. Read-only: nothing places or changes an order.
+- **Database** (`20270102000000_donut_orders.sql`, `20270102000500_donut_orders_kept.sql`, both applied): an index on `sup_order_lines (location_code, day)`; tables `donut_register_days`, `donut_usual_lines`, `donut_usual_groups` (row security on, no policies); `dunkin_donut_orders`, `_sheet`, `_history`, `_usual` for members. Each read takes under 0.1 second.
+- **After a load of Supplyit orders or of register items**: `select public.keep_donuts();` (about 11 seconds). The 7:45 AM timer does the same. For register days more than 35 days old that were loaded again: `select public.donut_register_refresh(date '2026-09-01');` first.
+- **What the columns mean**: in the header of the first file. The kitchen's change is rounding up to a full pack, and "changed by the store" can also be the office.
+- **Flavors**: the register names one on about 36% of donuts, so a flavor's number is the least it could be. `donut_flavor()` is the one place a button becomes a kitchen product; a new flavor has to be added there. Munchkin flavors are never counted.
+- **The groundwork for suggesting orders** and what is missing for it: `docs/donut_ordering.md`.
+- **Checks**: `node app/test/donutorders.test.ts`, and `app/test/donutorders.draw.ts` (pictures and clicks; its answers folder is never kept in the repo).
+
 ## Jan 1, 2027: one card on every chart, and one rule for its numbers (branch `hovers`)
 
 Before this, a chart's label opened in six different ways or not at all: bar lists, small bars in tables, meters and split bars had nothing to open, heat maps used the browser's own slow tooltip (which a phone never shows), and bars that open a day opened it on the first tap, so their number could not be read on a phone.
