@@ -58,7 +58,7 @@ function Habits({ L, d, name, left }: { L: Habit[]; d: NonNullable<Orders["habit
 type Held8 = [u: number, u0: number, usd: number, usd0: number, standing: number, standing0: number, changed: number, changed0: number];
 type Any = Orders & { missing: Runs; held: Partial<Record<"prev" | "year", Record<string, Held8>>> | null };
 /** A link from before the top bar had weeks (?by=week&day=..) picks that day or week there, once */
-function useOldLink(what: "day" | "week", at: string | null, rest: Record<string, string>) { React.useEffect(() => { if (!yes(at)) return; const q = holding(what, at!); if (!lastIn(q, H.all)) return; history.replaceState(history.state, "", link(rest)); setPeriod(q, true); }, [at]); } // eslint-disable-line react-hooks/exhaustive-deps
+function useOldLink(what: "day" | "week", at: string | null, rest: Record<string, string>) { React.useEffect(() => { if (!yes(at)) return; const q = holding(what, at!); history.replaceState(history.state, "", link(rest)); if (lastIn(q, H.all)) setPeriod(q, true); else set({ note: "Nothing is on file for the dates in that link. Showing " + (S.per.k === "day" ? "the latest day." : "what was picked before.") }); }, [at]); } // eslint-disable-line react-hooks/exhaustive-deps
 function Every() {
   const p = usePeriod(), q = asked(); useOldLink(q.get("by") === "week" ? "week" : "day", q.get("day") || (q.get("by") === "week" ? S.day : null), {});
   const by = byOf(p), a = useAsk<Any>("dunkin_donut_orders_between", p.have.length ? datesOf(p) : null), d = a.d, left = useAsk<Left>("dunkin_donut_left", d ? {} : null).d;
