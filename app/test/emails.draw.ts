@@ -83,6 +83,9 @@ async function open(look: Look, how: How = {}) {
     const f = page.frameLocator("[data-mail-frame]"); await f.locator("body").waitFor({ state: "attached", timeout: 8000 }); await sleep(250);
     const m = await f.locator("html").evaluate((h: HTMLElement) => ({ text: h.ownerDocument.body.innerText, wide: h.scrollWidth, room: h.clientWidth }));
     if (m.wide > m.room) problems.push(look.name + ": the email in the preview scrolls sideways (" + m.wide + " in " + m.room + ")");
+    // the frame hides whatever runs past its right edge, so look at each piece of the email too
+    const past = await f.locator("html").evaluate((h: HTMLElement) => { const W = h.clientWidth, out: string[] = []; h.ownerDocument.querySelectorAll("body *").forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && r.right > W + 1) out.push(e.tagName.toLowerCase() + " +" + Math.round(r.right - W)); }); return out.slice(0, 3); });
+    if (past.length) problems.push(look.name + ": the email in the preview is cut off on the right (" + past.join(", ") + ")");
     if (/[\u2014\u2013]/.test(m.text) || /\b(undefined|NaN|null|\[object)\b/.test(m.text)) problems.push(look.name + ": a long dash or a raw value in the email");
     return m.text;
   };
