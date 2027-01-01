@@ -24,28 +24,27 @@ comment on table public.sup_order_lines is 'Supplyit: one row per product on a s
 comment on table public.sup_invoice_items is 'Supplyit: the lines of a weekly invoice: each day''s order amount (item_type Order) and each fee (item_type Adjustment: delivery, software, fuel, surcharge).';
 
 -- the value of a named column in one row of a kept CSV
-create or replace function public.csv_col(h jsonb, r jsonb, name text) returns text language sql immutable as $$
-  select r->>((select (ord - 1)::int from jsonb_array_elements_text(h) with ordinality t(v, ord) where v = name limit 1)) $$;
+create or replace function public.csv_col(hd text[], r jsonb, name text) returns text language sql immutable as $$ select r->>(array_position(hd, name) - 1) $$;
 
 create or replace function public.sup_refresh() returns jsonb language plpgsql security definer set search_path to 'public' as $$
 declare a int; b int; c int;
 begin
   insert into sup_stores (code, name, loaded_at)
   select distinct on (code) code, name, at from (
-    select csv_col(x->'head', r, 'LocationCode') code, csv_col(x->'head', r, 'LocationName') name, p.pulled_at at, p.id
-    from raw_pulls p, jsonb_array_elements(p.body->'sets') s, jsonb_array_elements(s->'posted'->'tables') x, jsonb_array_elements(x->'rows') r
+    select csv_col(h.hd, r, 'LocationCode') code, csv_col(h.hd, r, 'LocationName') name, p.pulled_at at, p.id
+    from raw_pulls p, jsonb_array_elements(p.body->'sets') s, jsonb_array_elements(s->'posted'->'tables') x, lateral (select array(select jsonb_array_elements_text(x->'head')) hd) h, jsonb_array_elements(x->'rows') r
     where p.site = 'supplyit' and s->>'url' like '%ExportOrders%') q
   where code ~ '^\d{5,7}$' order by code, id desc
   on conflict (code) do update set name = excluded.name, loaded_at = excluded.loaded_at;
 
   insert into sup_order_lines (location_code, order_id, day, status, shift, product, product_code, category, starting, cust_adj, sup_adj, ordered, invoiced, unit_price, order_total, loaded_at)
   select distinct on (loc, oid, pcode, shift) loc, oid, d::date, status, shift, product, pcode, category, orc_num(st), orc_num(ca), orc_num(sa), orc_num(uo), orc_num(ui), orc_num(up), orc_num(tot), at
-  from (select regexp_replace(s->>'option', '\D', '', 'g') loc, csv_col(x->'head', r, 'OrderID') oid, csv_col(x->'head', r, 'OrderDate') d, csv_col(x->'head', r, 'OrderStatus') status, coalesce(csv_col(x->'head', r, 'ShiftName'), '') shift,
-               csv_col(x->'head', r, 'ProductName') product, coalesce(csv_col(x->'head', r, 'ProductCode'), '') pcode, csv_col(x->'head', r, 'CategoryName') category,
-               csv_col(x->'head', r, 'StartingOrder') st, csv_col(x->'head', r, 'CustomerAdjustment') ca, csv_col(x->'head', r, 'SupplierAdjustment') sa, csv_col(x->'head', r, 'UnitsOrdered') uo, csv_col(x->'head', r, 'UnitsInvoiced') ui, csv_col(x->'head', r, 'UnitPrice') up, csv_col(x->'head', r, 'TotalOrderAmount') tot,
+  from (select regexp_replace(s->>'option', '\D', '', 'g') loc, csv_col(h.hd, r, 'OrderID') oid, csv_col(h.hd, r, 'OrderDate') d, csv_col(h.hd, r, 'OrderStatus') status, coalesce(csv_col(h.hd, r, 'ShiftName'), '') shift,
+               csv_col(h.hd, r, 'ProductName') product, coalesce(csv_col(h.hd, r, 'ProductCode'), '') pcode, csv_col(h.hd, r, 'CategoryName') category,
+               csv_col(h.hd, r, 'StartingOrder') st, csv_col(h.hd, r, 'CustomerAdjustment') ca, csv_col(h.hd, r, 'SupplierAdjustment') sa, csv_col(h.hd, r, 'UnitsOrdered') uo, csv_col(h.hd, r, 'UnitsInvoiced') ui, csv_col(h.hd, r, 'UnitPrice') up, csv_col(h.hd, r, 'TotalOrderAmount') tot,
                p.pulled_at at, p.id
-        from raw_pulls p, jsonb_array_elements(p.body->'sets') s, jsonb_array_elements(s->'posted'->'tables') x, jsonb_array_elements(x->'rows') r
-        where p.site = 'supplyit' and s->>'url' like '%ExportOrders%' and csv_col(x->'head', r, 'OrderViewType') = 'PurchaseOrder') q
+        from raw_pulls p, jsonb_array_elements(p.body->'sets') s, jsonb_array_elements(s->'posted'->'tables') x, lateral (select array(select jsonb_array_elements_text(x->'head')) hd) h, jsonb_array_elements(x->'rows') r
+        where p.site = 'supplyit' and s->>'url' like '%ExportOrders%' and csv_col(h.hd, r, 'OrderViewType') = 'PurchaseOrder') q
   where loc ~ '^\d{5,7}$' and oid ~ '^\d+$' and d ~ '^\d{4}-\d{2}-\d{2}$' and pcode <> ''
   order by loc, oid, pcode, shift, id desc
   on conflict (location_code, order_id, product_code, shift) do update set day = excluded.day, status = excluded.status, product = excluded.product, category = excluded.category, starting = excluded.starting, cust_adj = excluded.cust_adj, sup_adj = excluded.sup_adj, ordered = excluded.ordered, invoiced = excluded.invoiced, unit_price = excluded.unit_price, order_total = excluded.order_total, loaded_at = excluded.loaded_at;
@@ -54,10 +53,10 @@ begin
   insert into sup_invoice_items (location_code, invoice_id, invoice_date, invoice_amount, item_type, description, value, order_id, order_date, loaded_at)
   select loc, iid, max(idate)::date, max(orc_num(amt)), typ, descr, sum(orc_num(val)), oid, max(nullif(odate, ''))::date, max(at)
   from (select q.*, max(id) over (partition by loc, iid) newest from (
-          select regexp_replace(s->>'option', '\D', '', 'g') loc, csv_col(x->'head', r, 'InvoiceID') iid, csv_col(x->'head', r, 'InvoiceDate') idate, csv_col(x->'head', r, 'InvoiceAmount') amt,
-                 coalesce(csv_col(x->'head', r, 'InvoiceItemType'), '') typ, coalesce(csv_col(x->'head', r, 'InvoiceItemDescription'), '') descr, csv_col(x->'head', r, 'InvoiceItemValue') val,
-                 coalesce(csv_col(x->'head', r, 'OrderID'), '') oid, coalesce(csv_col(x->'head', r, 'OrderDate'), '') odate, p.pulled_at at, p.id
-          from raw_pulls p, jsonb_array_elements(p.body->'sets') s, jsonb_array_elements(s->'posted'->'tables') x, jsonb_array_elements(x->'rows') r
+          select regexp_replace(s->>'option', '\D', '', 'g') loc, csv_col(h.hd, r, 'InvoiceID') iid, csv_col(h.hd, r, 'InvoiceDate') idate, csv_col(h.hd, r, 'InvoiceAmount') amt,
+                 coalesce(csv_col(h.hd, r, 'InvoiceItemType'), '') typ, coalesce(csv_col(h.hd, r, 'InvoiceItemDescription'), '') descr, csv_col(h.hd, r, 'InvoiceItemValue') val,
+                 coalesce(csv_col(h.hd, r, 'OrderID'), '') oid, coalesce(csv_col(h.hd, r, 'OrderDate'), '') odate, p.pulled_at at, p.id
+          from raw_pulls p, jsonb_array_elements(p.body->'sets') s, jsonb_array_elements(s->'posted'->'tables') x, lateral (select array(select jsonb_array_elements_text(x->'head')) hd) h, jsonb_array_elements(x->'rows') r
           where p.site = 'supplyit' and s->>'url' like '%ExportInvoices%') q
         where loc ~ '^\d{5,7}$' and iid ~ '^\d+$' and idate ~ '^\d{4}-\d{2}-\d{2}$' and typ <> '' and (odate = '' or odate ~ '^\d{4}-\d{2}-\d{2}$')) w
   where id = newest
@@ -118,4 +117,4 @@ end $$;
 revoke all on function public.dunkin_donuts(text, text, date) from public, anon;
 grant execute on function public.dunkin_donuts(text, text, date) to authenticated;
 
-select public.sup_refresh();
+-- then, as its own statement (it reads about 40,000 kept rows):  select public.sup_refresh();

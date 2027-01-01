@@ -65,8 +65,8 @@ begin
   select distinct on (pc, item, f, t) pc, item, descr, cat, us_num(qty), us_num(tot), f, t, at
   from (select r->>1 pc, r->>2 item, r->>3 descr, s->>'option' cat, r->>4 qty, r->>5 tot, p.pulled_at at, p.id,
                -- a pull kept as dcp_items_<store>_<YYYYMM> is that calendar month; without the month it is the 30 days before the pull
-               case when p.what ~ '_\d{6}$' then to_date(right(p.what, 6), 'YYYYMM') else (p.pulled_at at time zone 'America/Chicago')::date - 30 end f,
-               case when p.what ~ '_\d{6}$' then (to_date(right(p.what, 6), 'YYYYMM') + interval '1 month' - interval '1 day')::date else (p.pulled_at at time zone 'America/Chicago')::date end t
+               case when p.what ~ '^dcp_items_\d+_\d{6}$' then to_date(right(p.what, 6), 'YYYYMM') else (p.pulled_at at time zone 'America/Chicago')::date - 30 end f,
+               case when p.what ~ '^dcp_items_\d+_\d{6}$' then (to_date(right(p.what, 6), 'YYYYMM') + interval '1 month' - interval '1 day')::date else (p.pulled_at at time zone 'America/Chicago')::date end t
         from raw_pulls p, jsonb_array_elements(p.body->'sets') s, jsonb_array_elements(s->'tables') t, jsonb_array_elements(t->'tables') x, jsonb_array_elements(x->'rows') r
         where p.site = 'ndcp' and p.what like 'dcp\_items\_%' and jsonb_array_length(r) >= 6) q
   where pc ~ '^\d{5,7}$' and item ~ '^\d+$' and exists (select 1 from ct_locations l where l.code = q.pc)
