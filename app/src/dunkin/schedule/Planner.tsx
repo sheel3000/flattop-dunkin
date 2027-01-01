@@ -46,7 +46,7 @@ function LaborBar({ c, L, boxRef }: { c: Ctx; L: Labor; boxRef: React.Ref<HTMLDi
       {cell("Scheduled hours", "Hours", h1(L.hours), shifts ? people(on) + ", " + shifts + (shifts === 1 ? " shift" : " shifts") : "No shifts yet")}
       {cell("Hourly labor cost, estimate", "Cost, est.", L.cost != null ? money(L.cost) : miss, rate ? "at " + cents(rate.hourly) + " an hour, from clock-ins" : undefined)}
       {cell("Hourly labor, share of usual sales", "Labor", L.share != null ? p1(L.share) : L.cost != null && c.demandPart === "ok" ? "Not in yet" : miss, L.usualShare != null ? "this store's usual is " + p1(L.usualShare) + ", from clock-ins" : L.share != null ? "from clock-ins" : undefined)}
-      {cell("Over 40 hours", "Over 40", L.over.length ? people(L.over.length) : "None", L.over.length ? hw(L.overHours) + " over" + (L.near ? ", " + L.near + " close to 40" : "") : L.near ? L.near + " close to 40" : "nobody close")}
+      {cell("Over 40 hours", "Over 40", L.over.length ? <><span className="sm:hidden">{L.over.length}</span><span className="max-sm:hidden">{people(L.over.length)}</span></> : "None", L.over.length ? hw(L.overHours) + " over" + (L.near ? ", " + L.near + " close to 40" : "") : L.near ? L.near + " close to 40" : "nobody close")}
     </button></div>;
 }
 
@@ -147,6 +147,8 @@ export function Planner({ store, week, got, before: before0 }: { store: Store; w
 
   // Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) anywhere on the page, except inside a box being typed in, which has its own
   React.useEffect(() => { const f = (e: KeyboardEvent) => { if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const k = e.key.toLowerCase(), el = e.target as HTMLElement | null; if (k !== "z" && k !== "y") return; if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return; e.preventDefault(); if (k === "y" || e.shiftKey) w.redo(); else w.undo(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [w.undo, w.redo]);
+  // focus rings on this page are the app's blue, in the drawers too: the brand orange reads as a warning here, and nothing on this page is one
+  React.useEffect(() => { const el = document.documentElement, was = el.style.getPropertyValue("--ring"); el.style.setProperty("--ring", "var(--fu-blue)"); return () => { if (was) el.style.setProperty("--ring", was); else el.style.removeProperty("--ring"); }; }, []);
   // the height of the labor bar, so the row of days can stay in view right under it
   const root = React.useRef<HTMLDivElement>(null), bar = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => { const el = bar.current, f = () => { if (el && root.current) root.current.style.setProperty("--lab", el.offsetHeight + "px"); }; f(); if (!el) return; const o = new ResizeObserver(f); o.observe(el); return () => o.disconnect(); }, []);

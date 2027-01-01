@@ -22,7 +22,7 @@ function MiniNeed({ lines, lo, hi, top }: { lines: HourLine[]; lo: number; hi: n
 export function WeekView({ c }: { c: Ctx }) {
   const { rows, cells, ds } = c, touch = coarse(), [head, body, sync] = useSync();
   const [at, setAt] = React.useState<[number, number]>([0, 0]), clip = React.useRef<Shift[] | null>(null), grid = React.useRef<HTMLDivElement>(null);
-  const focus = (i: number, d: number) => { const ni = Math.max(0, Math.min(rows.length - 1, i)), nd = Math.max(0, Math.min(6, d)); setAt([ni, nd]); requestAnimationFrame(() => (grid.current?.querySelector('[data-cell="' + ni + ":" + nd + '"]') as HTMLElement | null)?.focus()); };
+  const focus = (i: number, d: number) => { const ni = Math.max(0, Math.min(rows.length - 1, i)), nd = Math.max(0, Math.min(6, d)); setAt([ni, nd]); (grid.current?.querySelector('[data-cell="' + ni + ":" + nd + '"]') as HTMLElement | null)?.focus(); };
   const label = (i: number, d: number) => { const q = cells[i][d]; return c.name(i) + ", " + DAYS[d] + ": " + (q.kind === "bad" ? "not read, " + q.text : q.shifts.length ? q.shifts.map((x) => long(x) + ", " + lenWords(x)).join(" and ") : q.kind === "off" ? "off" : "no shift"); };
   const keys = (e: React.KeyboardEvent, i: number, d: number) => {
     if (e.target !== e.currentTarget) return; const q = cells[i][d], mod = e.ctrlKey || e.metaKey, k = e.key;
@@ -43,7 +43,8 @@ export function WeekView({ c }: { c: Ctx }) {
     const move = (ev: PointerEvent) => { const g = drag.current; if (!g) return; if (!g.on && Math.hypot(ev.clientX - g.x0, ev.clientY - g.y0) < 6) return; g.on = true; const t = cellAt(ev.clientX, ev.clientY), copy = ev.altKey || ev.ctrlKey || ev.metaKey, good = !!t && cells[t.i][t.d].kind !== "bad" && (g.person != null || copy || !(t.i === g.from!.i && t.d === g.from!.d)); setGhost({ x: ev.clientX, y: ev.clientY, label: g.label, over: good ? t!.i + ":" + t!.d : "", copy: copy && !g.person, from: g.from ? g.from.i + ":" + g.from.d + ":" + g.from.k : "" }); };
     const end = (ev: PointerEvent | null) => {
       removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("keydown", esc, true); const g = drag.current; drag.current = null; setGhost(null); if (!g || !g.on) return;
-      skip.current = true; setTimeout(() => { skip.current = false; }, 0); const t = ev ? cellAt(ev.clientX, ev.clientY) : null; if (!t) return;
+      // the click that follows a drag is not a tap. After Escape the button is still down, so wait for it to come up
+      skip.current = true; const free = () => setTimeout(() => { skip.current = false; }, 0); if (ev) free(); else addEventListener("pointerup", free, { once: true }); const t = ev ? cellAt(ev.clientX, ev.clientY) : null; if (!t) return;
       if (g.person != null) { c.act(rows.concat([{ n: g.person, c: ["", "", "", "", "", "", ""] }]), "Added " + g.person + " to this week"); c.edit({ i: rows.length, d: t.d, k: null }); return; }
       const copy = ev!.altKey || ev!.ctrlKey || ev!.metaKey, r = moveShift(rows, g.from!, t, copy); if (!r || r.rows === rows) return;
       c.act(r.rows, (copy ? "Copied " : "Moved ") + c.name(g.from!.i) + "'s " + DAY3[g.from!.d] + " shift to " + (t.i !== g.from!.i ? c.name(t.i) + ", " : "") + DAY3[t.d]); setAt([t.i, t.d]);
@@ -93,7 +94,7 @@ export function WeekView({ c }: { c: Ctx }) {
               </div>; })}
           </div>; })}
         <div className="contents">
-          <div className={cn(side, "border-b bg-card p-1.5")}><button type="button" onClick={c.addPeople} className="flex h-10 w-full items-center gap-1.5 rounded-md px-1.5 text-[14px] font-medium text-fu-body outline-offset-[-2px] hover:bg-accent hover:text-foreground sm:px-2.5"><Icon name="plus" size={16} className="shrink-0" /><span className="truncate">Add person</span></button></div>
+          <div className={cn(side, "border-b bg-card p-1.5")}><button type="button" aria-label="Add person" onClick={c.addPeople} className="flex h-10 w-full items-center gap-1.5 rounded-md px-1.5 text-[14px] font-medium text-fu-body outline-offset-[-2px] hover:bg-accent hover:text-foreground sm:px-2.5"><Icon name="plus" size={16} className="shrink-0" /><span className="truncate">Add<span className="max-sm:hidden"> person</span></span></button></div>
           <div className="col-span-7 border-b border-border" />
         </div>
         <div className="contents">

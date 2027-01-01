@@ -144,6 +144,234 @@ flow("views", async (look) => {
   await o.ctx.close();
 });
 
+
+const tick = () => sleep(160);
+/** Press, move in steps and let go, the way a hand drags with a mouse */
+async function dragBy(page: any, from: { x: number; y: number }, dx: number, dy: number, keys: string[] = [], hold?: () => Promise<void>) {
+  await page.mouse.move(from.x, from.y); await page.mouse.down(); for (const k of keys) await page.keyboard.down(k);
+  for (let j = 1; j <= 8; j++) await page.mouse.move(from.x + (dx * j) / 8, from.y + (dy * j) / 8);
+  if (hold) await hold();
+  await page.mouse.up(); for (const k of keys) await page.keyboard.up(k); await tick();
+}
+const mid = async (loc: any) => { await loc.evaluate((e: HTMLElement) => e.scrollIntoView({ block: "center", inline: "nearest" })); await sleep(120); const b = await loc.boundingBox(); assert.ok(b, "on screen"); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height, left: b.x, right: b.x + b.width }; };
+const cell = (page: any, i: number, d: number) => page.locator('[data-view=week] [data-cell="' + i + ":" + d + '"]');
+const card = (page: any, i: number, d: number, k = 0) => page.locator('[data-view=week] [data-shift="' + i + ":" + d + ":" + k + '"]');
+const bar = (page: any, i: number, d: number, k = 0) => page.locator('[data-view=day] [data-bar="' + i + ":" + d + ":" + k + '"]');
+const BUILT = { saved: { [STORE + "|" + NEXT]: SHEET, [STORE + "|" + THIS]: SHEET }, roster: { people: ROSTER, settings: { checks_per_person_hour: 11 } } };
+
+// ---- first time: nothing saved, no roster. The three ways in, paste a sheet, undo it, save it
+flow("first", async (look) => {
+  const o = await open(look, { roster: null }), { page } = o;
+  let text = await o.shot("01-first");
+  for (const t of ["Nobody is on this week yet. Three ways to begin", "Paste your sheet", "Start from last week", "Add people", "Nothing is saved for last week", "Nothing saved for this week yet"]) assert.ok(text.includes(t), "first time says " + t);
+  assert.ok(await page.getByRole("button", { name: "Copy last week" }).isDisabled(), "nothing to copy yet");
+  await page.getByRole("button", { name: "Paste a sheet" }).click(); await o.has("From Excel or Google Sheets");
+  await page.getByLabel("The copied rows").fill(PASTE); await o.has("12 people, 62 shifts read"); text = await o.shot("02-paste");
+  assert.ok(text.includes("1 box wasn't read") && text.includes("Person I, Thu: nights"), "the box that can't be read is named before it comes in");
+  await page.locator("[data-use-paste]").click(); await o.has("Pasted 12 people"); await tick();
+  assert.deepEqual(await o.rowsNow(), SHEET, "the pasted sheet comes in letter for letter");
+  text = await o.shot("03-pasted"); assert.ok(text.includes("Changes not saved"));
+  // Undo takes it all back, Redo brings it back
+  await page.locator("[data-toast]").getByRole("button", { name: "Undo" }).click(); await o.has("Three ways to begin"); assert.deepEqual(await o.rowsNow(), []);
+  await page.getByRole("button", { name: "Redo" }).first().click(); await o.has("Person L"); assert.deepEqual(await o.rowsNow(), SHEET);
+  // save: what goes to the database is the rows as typed, and nothing else
+  await page.locator("[data-save]").click(); await o.has(/^Saved /); assert.equal(o.state.sent.length, 1);
+  assert.deepEqual(o.state.sent[0].body, { p_store: STORE, p_week: NEXT, p_rows: SHEET }, "the save is the store, the week and the rows as typed");
+  assert.ok(await page.locator("[data-save]").isDisabled(), "nothing left to save");
+  // add people by name, with no roster
+  await page.getByRole("button", { name: "Add person" }).click(); await o.has("To this week's schedule"); await page.getByPlaceholder("Type a name").fill("Person Q"); await page.locator("[data-add-name]").click(); await o.has("Added Person Q to this week"); await o.shot("04-add-people");
+  assert.equal((await o.rowsNow()).length, 13); assert.equal((await o.rowsNow())[12].n, "Person Q");
+  await o.ctx.close();
+});
+
+// ---- the week: tap to add, drag to another day or person, copy, keys, undo
+flow("week", async (look) => {
+  const o = await open(look, BUILT), { page } = o; await o.has("Person A");
+  // a week saved by the sheet opens unchanged: nothing is dirty, nothing is rewritten
+  assert.ok(await page.locator("[data-save]").isDisabled(), "a saved week opens with nothing to save"); assert.deepEqual(await o.rowsNow(), SHEET);
+  // tap an empty box: the person's own usual shifts are offered, and one tap adds it
+  await cell(page, 2, 6).click(); await o.has("New shift"); let text = await o.shot("11-add");
+  assert.ok(text.includes("Person C") && text.includes("Saturday, Jan 9") && text.includes("Quick picks"), "the add sheet names the person and the day");
+  await page.locator("[data-presets] button").first().click(); await o.has("Added Person C, Sat: 6 AM to 2 PM"); await tick();
+  assert.equal((await o.rowsNow())[2].c[6], "6am-2pm", "added as clean text"); assert.equal(await card(page, 2, 6).count(), 1);
+  if (!look.phone) {
+    // drag a shift to another day
+    const to = await mid(cell(page, 11, 1)), from = await mid(card(page, 11, 2));
+    await dragBy(page, from, to.x - from.x, to.y - from.y); await o.has("Moved Person L's Tue shift to Mon");
+    let r = await o.rowsNow(); assert.equal(r[11].c[1], "8am-12pm"); assert.equal(r[11].c[2], "");
+    // hold Alt to copy it onto another person
+    await cell(page, 7, 0).evaluate((e: HTMLElement) => e.scrollIntoView({ block: "center" })); await sleep(150); const bx = async (l: any) => { const q = await l.boundingBox(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; }, f2 = await bx(card(page, 11, 1)), t2 = await bx(cell(page, 9, 0));
+    await dragBy(page, f2, t2.x - f2.x, t2.y - f2.y, ["Alt"], async () => { await sleep(200); await page.screenshot({ path: path.join(OUT, "12-dragging-" + look.name + ".png") }); shots++; }); await o.has("Copied Person L's Mon shift to Person J, Sun");
+    r = await o.rowsNow(); assert.equal(r[9].c[0], "8am-12pm", "dropped on a day marked off, it is that day's shift"); assert.equal(r[11].c[1], "8am-12pm");
+    // Escape while dragging drops nothing, and letting go afterwards opens nothing
+    const f4 = await bx(card(page, 11, 1)); await page.mouse.move(f4.x, f4.y); await page.mouse.down(); await page.mouse.move(f4.x + 120, f4.y - 60, { steps: 5 }); await page.keyboard.press("Escape"); await page.mouse.up(); await tick(); assert.equal(await page.locator("[role=dialog]").count(), 0); assert.equal((await o.rowsNow())[11].c[1], "8am-12pm");
+    // a box that was not read can't be dropped on: it is kept as typed
+    const f3 = await bx(card(page, 11, 1)), t3 = await bx(cell(page, 8, 4)); await dragBy(page, f3, t3.x - f3.x, t3.y - f3.y); r = await o.rowsNow(); assert.equal(r[8].c[4], "nights"); assert.equal(r[11].c[1], "8am-12pm");
+    // keys: arrows move, Enter opens, Delete clears, Ctrl+Z undoes, Ctrl+C and Ctrl+V copy a day
+    await cell(page, 0, 0).focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowUp");
+    assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.cell), "0:1", "arrows move the box in focus");
+    await o.shot("13-focus");
+    await page.keyboard.press("Enter"); await o.has("Copy to other days"); await page.keyboard.press("Escape"); await tick();
+    await cell(page, 0, 1).focus(); await page.keyboard.press("Delete"); await o.has("Cleared Person A, Mon"); assert.equal((await o.rowsNow())[0].c[1], "");
+    await page.keyboard.press("Control+z"); await o.has("Undone: Cleared Person A, Mon"); assert.equal((await o.rowsNow())[0].c[1], "4:30am-11am");
+    await cell(page, 0, 1).focus(); await page.keyboard.press("Control+c"); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("Control+v"); await o.has("Pasted onto Person A, Sun"); assert.equal((await o.rowsNow())[0].c[0], "4:30am-11am");
+    // undo all the way back: the week is exactly what was saved, and there is nothing to save
+    for (let j = 0; j < 8; j++) { await page.keyboard.press("Control+z"); await sleep(40); } await tick();
+    assert.deepEqual(await o.rowsNow(), SHEET, "every step undone leaves the saved week, letter for letter"); assert.ok(await page.locator("[data-save]").isDisabled());
+    await page.keyboard.press("Control+Shift+z"); await tick(); assert.equal((await o.rowsNow())[2].c[6], "6am-2pm", "Redo brings a step back");
+  }
+  // cells that were never touched are still exactly as typed
+  const r = await o.rowsNow(); assert.equal(r[6].c[1], "1-7pm"); assert.equal(r[8].c[4], "nights"); assert.equal(r[0].c[6], "OFF");
+  // a person's own sheet, and taking them off the week
+  await page.locator("[data-view=week]").getByRole("button", { name: /^Person G, 34 hours this week/ }).click(); await o.has("Name on the schedule"); text = await o.shot("14-person");
+  for (const t of ["Minor", "Over maximum", "Person G: 34 hours this week, over their maximum of 28.", "Take off this week", "up to 28 hours a week"]) assert.ok(text.includes(t), "person sheet says " + t);
+  await page.locator("[data-take-off]").click(); await o.has("Took Person G off this week"); assert.equal((await o.rowsNow()).length, 11);
+  await page.locator("[data-toast]").getByRole("button", { name: "Undo" }).click(); await tick(); assert.equal((await o.rowsNow()).length, 12);
+  await o.ctx.close();
+});
+
+// ---- the day: drag to move, drag an end to stretch, quarter hours, keys, the strip under it
+flow("day", async (look) => {
+  const o = await open(look, { ...BUILT, view: "Day" }), { page } = o; await o.has("Thin hours");
+  await page.getByRole("tab", { name: /^Tuesday/ }).click(); await o.has("Tuesday, Jan 5");
+  let text = await o.shot("21-day-tue");
+  for (const t of ["9 people, 57.5 hours", "A usual Tuesday here", "Built from the last 6 Tuesdays on file", "about 6 needed", "Thin", "Heavy"]) assert.ok(text.includes(t), "day view says " + t);
+  assert.ok(/7 AM: \d(\.5)? on, about 6 needed/.test(text), "thin hours are said plainly");
+  if (!look.phone) {
+    // Person C, 6am-2pm on Tuesday. One hour is this many pixels:
+    const b0 = await mid(bar(page, 2, 2)), pph = b0.w / 8, hoursBefore = (await page.locator("[data-labor]").innerText());
+    // drag the bar 1 hour 10 minutes later: it lands on the quarter hour, 1:15 later, and keeps its length
+    await dragBy(page, { x: b0.x, y: b0.y }, pph * (70 / 60), 0); await o.has("Person C, Tue: 7:15 AM to 3:15 PM"); assert.equal((await o.rowsNow())[2].c[2], "7:15am-3:15pm");
+    // drag the right end 50 minutes earlier: 45 minutes, on the quarter hour. The hours on the labor bar move while it is held
+    const b1 = await mid(bar(page, 2, 2)); let during = "";
+    await dragBy(page, { x: b1.right - 3, y: b1.y }, -pph * (50 / 60), 0, [], async () => { await sleep(150); during = await page.locator("[data-labor]").innerText(); await page.screenshot({ path: path.join(OUT, "22-stretching-" + look.name + ".png") }); shots++; });
+    assert.equal((await o.rowsNow())[2].c[2], "7:15am-2:30pm"); assert.ok(during.includes("441.3") && hoursBefore.includes("442"), "labor follows the drag before it is let go: " + during.split("\n").slice(0, 2).join(" "));
+    // drag the left end two hours earlier
+    const b2 = await mid(bar(page, 2, 2)); await dragBy(page, { x: b2.left + 3, y: b2.y }, -pph * 2, 0); assert.equal((await o.rowsNow())[2].c[2], "5:15am-2:30pm");
+    // Escape while dragging puts it back
+    const b3 = await mid(bar(page, 2, 2)); await page.mouse.move(b3.x, b3.y); await page.mouse.down(); await page.mouse.move(b3.x + 90, b3.y, { steps: 4 }); await page.keyboard.press("Escape"); await page.mouse.up(); await tick(); assert.equal((await o.rowsNow())[2].c[2], "5:15am-2:30pm"); assert.equal(await page.locator("[role=dialog]").count(), 0, "letting go after Escape opens nothing");
+    // keys on the bar in focus: Right moves it a quarter hour, Shift+Right moves its end, Alt+Left its start, Ctrl+Z takes the run back as one step
+    await bar(page, 2, 2).focus(); await page.keyboard.press("ArrowRight"); await tick(); await page.keyboard.press("ArrowRight"); await tick(); assert.equal((await o.rowsNow())[2].c[2], "5:45am-3pm");
+    await page.keyboard.press("Shift+ArrowRight"); await tick(); assert.equal((await o.rowsNow())[2].c[2], "5:45am-3:15pm"); await page.keyboard.press("Alt+ArrowLeft"); await tick(); assert.equal((await o.rowsNow())[2].c[2], "5:30am-3:15pm");
+    assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.bar), "2:2:0", "the bar keeps the focus while it moves");
+    await o.shot("23-bar-focus");
+    await page.keyboard.press("Control+z"); await tick(); assert.equal((await o.rowsNow())[2].c[2], "5:15am-2:30pm", "a run of key moves is one step to undo");
+    // click an empty row at an hour: the add sheet opens starting there
+    await page.locator('[data-view=day] [data-track="9"]').evaluate((e: HTMLElement) => e.scrollIntoView({ block: "center" })); await sleep(150);
+    const tr = await page.locator('[data-view=day] [data-track="9"]').boundingBox(); await page.mouse.click(tr!.x + pph * 6.4, tr!.y + tr!.height / 2); await o.has("New shift"); assert.ok((await page.locator("[role=dialog]").innerText()).includes("Person J"), "the row clicked is the person the shift is for"); await page.keyboard.press("Escape"); await tick();
+  } else {
+    // on a phone a tap opens the sheet: steppers, copy, remove
+    await bar(page, 2, 2).tap(); await o.has("Copy to other days"); await page.getByRole("button", { name: "Done" }).click(); await tick();
+    await page.locator('[data-view=day] [data-track="9"]').evaluate((e: HTMLElement) => e.scrollIntoView({ block: "center" })); await sleep(150);
+    const tr = await page.locator('[data-view=day] [data-track="9"]').boundingBox(); await page.touchscreen.tap(look.w - 50, tr!.y + tr!.height / 2); await o.has("New shift"); await page.getByRole("button", { name: "Cancel" }).click(); await tick();
+  }
+  // overnight: Monday's 10pm-6am is on Tuesday morning, and Friday runs past midnight
+  assert.equal(await page.locator("[data-view=day]").getByText("from Mon").count(), 1, "last night's shift shows on the morning");
+  await page.getByRole("tab", { name: /^Friday/ }).click(); await o.has("Friday, Jan 8"); text = await o.shot("24-day-overnight");
+  assert.ok(text.includes("Past the line at 12a is the next morning"), "the timeline runs past midnight when a shift does");
+  // his own number: change it and people needed follows; it is kept for the store
+  await page.getByRole("tab", { name: /^Tuesday/ }).click(); await o.has("Tuesday, Jan 5"); const before = (await page.locator("[data-day-notes]").innerText());
+  await page.locator("[data-per]").getByRole("button", { name: "One more" }).click(); await o.has("Saved for this store."); const after = (await page.locator("[data-day-notes]").innerText());
+  assert.notEqual(before, after); const sent = o.state.sent.filter((x) => x.fn === "dunkin_roster_save"); assert.equal(sent.length, 1); assert.equal(sent[0].body.p_settings.checks_per_person_hour, 12); assert.equal(sent[0].body.p_people.length, ROSTER.length);
+  await o.ctx.close();
+});
+
+// ---- a phone: tap a shift, the sheet from the bottom, steppers, copy to other days, remove, undo
+flow("phone", async (look) => {
+  if (!look.phone) return; const o = await open(look, BUILT), { page } = o; await o.has("Person A");
+  await card(page, 1, 0).tap(); await o.has("Copy to other days"); let text = await o.shot("15-shift-sheet");
+  for (const t of ["Person B", "Sunday, Jan 3, Opener", "Starts", "Ends", "8 hours", "Change to", "Remove", "Done"]) assert.ok(text.includes(t), "shift sheet says " + t);
+  const sheet = page.locator("[role=dialog]");
+  await sheet.getByRole("button", { name: "Starts 15 minutes later" }).click(); await tick(); assert.equal((await o.rowsNow())[1].c[0], "5:15am-1pm");
+  await sheet.getByRole("button", { name: "Ends one hour earlier" }).click(); await tick(); assert.equal((await o.rowsNow())[1].c[0], "5:15am-12pm");
+  // copy to a day that was OFF
+  await sheet.getByRole("button", { name: "Tuesday", exact: true }).click(); await o.has("Copy to 1 day"); await page.locator("[data-copy-go]").click(); await tick(); assert.equal((await o.rowsNow())[1].c[2], "5:15am-12pm");
+  await o.shot("16-shift-sheet-changed");
+  await page.locator("[data-remove]").click(); await o.has("Removed Person B's Sun shift"); assert.equal((await o.rowsNow())[1].c[0], "");
+  await page.locator("[data-toast]").getByRole("button", { name: "Undo" }).tap(); await tick(); assert.equal((await o.rowsNow())[1].c[0], "5:15am-12pm", "Undo puts the removed shift back");
+  // an empty box: mark the day off
+  await cell(page, 3, 0).tap(); await o.has("New shift"); await o.shot("17-add-sheet"); await page.getByRole("button", { name: "Mark day off" }).click(); await o.has("Person D, Sun: off"); assert.equal((await o.rowsNow())[3].c[0], "OFF");
+  // the box that was not read goes to the sheet to be fixed, and is still what was typed
+  await cell(page, 8, 4).scrollIntoViewIfNeeded(); await cell(page, 8, 4).tap(); await page.locator("[data-view=sheet]").waitFor({ state: "visible" }); await tick(); assert.equal((await o.rowsNow())[8].c[4], "nights");
+  assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.at), "8:4", "the cursor is in the box to fix");
+  await page.keyboard.press("Control+a"); await page.keyboard.type("3pm-10pm"); await tick(); assert.equal((await o.rowsNow())[8].c[4], "3pm-10pm"); await o.shot("31-sheet-fixed");
+  await page.getByRole("radio", { name: "Week" }).click(); await o.has("Person A"); assert.equal(await page.locator("[data-view=week] [data-unread]").count(), 0, "fixed on the sheet, it is a shift on the calendar");
+  await o.ctx.close();
+});
+
+// ---- the roster: people offered from the schedule, a person's role and hours, saving, the usual week
+flow("roster", async (look) => {
+  const o = await open(look, BUILT), { page } = o; await o.has("Person A");
+  await page.locator("[data-roster]").click(); await o.has("On this week's schedule, not in the roster"); let text = await o.shot("50-roster");
+  for (const t of ["12 people", "Person K", "Person L", "Add all 2", "Person M", "This week", "The usual week", "Opener, usual hours set"]) assert.ok(text.includes(t), "roster says " + t);
+  const dlg = page.locator("[role=dialog]");
+  await dlg.getByRole("button", { name: "Add all 2" }).click(); await o.has("Changes not saved");
+  await dlg.getByRole("button", { name: /^Person K/ }).first().click(); await o.has("Usual hours, by day");
+  await dlg.getByRole("button", { name: "Closer" }).click(); await dlg.getByLabel("Most hours in a week").fill("32"); await dlg.getByRole("switch", { name: "Minor" }).click();
+  await dlg.getByRole("combobox", { name: "Monday, availability" }).click(); await page.getByRole("option", { name: "Set hours" }).click(); await dlg.getByLabel("Monday, from").fill("21:00"); await dlg.getByLabel("Monday, to").fill("07:00"); await o.has("next morning");
+  await dlg.getByRole("combobox", { name: "Sunday, availability" }).click(); await page.getByRole("option", { name: "Off" }).click();
+  await dlg.getByPlaceholder("Another role").fill("Drive-thru"); await dlg.getByRole("button", { name: "Add role" }).click(); await dlg.getByRole("button", { name: "Closer" }).click();
+  text = await o.shot("51-roster-person", true); assert.ok(text.includes("Drive-thru") && text.includes("Take out of the roster"));
+  await page.locator("[data-save-roster]").click(); await o.has("Roster saved.");
+  const sent = o.state.sent.filter((x) => x.fn === "dunkin_roster_save"); assert.equal(sent.length, 1); const ppl = sent[0].body.p_people, k = ppl.find((p: any) => p.name === "Person K");
+  assert.equal(ppl.length, 14); for (const p of ppl) assert.deepEqual(Object.keys(p).sort(), ["avail", "id", "max_hours", "minor", "name", "note", "role"], "only the seven fields the database keeps");
+  assert.equal(k.role, "Closer"); assert.equal(k.max_hours, 32); assert.equal(k.minor, true); assert.deepEqual(k.avail[1], { from: "21:00", to: "07:00" }); assert.deepEqual(k.avail[0], { from: "00:00", to: "00:00" }); assert.equal(k.avail[2], null);
+  assert.deepEqual(sent[0].body.p_settings, { checks_per_person_hour: 11, roles: ["Drive-thru"] }, "his number is kept, the new role is added, nothing else");
+  // take someone out, and Undo
+  await page.locator("[data-back]").click(); await dlg.getByRole("button", { name: /^Person N/ }).click(); await page.locator("[data-remove-person]").click(); await o.has("Took Person N out"); await dlg.getByRole("button", { name: "Undo" }).click(); assert.equal(await dlg.getByRole("button", { name: /^Person N/ }).count(), 1);
+  // add a roster person to the week from here
+  await dlg.getByRole("button", { name: "Add Person M to this week" }).click(); await tick(); assert.equal((await o.rowsNow())[12].n, "Person M");
+  // save this week as the usual week
+  await page.locator("[data-save-usual]").click(); await o.has("Saved this week as the usual week."); const s2 = o.state.sent.filter((x) => x.fn === "dunkin_roster_save")[1].body.p_settings;
+  assert.equal(s2.usual_week.length, 13); assert.deepEqual(s2.usual_week[6], SHEET[6], "the usual week is the rows as typed"); assert.equal(s2.checks_per_person_hour, 11);
+  await dlg.getByText("Close", { exact: true }).click(); await tick();
+  // on the calendar the new closer has a closer's color, and the shift outside their new hours is marked
+  await o.has("Outside usual hours").catch(() => {}); await o.shot("52-after-roster", true);
+  assert.ok((await page.locator("[data-worth]").innerText()).includes("Person K"), "Person K's shifts are held against the hours just set");
+  // another week, empty: start from the usual week
+  await page.getByRole("button", { name: "The week after" }).click(); await o.has("Three ways to begin"); await page.getByRole("button", { name: "Start from the usual week" }).click(); await o.has("Started from the usual week"); await tick();
+  assert.equal(await page.locator("[data-view=week] [data-cell$=':0']").count(), 13, "the usual week's 13 people are on the new week");
+  await o.ctx.close();
+});
+
+// ---- the numbers aren't in the database yet: each part says so, and everything else works
+flow("notsetup", async (look) => {
+  const o = await open(look, { saved: BUILT.saved, missing: ["dunkin_schedule_demand", "dunkin_schedule_actual", "dunkin_roster_get", "dunkin_roster_save"], week: THIS }), { page } = o; await o.has("Person A");
+  let text = await o.shot("60-not-set-up", true);
+  for (const t of ["Not set up yet", "442", "Worth a look", "Over 40", "Hours clocked and sales for days already worked aren't in the database yet"]) assert.ok(text.includes(t), "without the numbers the page says " + t);
+  assert.ok(!/\$\d/.test(await page.locator("[data-labor]").innerText()), "no cost is made up");
+  await cell(page, 2, 6).click(); await o.has("New shift"); await page.locator("[data-add]").click(); await tick(); assert.ok(readCell((await o.rowsNow())[2].c[6]).kind === "work", "a shift is still added");
+  await page.locator("[data-save]").click(); await o.has(/^Saved /); assert.equal(o.state.sent.length, 1);
+  await page.getByRole("radio", { name: "Day" }).click(); await o.has("aren't in the database yet, so people needed can't be shown"); await o.shot("61-not-set-up-day");
+  await page.locator("[data-roster]").click(); await o.has("The roster isn't in the database yet"); await o.shot("62-not-set-up-roster"); await page.getByRole("button", { name: "Close" }).first().click();
+  await o.ctx.close();
+  // a function that fails outright reads the same way
+  const p = await open(look, { saved: BUILT.saved, down: ["dunkin_schedule_demand", "dunkin_roster_get"] }); await p.has("Person A"); text = await p.shot("63-down"); assert.ok(text.includes("Not set up yet")); await p.ctx.close();
+});
+
+// ---- a week already worked: planned next to worked. And a holiday, a thin base and a day with nothing on file
+flow("past", async (look) => {
+  const o = await open(look, { ...BUILT, week: THIS, hols: { "2027-01-01": "New Year's Day" }, thin: true }), { page } = o; await o.has("Planned and worked");
+  await page.locator("[data-planned]").scrollIntoViewIfNeeded(); let text = await o.shot("70-planned", true); const pl = await page.locator("[data-planned]").innerText();
+  for (const t of ["Days already worked, Dec 27 to Dec 30", "Not worked yet", "Overtime is the store's total for the day. Hours by person aren't kept, so it can't say whose they were.", "hourly labor, from clock-ins", "66.5", "4 days worked"]) assert.ok(pl.includes(t), "planned and worked says " + t + " in: " + pl.slice(0, 300));
+  for (const t of ["Friday Jan 1 is New Year's Day", "Holidays usually run differently", "early read", "Not in yet"]) assert.ok(text.includes(t), "the week says " + t);
+  await page.getByRole("radio", { name: "Day" }).click(); await page.getByRole("tab", { name: /^Friday/ }).click(); await o.has("Friday, Jan 1"); text = await o.shot("71-holiday-day", true);
+  for (const t of ["New Year's Day", "Built from ordinary Fridays (the last 3 Fridays on file", "Holidays usually run differently.", "An early read: 3 days."]) assert.ok(text.includes(t), "a holiday built from ordinary days says " + t);
+  await page.getByRole("tab", { name: /^Thursday/ }).click(); await o.has("Thursday, Dec 31"); text = await o.shot("72-no-usual-day"); assert.ok(text.includes("A usual Thursday at this store isn't on file"), "a weekday with nothing on file says so");
+  await o.ctx.close();
+});
+
+// ---- slow and failed reads, a week changed somewhere else, and the labor notes
+flow("states", async (look) => {
+  const o = await open(look, { ...BUILT, slow: 2500 }), { page } = o; await o.has("Person A"); const text = await o.shot("80-loading"); assert.ok(text.includes("Loading"), "a part still loading says Loading");
+  await o.has("Thin: a person short"); await page.locator("[data-labor] button").click(); await o.has("Labor as you build"); const info = await o.shot("81-labor-info");
+  for (const t of ["hourly labor, from clock-ins", "$14.25", "It is an estimate", "reads lower than a P&L would", "Person B 49 (9 over)", "no target is set"]) assert.ok(info.includes(t), "the labor notes say " + t);
+  await o.ctx.close();
+  const p = await open(look, { ...BUILT, down: ["dunkin_schedule_get"] }); await p.has("couldn't be loaded, so saving is off"); const t2 = await p.shot("82-load-failed"); assert.ok(t2.includes("Try again")); assert.ok(await p.page.locator("[data-save]").isDisabled()); await p.ctx.close();
+  // a draft left on this device from before comes back, and says it isn't saved
+  const q = await open(look, { ...BUILT, draft: SHEET.slice(0, 3) }); await q.has("Changes not saved"); assert.equal(await q.page.locator("[data-view=week] [data-cell$=':0']").count(), 3); await q.ctx.close();
+});
+
 async function main() {
   browser = await chromium.launch();
   for (const [name, f] of Object.entries(FLOWS)) { if (ONLY && !name.includes(ONLY)) continue; for (const look of LOOKS) { if (process.env.LOOK && !look.name.includes(process.env.LOOK)) continue; try { await f(look); } catch (e: any) { problems.push(name + " on " + look.name + ": " + String(e && e.message ? e.message : e).split("\n").slice(0, 6).join(" / ")); } } }
