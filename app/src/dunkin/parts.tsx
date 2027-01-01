@@ -27,6 +27,9 @@ export const Note = ({ children, more, about = "this" }: { children: React.React
 /** Up or down on the week before. Gray on purpose: nothing is judged until targets are set */
 export const Move = ({ v, t, className }: { v: number | null | undefined; t?: string; className?: string }) => (v == null ? null : <span className={cn("inline-flex h-6 items-center gap-1 whitespace-nowrap text-[14px] font-medium tabular-nums text-fu-body", className)}>{Math.abs(v) < 0.05 ? null : <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" className={v < 0 ? "rotate-180" : ""}><path d="M4 1.2 L7.2 6.4 H0.8 Z" fill="currentColor" /></svg>}{t || chg(v)}</span>);
 
+/** How a comparison deals with stores that opened in between, in the same words everywhere: "Same 99 stores", or "Per store" where a year ago isn't on file store by store */
+export const SameTag = ({ n }: { n?: number | null }) => <Tag icon="store">{n ? "Same " + num(n) + (n === 1 ? " store" : " stores") : "Same stores"}</Tag>;
+export const PerTag = () => <Tag icon="store">Per store</Tag>;
 /** A gray tag on a card that doesn't move with the day picker, saying what it does show */
 export const Only = ({ t }: { t: string }) => <Tag icon="calendar">{t}</Tag>;
 /** A source that isn't in the database yet, or came back with nothing. No numbers are made up to fill it */

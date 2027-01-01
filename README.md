@@ -530,6 +530,17 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Refresh**: inside `insights_refresh()` (kind `use`), so it is in the morning timer. New Saturdays of the book are NOT loaded by the morning read. Until somebody loads one (`crunchtime-more`, counts), the dates stay where they are.
 - Checks: `app/test/use.draw.ts` (phone and laptop, light and dark, a tap on a bar) and the address test.
 
+## Jan 1, 2027: same stores and new stores (branch `comps`)
+
+- **The group grew** from 95 stores (January 2025) to 103 that traded in December 2026, so a plain total held against a year ago reads too high: December 2026 is +4.1% for every store and +1.1% at the 99 open in both years.
+- **Stores > Years, on top**: "Same stores and new stores" (`pages/SameStores.tsx`, `dunkin_same_stores(state)`). Each whole month's change split into the same stores, new stores (by name, on tap), closed stores and other days. The parts add up to the cent. Its same-store figure is `dunkin_years`' own.
+- **One rule**: a store joins the same stores on its first date with $100 or more in both years. Waiting until the fourteenth month moves the group by at most 0.2 points.
+- **One wording**: `SameTag` ("Same 99 stores", "Same stores") and `PerTag` ("Per store") in `parts.tsx`. A new comparison with a year ago, or a total over many months, takes one of the two.
+- **Per store, where a year ago isn't on file store by store**: app sales (`store_days` in `dunkin_delivery`), and the donut kitchen's bills and fees, where stores kept joining (37 to 47).
+- **Labor over time**: hours, cost and overtime for a group are per store a day, last year at the same stores on matching days (`same` in `dunkin_labor_time`). The shares and rates under the chart are still every store then open; the tiles' arrows are the same stores.
+- **Sales per store per day** (Month by month) is the same stores in both years. On "Same dates" it is every store then open, and its "i" gives the latest month both ways.
+- Migrations `20270102060000` to `20270102061500`, applied. Checks: `app/test/samestores.test.ts`, `app/test/samestores.draw.ts`.
+
 ## Jan 1, 2027: Streaks (branch `streaks`, both database files applied)
 
 - **Where**: a card on Home, **Stores > Streaks** (`#/stores/streaks`, the fifth and last tab Stores can take), a strip of 52 week boxes on each store's page, and a line in Worth a look when stores are down 4 weeks or more. Screens: `streakparts.tsx`, `pages/Streaks.tsx`. Words and lists: `streaks.ts`.
