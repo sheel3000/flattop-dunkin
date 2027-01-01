@@ -3,7 +3,7 @@
 // the people, the addresses, the stores, the numbers and the key are made up, and nothing leaves this file. No email is sent.
 import { handle, NO_KEY, ORIGIN, RESEND, scrub } from "./core.ts";
 import { A, ADDR, B, C, client, counterData, D, dailyData, GONE, KEY, post, type Row, weeklyData, world, type World } from "./fake.ts";
-import { dailyEmail, GAP_NOTE } from "./daily.ts";
+import { dailyEmail, GAP_NOTE, LEFT_NOTE } from "./daily.ts";
 import { weeklyEmail } from "./weekly.ts";
 import { APP, NOT_IN } from "./look.ts";
 
@@ -195,6 +195,14 @@ Deno.test("the daily email: the day first, every comparison named, the donut not
   yes(m.text.includes("Sales were up 5.3% from Wed, Feb 26, at the 4 stores with sales on both days."), "the comparison says what with, and how many stores");
   for (const t of ["Net sales", "Transactions", "Average check", "Labor hours", "Overtime hours", "Labor share of sales", "Furthest above", "Furthest below", "Most overtime", "Voids", "Comps and discounts", "Over or short", "Delivered", "Rung up", "$8.00", "20.0%", "100 Sample St"]) yes(m.html.includes(t), "has " + t);
   yes(!/90000\d/.test(m.html), "stores are shown by street, not by number");
+});
+Deno.test("the daily email: donuts split into alone, in boxes, in combos and not accounted for", () => {
+  const m = dailyEmail(dailyData({ split: true })); clean(m.html);
+  for (const t of ["Rung up alone", "In boxes", "In combos", "Not accounted for", "1,200 delivered", "2,000 delivered", ">520<", ">280<", "23.3%", "42.5%", LEFT_NOTE, "No combo with a donut or Munchkins in it was rung up.", "they are already counted"]) yes(m.html.includes(t), "in the split: " + t);
+  yes(!m.html.includes(GAP_NOTE) && !m.html.includes("Counts these buttons"), "the older note is for the older table only");
+  const d = dailyData({ split: true }); Object.assign(d.donuts, { donuts_combos: 20, donuts_left: 260, combos_open: 2 }); const c = dailyEmail(d); clean(c.html);
+  yes(c.html.includes(">20<") && c.html.includes("2 combos rung up do not say how many pieces are inside, so they are not counted.") && !c.html.includes("No combo with"), "combos are shown when there are some, and never guessed at");
+  const o = dailyEmail(dailyData()); yes(o.html.includes(GAP_NOTE) && !o.html.includes("Not accounted for"), "without the split the table is as before");
 });
 Deno.test("the daily email: what is missing reads Not in yet, never a zero", () => {
   const m = dailyEmail(dailyData({ prev: false, labor: false, tx: false, donuts: false, deposits: false })); clean(m.html);

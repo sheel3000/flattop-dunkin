@@ -79,6 +79,15 @@ export function rows(cols: Col[], body: string[][], cls = "") {
 export const place = (name: unknown, city: unknown) => `<b style="font-weight:600">${esc(store(name))}</b>${city ? `<div style="color:${MUTE};font-size:13px;line-height:18px">${esc(city)}</div>` : ""}`;
 export const small = (h: string) => `<div style="color:${MUTE};font-size:13px;line-height:18px">${h}</div>`;
 
+export type Part = { k: string; /** how many */ v: number; /** under the name, in gray */ s?: string; color: string };
+/** one bar that is the whole, cut into its parts, with each part's number and share under it. A part that is zero keeps its line but has no piece of the bar */
+export function stack(title: string, whole: number, parts: Part[]) {
+  const on = parts.filter((p) => p.v > 0), all = on.reduce((t, p) => t + p.v, 0) || 1;
+  const bar = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;margin:6px 0 4px"><tr>${on.map((p, i) => `<td width="${((100 * p.v) / all).toFixed(2)}%" height="18" bgcolor="${p.color}" style="height:18px;font-size:1px;line-height:1px;background-color:${p.color};${i ? "border-left:2px solid #ffffff" : ""}">&nbsp;</td>`).join("")}</tr></table>`;
+  const line = (p: Part, n: number) => `<tr><td width="20" style="width:20px;padding:9px 0 0;vertical-align:top${n ? `;border-top:1px solid ${LINE}` : ""}"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="12" height="12" bgcolor="${p.color}" style="width:12px;height:12px;font-size:1px;line-height:1px;background-color:${p.color};border-radius:3px">&nbsp;</td></tr></table></td>${td(esc(p.k) + (p.s ? small(esc(p.s)) : ""), `padding:6px 0;vertical-align:top${n ? `;border-top:1px solid ${LINE}` : ""}`)}${td(`<b style="font-weight:600">${int(p.v)}</b>`, `padding:6px 0 6px 8px;text-align:right;white-space:nowrap;vertical-align:top${n ? `;border-top:1px solid ${LINE}` : ""}`, 'width="64"')}${td(p1(share(p.v, whole)), `padding:6px 0 6px 8px;text-align:right;white-space:nowrap;vertical-align:top;color:${MUTE}${n ? `;border-top:1px solid ${LINE}` : ""}`, 'width="54"')}</tr>`;
+  return T(`<tr>${td(`<b style="font-weight:600">${esc(title)}</b> ${int(whole)} delivered`, "padding:14px 0 0")}</tr>`) + bar + T(parts.map(line).join(""));
+}
+
 /** Everything around the sections: the header, the first line, the button and the last note */
 export function page(o: { title: string; kind: string; when: string; headline: string; sub: string; body: string; foot: string }) {
   const type = `${F}font-size:14px;line-height:20px;color:${INK};`;
