@@ -96,9 +96,9 @@ export function TipCard({ title, rows, className, ...props }: { title: string; r
       <div className="mt-1.5 flex flex-col gap-1">
         {rows.map((r) => (
           <div key={r.label} className="flex items-center gap-2 text-[13px]">
-            <span className="size-2 rounded-[3px]" style={{ background: r.color }} />
-            <span className="flex-1 text-fu-muted">{r.label}</span>
-            <span className="font-medium tabular-nums text-fu-ink">{r.value}</span>
+            <span className="size-2 shrink-0 rounded-[3px]" style={{ background: r.color }} />
+            <span className="min-w-0 flex-1 text-fu-muted">{r.label}</span>
+            <span className="max-w-[65%] text-right font-medium tabular-nums text-fu-ink">{r.value}</span>
           </div>
         ))}
       </div>
