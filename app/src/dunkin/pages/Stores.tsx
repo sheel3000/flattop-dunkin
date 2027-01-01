@@ -19,6 +19,7 @@ import { OrderTab } from "@/dunkin/pages/Order";
 import { MonthsView } from "@/dunkin/pages/Months";
 import { SameStores } from "@/dunkin/pages/SameStores";
 import { WideTable } from "@/dunkin/pages/StoresWide";
+import { WeatherEffects } from "@/dunkin/weatherparts";
 
 const TABS = [{ k: "table", l: "Table" }, { k: "days", l: "Over time" }, { k: "compare", l: "Compare" }, { k: "order", l: "How people order" }, { k: "years", l: "Years" }, { k: "streaks", l: "Streaks" }];
 export function Stores() {
@@ -35,7 +36,7 @@ function TableTab() {
 /** Years: Oracle's 24 whole months first (the seasonal question), or Crunchtime's days on file held against the same dates a year before */
 function YearsTab() {
   const [v, setV] = React.useState("Month by month");
-  return <><SameStores /><Seg o={["Month by month", "Same dates"]} v={v} on={setV} />{v === "Month by month" ? <MonthsView /> : <Years />}</>;
+  return <><SameStores /><Seg o={["Month by month", "Same dates"]} v={v} on={setV} />{v === "Month by month" ? <MonthsView /> : <Years />}<WeatherEffects /></>;
 }
 type HM = "Sales" | "Labor" | "Checks";
 /** The two weeks on file: a line for the stores in view, then every store against every day */
