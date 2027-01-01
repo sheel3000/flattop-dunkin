@@ -30,11 +30,13 @@ globalThis.fetch = (async (u: any, init?: any) => { const url = String(u);
     if (L.mode === "error") throw new Error("database cannot be reached"); if (L.mode === "missing") return new Response('{"message":"no such function"}', { status: 404 }); if (L.mode === "false") return new Response("false");
     if (L.until > L.now) return new Response("false"); L.until = L.now + Math.min(Math.max(a.p_seconds, 30), 600) * 1000; L.by = a.p_by; return new Response("true"); }
   if (url.includes("/rest/v1/rpc/orc_lock_release")) { const a = JSON.parse(init.body); EV.push("release:" + a.p_by); if (L.drop) throw new Error("the function died before the lock was given back"); if (L.by === a.p_by) { L.until = 0; L.by = ""; } return new Response("null"); }
+  if (url.includes("/rest/v1/rpc/night_gate_ok")) { G.asked++; if (G.mode === "error") throw new Error("database cannot be reached"); if (G.mode === "missing") return new Response('{"message":"no such function"}', { status: 404 }); if (G.mode === "odd") return new Response('"true"'); return new Response(String(JSON.parse(init.body).p_word === GOOD)); }
   throw new Error("unexpected fetch " + url); }) as typeof fetch;
+const GOOD = "stand-in-word-".padEnd(48, "x"), G = { mode: "real", asked: 0 };   // a made-up word for the stand-in gate; the real one is never seen
 const [oldPath, newPath, ...caseFiles] = Deno.args;
 const A = await load(oldPath, "old"), B = await load(newPath, "new");
 const reset = () => { EV.length = 0; L.until = 0; L.by = ""; L.mode = "real"; L.drop = false; L.asked.length = 0; K.slow = null; K.failCreate = false; };
-const ask = async (h: any, rec: any[], c: any) => { rec.length = 0; sent.length = 0; const rs = await h(new Request("http://x/", { method: "POST", headers: { "content-type": "application/json", "x-test": c.key ?? "ct-test-8f3a1c7e52d94b06" }, body: JSON.stringify(c.body) })); return JSON.stringify({ status: rs.status, answer: await rs.text(), rec: [...rec], kept: [...sent] }); };
+const ask = async (h: any, rec: any[], c: any) => { rec.length = 0; sent.length = 0; const rs = await h(new Request("http://x/", { method: "POST", headers: { "content-type": "application/json", "x-test": c.key ?? "ct-test-8f3a1c7e52d94b06", ...(c.gate === null ? {} : { "x-night-gate": c.gate ?? c.key ?? GOOD }) }, body: JSON.stringify(c.body) })); return JSON.stringify({ status: rs.status, answer: await rs.text(), rec: [...rec], kept: [...sent] }); };
 const touches = (ev: string[]) => ev.some((e) => e === "create" || e === "login");          // the request reached Oracle's browser or sign-in
 const out: any = {};
 for (const file of caseFiles) {
@@ -68,7 +70,7 @@ const scenes: any = {};
 { // 1. a second request while one is in flight
   reset(); let go!: () => void; K.slow = new Promise<void>((ok) => { go = ok; });
   const first = ask(B.handler, B.rec, look); while (!EV.includes("execute")) await new Promise((ok) => setTimeout(ok, 5));
-  const recB2: any[] = []; const h2 = async (c: any) => { const rs = await B.handler(new Request("http://x/", { method: "POST", headers: { "content-type": "application/json", "x-test": "ct-test-8f3a1c7e52d94b06" }, body: JSON.stringify(c.body) })); return JSON.stringify({ status: rs.status, answer: await rs.text() }); };
+  const recB2: any[] = []; const h2 = async (c: any) => { const rs = await B.handler(new Request("http://x/", { method: "POST", headers: { "content-type": "application/json", "x-test": "ct-test-8f3a1c7e52d94b06", "x-night-gate": GOOD }, body: JSON.stringify(c.body) })); return JSON.stringify({ status: rs.status, answer: await rs.text() }); };
   const creates = count("create"), logins = count("login");
   const second = await h2(look), third = await h2(signin), st = await h2(status), nd = await h2(other);
   scenes.in_flight = { second_look_busy: busy(second), sign_in_busy: busy(third), no_new_browser_for_oracle: count("create") === creates + 1 /* the one for the other site */, no_sign_in: count("login") === logins, status_still_answers: JSON.parse(JSON.parse(st).answer).mode === "status", other_site_not_held: JSON.parse(nd).status === 200 && !busy(nd) };
@@ -86,5 +88,10 @@ const scenes: any = {};
 }
 { // 4. the longest lock any recorded request asks for
   let max = 0; for (const file of caseFiles) for (const c of JSON.parse(await Deno.readTextFile(file))) { reset(); await ask(B.handler, B.rec, c); for (const s of L.asked) max = Math.max(max, s); } scenes.longest_lock_seconds = max;
+}
+{ // 5. the gate: only the header x-night-gate with the right word, and only on a plain true from the database, gets in
+  const st = async (c: any, mode = "real") => { reset(); G.mode = mode; const x = JSON.parse(await ask(B.handler, B.rec, { ...look, ...c })); G.mode = "real"; return x.status === 401 && !touches(EV) && !EV.some((e) => /^take|kept/.test(e)); };
+  const g: any = scenes.gate = {}; g.no_header_refused = await st({ gate: null }); g.old_word_alone_refused = await st({ gate: null, key: "ct-test-8f3a1c7e52d94b06" }); g.short_word_refused = await st({ gate: "short" });
+  g.wrong_word_refused = await st({ gate: "w".repeat(48) }); for (const m of ["error", "missing", "odd"]) g["database_" + m + "_refused"] = await st({}, m); reset(); g.right_word_goes_in = JSON.parse(await ask(B.handler, B.rec, look)).status === 200;
 }
 console.log(JSON.stringify({ files: out, scenes }, null, 1));

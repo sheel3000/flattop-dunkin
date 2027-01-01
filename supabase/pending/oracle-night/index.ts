@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     // one look
     const j = await look(next.body, secret);
     if (j.busy) { await rpc("orc_night_done", { p_day: next.day, p_seq: next.seq, p_ok: false, p_note: "Oracle was busy" }); return json({ did: next.name, ok: false, why: "busy" }); }
-    const again = (j.did ?? {}).again ?? {}, asked = ((next.body.ask_again ?? {}).dates ?? []).length, got = (again.done ?? []).length;
+    const again = (j.did ?? {}).again ?? {}, ag = next.body.ask_again ?? {}, asked = (ag.dates ?? []).length * (ag.each_location === true ? (ag.locations ?? []).length : 1) /* one answer a store when asked store by store */, got = (again.done ?? []).length;
     const stop = String(j.stopped ?? ""), why = String(again.stopped ?? "");
     // trouble that is never retried: the site asks for a password (signed out or locked), shows a captcha, or answers something that is not 200
     const trouble = /password/i.test(stop) ? "password" : /captcha/i.test(stop) ? "captcha" : /lock/i.test(stop + " " + String(j.error ?? "")) ? "lockout"

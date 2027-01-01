@@ -5,10 +5,12 @@
 // "Yesterday at the counter" is Oracle's closing read for the same day (email_counter_data), all stores together: it is drawn only
 // when the database hands over a closed read for that day (otherwise the email is exactly as before), and its labor share is never
 // blended with Crunchtime's.
-import { addDays, card, change, esc, FOOT, has, holiday, hrs, int, isDay, list, long, type Mail, md, missing, moved, note, NOT_IN, num, p1, page, para, pct, place, plainText, rows, s_, share, short, small, T, td, tiles, usd, usd2, weekday, year } from "./look.ts";
+import { addDays, card, change, esc, FOOT, has, holiday, hrs, INK, int, isDay, list, long, type Mail, md, missing, moved, note, NOT_IN, num, p1, page, para, pct, place, plainText, rows, s_, share, short, small, stack, T, td, tiles, usd, usd2, weekday, year } from "./look.ts";
 
 /** The donut note, word for word as on the Donuts page */
 export const GAP_NOTE = "The gap is what was thrown out, given away, or rung up under another button (a combo or an offer). It is the most that could have been wasted, not what was.";
+/** The same for the split, which counts every button: what is left has no combo and no offer in it */
+export const LEFT_NOTE = "Not accounted for is what was thrown out, given away without being rung up, or went somewhere the register does not see. It is the most that could have been wasted, not what was.";
 const stamp = (iso: unknown) => { const t = new Date(String(iso ?? "")); return Number.isNaN(t.getTime()) ? "" : t.toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " Central"; };
 const sub = (t: string) => T(`<tr>${td(t, "font-weight:600;padding:14px 0 2px")}</tr>`);
 // deno-lint-ignore no-explicit-any
@@ -91,9 +93,14 @@ export function dailyEmail(d: D): Mail {
   // ---- donuts and Munchkins
   const N = d.donuts;
   const gap = (a: unknown, b: unknown) => (has(a) && has(b) ? int(Number(a) - Number(b)) + (Number(a) > 0 ? small(p1((100 * (Number(a) - Number(b))) / Number(a)) + " of delivered") : "") : NOT_IN);
+  // the split, when the database hands it over (donuts_alone and the rest, from email_daily_data); a database without it: the table as before
+  const cut = !!N && ["alone", "boxes", "combos", "left"].every((x) => has(N["donuts_" + x]) && has(N["munchkins_" + x])), none = cut && !Number(N.donuts_combos) && !Number(N.munchkins_combos), open = cut ? Number(N.combos_open) || 0 : 0;
+  const parts = (p: string, alone: string, boxes: string) => [{ k: "Rung up alone", s: alone, v: Number(N[p + "_alone"]), color: "#4D98FE" }, { k: "In boxes", s: boxes, v: Number(N[p + "_boxes"]), color: "#1B4F9C" }, { k: "In combos", v: Number(N[p + "_combos"]), color: INK }, { k: "Not accounted for", v: Number(N[p + "_left"]), color: "#E0E0E0" }];
+  const split = () => stack("Donuts", Number(N.donuts_delivered), parts("donuts", "Coffee rolls and fritters too", "Mostly 6 or 12")) + stack("Munchkins", Number(N.munchkins_delivered), parts("munchkins", "1, 3 or 5 at a time", "10, 25 or 50, tins and buckets")) + T(`<tr>${td(LEFT_NOTE, "padding:12px 0 0")}</tr>`)
+    + note((open ? `${s_(open, "combo")} rung up ${open === 1 ? "does" : "do"} not say how many pieces ${open === 1 ? "is" : "are"} inside, so ${open === 1 ? "it is" : "they are"} not counted. ` : none ? "No combo with a donut or Munchkins in it was rung up. " : "") + "Meal deals and free donuts are discounts on items rung up on their own, so they are already counted.");
   const donuts = card("Donuts and Munchkins: delivered next to rung up", N ? `${esc(long(N.day))}${N.day === day ? "" : ", the latest day with both on file"}. ${s_(Number(N.stores), "store")} with the kitchen's delivery and the register's items.` : "",
     !N ? missing("No day in the last two weeks has both the donut kitchen's deliveries and the registers' items on file.")
-      : rows([{ h: "Pieces" }, { h: "Delivered", w: 78 }, { h: "Rung up", w: 70 }, { h: "Gap", w: 96 }], [["<b style=\"font-weight:600\">Donuts</b>", int(N.donuts_delivered), int(N.donuts_rung), gap(N.donuts_delivered, N.donuts_rung)], ["<b style=\"font-weight:600\">Munchkins</b>", int(N.munchkins_delivered), int(N.munchkins_rung), gap(N.munchkins_delivered, N.munchkins_rung)]]) +
+      : cut ? split() : rows([{ h: "Pieces" }, { h: "Delivered", w: 78 }, { h: "Rung up", w: 70 }, { h: "Gap", w: 96 }], [["<b style=\"font-weight:600\">Donuts</b>", int(N.donuts_delivered), int(N.donuts_rung), gap(N.donuts_delivered, N.donuts_rung)], ["<b style=\"font-weight:600\">Munchkins</b>", int(N.munchkins_delivered), int(N.munchkins_rung), gap(N.munchkins_delivered, N.munchkins_rung)]]) +
         T(`<tr>${td(GAP_NOTE, "padding:10px 0 0")}</tr>`) + note("Counts these buttons: 1, 6 and 12 donuts, specialty donut, and Munchkins 1 to 50."));
 
   // ---- the counter: Oracle's closing read for the same business day, all stores together. Only when the database hands over a

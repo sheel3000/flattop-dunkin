@@ -1,8 +1,8 @@
 // The pictures on Find money that the shared charts don't draw: stores as dots (on two axes, or on a map), stacked columns, and two prices side by side.
 // Blue is what is being pointed at, gray is everything else. Nothing here is judged, so nothing is red.
 import * as React from "react";
-import { nice, useWidth } from "@/components/charts";
-import { TipCard, soft } from "@/components/ui/chart-kit";
+import { Tip, nice, useWidth } from "@/components/charts";
+import { soft } from "@/components/ui/chart-kit";
 import { Icon } from "@/components/ui/icons";
 import { BLUE } from "@/lib/palette";
 
@@ -44,7 +44,7 @@ export function Stack({ data, parts, fmt, exact = fmt, h = 240, note }: { data: 
     {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step).map((v) => <g key={v}><line x1={L} x2={W} y1={Y(v)} y2={Y(v)} style={{ stroke: v ? "var(--fu-grid)" : "var(--fu-grid-base)" }} strokeDasharray={v ? "3 3" : undefined} /><text x={L - 8} y={Y(v) + 4} textAnchor="end" fontSize="13" style={axis}>{fmt(v)}</text></g>)}
     {data.map((d, i) => { let y = 0; const x = L + i * slot + (slot - w) / 2; return <g key={d.t} opacity={at == null || at === i ? 1 : 0.55}>{parts.map((p) => { const v = Math.max(0, d.v[p.k] || 0); if (!v) return null; y += v; return <rect key={p.k} x={x} y={Y(y)} width={w} height={Math.max(0.5, Y(y - v) - Y(y) - (slot > 12 ? 1 : 0))} rx={Math.min(3, w / 4)} style={{ fill: p.color }} />; })}{i % every === 0 ? <text x={Math.min(W - longest * 3.4, Math.max(L + longest * 3.2, x + w / 2))} y={h - 7} textAnchor="middle" fontSize="13" style={at === i ? ink : axis}>{d.l}</text> : null}</g>; })}
   </svg> : null}
-    {at != null && data[at] ? <TipCard className="pointer-events-none absolute z-10 w-max max-w-[260px]" style={at < n / 2 ? { top: 0, left: Math.min(L + (at + 1) * slot + 4, Math.max(0, W - 230)) } : { top: 0, right: Math.min((n - at) * slot + 4, Math.max(0, W - 230)) }} title={data[at].t} rows={parts.slice().reverse().filter((p) => data[at].v[p.k]).map((p) => ({ label: p.l, value: exact(data[at].v[p.k]), color: p.color })).concat((data[at].more || []).map(([label, value]) => ({ label, value, color: "transparent" })))} /> : null}</div>;
+    {at != null && data[at] ? <Tip W={W} a={L + at * slot - 4} z={L + (at + 1) * slot + 4} title={data[at].t} rows={parts.slice().reverse().filter((p) => data[at].v[p.k]).map((p) => ({ label: p.l, value: exact(data[at].v[p.k]), color: p.color })).concat((data[at].more || []).map(([label, value]) => ({ label, value, color: "transparent" })))} /> : null}</div>;
 }
 
 /** Two numbers for each row on one track: this store's in blue, the others' in gray */

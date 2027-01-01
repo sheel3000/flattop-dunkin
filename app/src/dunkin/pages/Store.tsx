@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Card, Empty, Insight, Legend, Page, Pager, See, Seg, Tag, Tile, Tiles, type Why } from "@/components/kit";
 import { k } from "@/lib/format";
-import { H, S, addD, cents, go, hrs, md, mdY, money, num, range, scoped, set, useAsk, useS, wd, where } from "@/dunkin/core";
+import { H, S, addD, cents, go, hasOt, hrs, md, mdY, money, num, otOnly, otWhy, range, scoped, set, useAsk, useS, wd, where } from "@/dunkin/core";
 import { Meter, Move, None, Oops, Wait } from "@/dunkin/parts";
 import { LaborTime } from "@/dunkin/LaborTime";
 import { StoreReviews } from "@/dunkin/reviews/parts";
 import { LookRow } from "@/dunkin/pages/Home";
 import { StoreOrder } from "@/dunkin/pages/Order";
+import { StoreInsights } from "@/dunkin/money/parts";
 import { StoreMonths, type CM, type SM } from "@/dunkin/pages/Months";
 import { BOOK, LINE, checkChg, checkOf, compPct, foodAt, holIn, laborPct, laborPct7, looks, middle, monthName, otPremium, pc1, rankIn, signed, span, txChg, priceOf, useStoreWorth, voidPct, whySales, yearChg, type Look, type WStore } from "@/dunkin/worth";
 
@@ -39,7 +40,7 @@ export function Store() {
   if (!d) return <Page title={title} sub={where(s)} right={right}>{w.err ? <Oops t={w.err} again={w.again} /> : <><Wait h={150} /><Wait h={330} /><Wait h={260} /></>}</Page>;
   const All = d.stores, x: WStore | undefined = All.find((q) => q.code === id), f = foodAt(fd.d, day), fs = fd.d && f ? (fd.d.stores || []).find((q) => q.code === id) : undefined;
   const yr = x ? yearChg(x.year, 14) : null, yr7 = x ? yearChg(x.year7, 4) : null, b7 = x && x.before7 && x.before7.prev > 0 ? (x.before7.cur / x.before7.prev - 1) * 100 : null, lp = x ? laborPct(x) : null, lp7 = x ? laborPct7(x) : null, ck = x ? checkOf(x) : null;
-  const rYr = rankIn(All, (q) => yearChg(q.year, 14), id), rNet = rankIn(All, (q) => q.net, id), rLab = rankIn(All, laborPct, id), rOt = rankIn(All, (q) => (q.labor ? q.labor.ot : null), id), rCk = rankIn(All, checkOf, id);
+  const rYr = rankIn(All, (q) => yearChg(q.year, 14), id), rNet = rankIn(All, (q) => q.net, id), rLab = rankIn(All, laborPct, id), otHere = hasOt(id), rOt = rankIn(All, (q) => (q.labor && hasOt(q.code) ? q.labor.ot : null), id), rCk = rankIn(All, checkOf, id);
   const midYr = middle(All.map((q) => yearChg(q.year, 14))), midLab = middle(All.map(laborPct)), midVoid = middle(All.map(voidPct)), midComp = middle(All.map(compPct)), why = x ? whySales(x.year) : "";
   const L: Look[] = looks(d, dn.d, null, fd.d, [id], false), ps = sq.d?.steps, pw = sq.d?.window, dz = dn.d?.stores?.[id], hol = holIn(d), cm = d.head.cmp.month_year, c7 = d.head.cmp.week_year;
   // day by day, from the days kept in the browser
@@ -58,7 +59,7 @@ export function Store() {
         <Tile l="Last 7 days" v={x.week ? money(x.week.net) : "Not in yet"} d={yr7 == null ? null : signed(yr7) + " on a year ago"} />
         <Tile l="On the 7 days before" v={b7 == null ? "Not in yet" : signed(b7)} d={x.before7 ? "from " + money(x.before7.prev) : null} /></Four> : <None t="No sales on file for these 28 days" />}</Part>
 
-    {/* INSIGHTS: the store's insights card mounts here (branch insights) */}
+    {settled ? <StoreInsights key={id} code={id} /> : null}
 
     <Card title="Day by day" sub={"28 days to " + md(day)} info={["The days on file in " + upTo + ". The darker bar is the day picked; tap a bar to move to it."]} right={<Seg o={["Sales", "Checks"]} v={m} on={setM} />}>
       {shown.length ? <Columns height={200} name={m} fmt={fm} values={false} sel={shown.indexOf(day)} onSel={(i) => { if (shown[i]) set({ day: shown[i] }); }} data={shown.map((q) => ({ l: wd(q).slice(0, 1), l2: Number(q.slice(8)) % 7 === 1 || q === shown[0] ? String(Number(q.slice(8))) : "", t: wd(q) + ", " + md(q), v: val(q)!, f: m === "Sales" ? money(val(q)) : num(val(q)) + " checks" }))} /> : <None t={m + " isn't on file for these days"} />}</Card>
@@ -73,12 +74,12 @@ export function Store() {
         <Tile l="Checks, on a year ago" v={txChg(x.year) == null ? "Not in yet" : signed(txChg(x.year)!)} />
         <Tile l="Avg check, on a year ago" v={checkChg(x.year) == null ? "Not in yet" : signed(checkChg(x.year)!)} /></Four> : <None t="Checks aren't on file for these 28 days" />}</Part>
 
-    <Part t="Labor against usual" sub="Share of net sales" to={{ l: "Labor", run: () => go("labor") }} info={["Labor dollars as a share of net sales. Store totals only.", ["Not judged", "No labor target is set: the store is shown against its own last four weeks and the middle store."], x && x.labor && x.labor.hours > 0 && ["Sales an hour", cents(x.labor.net / x.labor.hours) + " of sales for each hour worked."], !!holLine && ["Holiday", holLine + ", and a slow day pushes the share up."], ["Place", "Among the stores, over the 28 days to " + md(day) + ". No. 1 is the highest share, or the most overtime. The middle store has half the stores above it and half below."], prem && ["Half-time", "About " + money(prem.usd) + ": an estimate from the store's own cost an hour. Payroll would give the real figure."]]}>
+    <Part t="Labor against usual" sub="Share of net sales" to={{ l: "Labor", run: () => go("labor") }} info={["Labor dollars as a share of net sales. Store totals only.", ["Not judged", "No labor target is set: the store is shown against its own last four weeks and the middle store."], x && x.labor && x.labor.hours > 0 && ["Sales an hour", cents(x.labor.net / x.labor.hours) + " of sales for each hour worked."], !!holLine && ["Holiday", holLine + ", and a slow day pushes the share up."], ["Place", "Among the stores, over the 28 days to " + md(day) + ". No. 1 is the highest share, or the most overtime. The middle store has half the stores above it and half below."], otWhy(H.stores.map((q) => q.code)), prem && ["Half-time", "About " + money(prem.usd) + ": an estimate from the store's own cost an hour. Payroll would give the real figure."]]}>
       {x && x.labor ? <Four>
         <Tile l="Labor, 7 days" v={lp7 == null ? "Not in yet" : pc1(lp7)} d={x.week?.labor_usual != null ? "usual " + pc1(x.week.labor_usual) : null} />
         <Tile l="Place on labor" v={place(rLab) || "Not in yet"} d={lp == null ? null : pc1(lp) + (midLab != null ? ", middle " + pc1(midLab) : "")} />
-        <Tile l="Overtime, 7 days" v={x.week?.ot != null ? hrs(x.week.ot) + " h" : "Not in yet"} d={prem ? money(prem.usd) + ", estimate" : null} />
-        <Tile l="Place on overtime" v={place(rOt) || "Not in yet"} d={hrs(x.labor.ot) + " h in 28 days"} /></Four> : <None t="No clock-ins on file for these 28 days" />}</Part>
+        <Tile l="Overtime, 7 days" v={!otHere ? "None on file" : x.week?.ot != null ? hrs(x.week.ot) + " h" : "Not in yet"} d={prem ? money(prem.usd) + ", estimate" : null} />
+        <Tile l="Place on overtime" v={!otHere ? "None on file" : place(rOt) || "Not in yet"} d={!otHere ? null : hrs(x.labor.ot) + " h in 28 days" + (otOnly(H.stores.map((q) => q.code)) ? ", " + otOnly(H.stores.map((q) => q.code)) : "")} /></Four> : <None t="No clock-ins on file for these 28 days" />}</Part>
 
     {settled ? <LaborTime key={id} store={id} onSettled={() => setLaborIn(here)} /> : <Wait h={420} />}
 

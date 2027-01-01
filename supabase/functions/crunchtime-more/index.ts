@@ -26,7 +26,17 @@
 //     Lines Crunchtime holds under no storage place (UNASGN) are left out: they are book quantities that are never counted
 //     (donuts received and never taken out), about 45% of the rows, and no count of stock.
 //   No person fields are kept from either feed.
-const KEY = "ct-test-8f3a1c7e52d94b06";   // a one-off word while this is being tried, not a credential
+// The gate. The caller shows a word in the header x-night-gate; the database says whether it is the right one (night_gate_ok,
+// service only). The word lives in the vault: it is not in this file and is never compared here. Anything but a plain "true"
+// from the database, an error included, means no.
+async function gateOk(req: Request): Promise<boolean> {
+  const w = req.headers.get("x-night-gate") ?? ""; if (w.length < 40 || w.length > 200) return false;
+  try {
+    const key = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim(), url = (Deno.env.get("SUPABASE_URL") ?? "").trim();
+    const r = await fetch(url + "/rest/v1/rpc/night_gate_ok", { method: "POST", headers: { apikey: key, authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ p_word: w }), signal: AbortSignal.timeout(10000) });
+    return r.ok && (await r.json()) === true;
+  } catch { return false; }
+}
 const HOST = "https://webservices.net-chef.com";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dmy = (d: Date) => String(d.getUTCDate()).padStart(2, "0") + "-" + MON[d.getUTCMonth()] + "-" + String(d.getUTCFullYear()).slice(2);
@@ -48,7 +58,7 @@ async function db(path: string, rows: unknown[], prefer = "resolution=merge-dupl
   for (let i = 0; i < rows.length; i += 1000) { const r = await fetch(env("SUPABASE_URL") + "/rest/v1/" + path, { method: "POST", headers: { ...head(), prefer }, body: JSON.stringify(rows.slice(i, i + 1000)) }); if (!r.ok) throw new Error("database said " + r.status + " for " + path.split("?")[0]); }
 }
 Deno.serve(async (req: Request) => {
-  if (req.headers.get("x-test") !== KEY) return new Response("no", { status: 401 });
+  if (!(await gateOk(req))) return new Response("no", { status: 401 });
   try {
     const headers = { authenticationtoken: env("CRUNCHTIME_TOKEN"), sitename: env("CRUNCHTIME_SITE"), userid: env("CRUNCHTIME_USER"), password: env("CRUNCHTIME_PASSWORD"), accept: "application/json" };
     let calls = 0, limited = 0, said = ""; const statuses: Record<string, number> = {};

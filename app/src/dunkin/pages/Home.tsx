@@ -1,6 +1,7 @@
 // Home: what changed and what is worth a look, for the owner. The day and the week against a week and a year earlier,
 // the things that stand out sized in dollars, the stores that moved, food cost next to the 28% line, and what is not in yet.
 // Nothing is judged except against the owner's one target, and that one is colored only once he says what it counts.
+import { TopInsights } from "@/dunkin/money/parts";
 import * as React from "react";
 import { BLUE, Mark, Trend } from "@/components/charts";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { Big, Card, CardHead, Chips, Fold, Insight, Legend, Page, See, Seg, SubTabs, Tag, Tile, Tiles, type Why } from "@/components/kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { H, S, STATE, cents, go, hrs, ids, md, mdY, money, num, scopeLabel, useS, wd } from "@/dunkin/core";
+import { H, S, cents, go, hasOt, hrs, ids, md, mdY, money, num, otOnly, otWhy, scopeLabel, useS, wd } from "@/dunkin/core";
 import { Meter, Move, None, Oops, Ranked, SortTable, Wait, type TC } from "@/dunkin/parts";
 import { HomeReviews } from "@/dunkin/reviews/parts";
 import { BOOK, FOOD_ALL, FLOOR, KINDS, LINE, MISSING, chgOf, checkChg, checkOf, foodAt, foodRows, foodSum, headFor, holIn, laborPct, laborPct7, looks, middle, monthName, nameOf, otPremium, pc1, placeOf, signed, span, txChg, upDown, useWorth, whySales, yearChg, type Food, type FoodRow, type Head, type Look, type Side, type WStore, type Worth } from "@/dunkin/worth";
@@ -37,14 +38,14 @@ function Against({ l, s, max, none }: { l: string; s: Side; max: number; none?: 
 }
 /** The same comparison in words, for behind the "i": dates, stores on both sides, checks, and the holiday with its second reading */
 const inWords = (l: string, s: Side, second?: Side): Why => !!s && [l, span(s.wasFrom, s.wasTo) + ": " + money(s.cur) + " against " + money(s.prev) + " at the " + num(s.stores) + (s.stores === 1 ? " store" : " stores") + " on both sides." + (s.tx != null ? " Checks " + signed(s.tx) + "." : "") + (s.note ? " " + s.note : "") + (s.note && second ? " On the same " + (second.from === second.to ? "date" : "dates") + ", " + span(second.wasFrom, second.wasTo) + ": " + signed(chgOf(second)!) + " (" + num(second.stores) + " stores)." : "")];
-function Changed({ h, w, noOt }: { h: Head; w: Worth; /** states whose stores show no overtime hours at all */ noOt: string[] }) {
-  const day = wd(h.day, "long"), hol = holIn(w), M = Math.max(10, ...[h.dayWeek, h.dayYear, h.weekBefore, h.weekYear].map((s) => Math.abs(chgOf(s) || 0)));
+function Changed({ h, w }: { h: Head; w: Worth }) {
+  const day = wd(h.day, "long"), hol = holIn(w), only = otOnly(), M = Math.max(10, ...[h.dayWeek, h.dayYear, h.weekBefore, h.weekYear].map((s) => Math.abs(chgOf(s) || 0)));
   return <Card title="What changed" sub="Against a week and a year ago" tags={hol.length ? <Tag icon="calendar">Holiday week</Tag> : undefined} info={[
       inWords("Against the " + day + " before", h.dayWeek), inWords("Against the same " + day + " a year ago", h.dayYear, h.dayDate), inWords("Against the 7 days before", h.weekBefore), inWords("Against the same weekdays a year ago", h.weekYear, h.weekDate),
       ["A year ago", "The same weekdays, 364 days back: a Wednesday against a Wednesday. Traffic here follows the day of the week, so the same date a year ago would mislead."],
       ["Same stores", "Every comparison counts only stores with $100 or more of sales on both days."],
       !!hol.length && ["Holiday", hol.join(" and ") + (hol.length === 1 ? " is" : " are") + " in these 7 days, so anything held against a usual week reads high or low this week."],
-      !!noOt.length && ["Overtime", "No " + noOt.join(" or ") + " store shows any overtime hours in Crunchtime for the 28 days to " + md(h.day) + ". That may be how those stores' hours reach Crunchtime, not a real zero."],
+      otWhy(),
       ["Usual labor", "The share in the four weeks before these 7 days."], ["No red or green", "Shown, not judged: no sales target is set. Blue is up, gray is down."]]}>
     <div className="grid gap-x-10 gap-y-5 lg:grid-cols-2">
       <div className="min-w-0"><Big l={day + ", " + md(h.day)} v={h.net == null ? "Not in yet" : money(h.net)} d={h.net != null ? num(h.stores) + " stores" + (h.tx ? ", " + num(h.tx) + " checks" : "") : null} />
@@ -55,7 +56,7 @@ function Changed({ h, w, noOt }: { h: Head; w: Worth; /** states whose stores sh
     <Tiles n={4} className="mt-3">
       <Tile l={"Labor, " + wd(h.day)} v={h.laborDay == null ? "Not in yet" : pc1(h.laborDay)} d="of sales" />
       <Tile l="Labor, 7 days" v={h.labor7 == null ? "Not in yet" : pc1(h.labor7)} d={h.laborUsual == null ? null : "usual " + pc1(h.laborUsual)} />
-      <Tile l="Overtime, 7 days" v={h.ot7 == null ? "Not in yet" : hrs(h.ot7) + " h"} d={h.ot7 == null ? null : num(h.otStores) + (h.otStores === 1 ? " store" : " stores")} />
+      <Tile l="Overtime, 7 days" v={h.ot7 == null ? "Not in yet" : only === "None on file" ? only : hrs(h.ot7) + " h"} d={h.ot7 == null || only === "None on file" ? null : num(h.otStores) + (h.otStores === 1 ? " store" : " stores") + (only ? ", " + only : "")} />
       <Tile l="Average check" v={h.tx && h.net ? cents(h.net / h.tx) : "Not in yet"} d={wd(h.day)} /></Tiles>
   </Card>;
 }
@@ -151,13 +152,13 @@ const RANKS: RK[] = [
   { l: "Sales against a year ago", get: (s) => yearChg(s.year, 14), fmt: signed, high: "Biggest gain first", why: (s) => [s.year ? money(s.year.cur) + " from " + money(s.year.prev) + ", " + s.year.days + " days" : "", moved(s.year)].filter(Boolean).join("\n"), note: "The 28 days ending on the day picked against the same weekdays a year ago, counting only days both years have sales." },
   { l: "Sales", get: (s) => s.net, fmt: (v) => money(v), high: "Biggest first", why: (s) => [s.days ? money((s.net || 0) / s.days) + " a day over " + s.days + " days" : "", checkOf(s) != null ? "average check " + cents(checkOf(s)) : ""].filter(Boolean).join(", "), note: "Net sales over the 28 days ending on the day picked." },
   { l: "Labor share", get: (s) => laborPct(s), fmt: pc1, high: "Highest share first", why: (s) => [laborPct7(s) != null ? "7 days " + pc1(laborPct7(s)!) + (s.week?.labor_usual != null ? ", 4 weeks before " + pc1(s.week.labor_usual) : "") : "", s.labor && s.labor.hours > 0 ? cents(s.labor.net / s.labor.hours) + " of sales an hour worked" : ""].filter(Boolean).join("\n"), note: "Labor dollars as a share of net sales over the 28 days. No labor target is set, so this is an order, not a grade." },
-  { l: "Overtime hours", get: (s) => (s.labor ? s.labor.ot : null), fmt: (v) => hrs(v) + " h", high: "Most hours first", why: (s) => { const p = otPremium(s); return [s.labor && s.labor.hours > 0 ? pc1((100 * s.labor.ot) / s.labor.hours) + " of all hours worked" : "", s.week?.ot ? hrs(s.week.ot) + " h in 7 days" + (p ? ", about " + money(p.usd) + " half-time (estimate)" : "") : ""].filter(Boolean).join("\n"); }, note: "Overtime hours over the 28 days, store totals only. The half-time dollars are an estimate from the store's own cost an hour. A state whose stores all show zero may simply not send overtime to Crunchtime." },
+  { l: "Overtime hours", get: (s) => (s.labor && hasOt(s.code) ? s.labor.ot : null), fmt: (v) => hrs(v) + " h", high: "Most hours first", why: (s) => { const p = otPremium(s); return [s.labor && s.labor.hours > 0 ? pc1((100 * s.labor.ot) / s.labor.hours) + " of all hours worked" : "", s.week?.ot ? hrs(s.week.ot) + " h in 7 days" + (p ? ", about " + money(p.usd) + " half-time (estimate)" : "") : ""].filter(Boolean).join("\n"); }, note: "Overtime hours over the 28 days, store totals only. The half-time dollars are an estimate from the store's own cost an hour." },
   { l: "Food bought", get: (s, F) => F[s.code]?.food ?? null, fmt: pc1, high: "Highest share first", why: (s, F) => { const r = F[s.code]; return r ? [r.both != null ? pc1(r.both) + " with paper" : "", r.all != null ? pc1(r.all) + " on all bills" : "", "sales " + money(r.net)].filter(Boolean).join(", ") : ""; }, note: "Food bought in the month as a share of that month's sales, next to the owner's 28% line. " + BOOK },
 ];
 function RanksTab({ w, L, fd, day, by, setBy }: { w: Worth; L: WStore[]; fd: Food | null; day: string; by: string; setBy: (x: string) => void }) {
   const [all, setAll] = React.useState(false), r = RANKS.find((x) => x.l === by) || RANKS[0], f = foodAt(fd, day), F = Object.fromEntries(foodRows(fd, f ? f.i : -1).map((x) => [x.code, x]));
   const R = L.map((s) => ({ s, v: r.get(s, F) })).filter((x): x is { s: WStore; v: number } => x.v != null).sort((a, b) => b.v - a.v), mid = middle(R.map((x) => x.v)), lo = Math.min(0, ...R.map((x) => x.v)), hi = Math.max(0, ...R.map((x) => x.v)), W = hi - lo || 1, list = all ? R : R.slice(0, 15), food = r.l === "Food bought";
-  return <Card title="Every store, ranked" sub={(food && f ? monthName(f.m.month) : md(w.month.from) + " to " + md(w.month.to)) + ", " + r.high.charAt(0).toLowerCase() + r.high.slice(1)} tags={mid != null ? <Tag>Middle store {r.fmt(mid)}</Tag> : undefined} info={["Pick what to rank by. Each store shows its place, its number and the numbers that drive it.", r.note, food && "The dark line on each bar is 28%.", L.length > R.length && !(food && !FOOD_ALL) && ["Not ranked", (L.length - R.length) + (L.length - R.length === 1 ? " store isn't" : " stores aren't") + " ranked: not enough on file for this number."], "Nothing here is a grade. Only food cost has a target, and it is shown next to its line, not colored, until the owner says what the 28% counts."]}>
+  return <Card title="Every store, ranked" sub={(food && f ? monthName(f.m.month) : md(w.month.from) + " to " + md(w.month.to)) + ", " + r.high.charAt(0).toLowerCase() + r.high.slice(1)} tags={mid != null ? <><Tag>Middle store {r.fmt(mid)}</Tag>{r.l === "Overtime hours" && otOnly() ? <Tag>{otOnly()}</Tag> : null}</> : undefined} info={["Pick what to rank by. Each store shows its place, its number and the numbers that drive it.", r.note, r.l === "Overtime hours" && otWhy(), food && "The dark line on each bar is 28%.", L.length > R.length && !(food && !FOOD_ALL) && ["Not ranked", (L.length - R.length) + (L.length - R.length === 1 ? " store isn't" : " stores aren't") + " ranked: not enough on file for this number."], "Nothing here is a grade. Only food cost has a target, and it is shown next to its line, not colored, until the owner says what the 28% counts."]}>
     <div className="mb-3"><Chips label="Rank by" o={RANKS.map((x) => x.l)} v={by} on={(x) => { setBy(x); setAll(false); }} /></div>
     {food && !FOOD_ALL ? <div data-food-preparing><None icon="clock" t="Food cost is being prepared" s="One store's food cost is on that store's page." /></div> : food && !(fd && fd.stores && fd.months) ? <div role="status" aria-label="Loading" className="h-[320px] animate-pulse rounded-lg bg-fu-track-soft" /> : R.length ? <ol>{list.map((x, i) => <li key={x.s.code} className="border-t border-border first:border-t-0"><button type="button" onClick={() => open(x.s.code)} className="-mx-2 grid w-[calc(100%+16px)] grid-cols-[2rem_minmax(0,1fr)_auto] items-start gap-x-2 rounded-md px-2 py-2.5 text-left hover:bg-accent"><span className="pt-px text-[14px] tabular-nums text-muted-foreground">{i + 1}</span><span className="min-w-0"><b className="block text-[15px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{nameOf(x.s.code, w)}</b><span className="block whitespace-pre-line text-[13px] leading-snug text-muted-foreground">{r.why(x.s, F) || placeOf(x.s.code)}</span>
         <span className="relative mt-2 block h-2 rounded-full bg-fu-track-soft">{lo < 0 ? <i className="absolute inset-y-[-3px] w-px bg-fu-line-strong" style={{ left: ((0 - lo) / W) * 100 + "%" }} /> : null}<i className="absolute inset-y-0 rounded-full" style={{ left: ((Math.min(0, x.v) - lo) / W) * 100 + "%", width: Math.max(0.8, (Math.abs(x.v) / W) * 100) + "%", background: x.v < 0 ? "var(--fu-axis)" : BLUE }} />{food ? <i className="absolute inset-y-[-3px] w-[2.5px] bg-foreground" style={{ left: "calc(" + ((LINE - lo) / W) * 100 + "% - 1.25px)" }} /> : null}</span></span>
@@ -175,8 +176,6 @@ export function Home() {
   if (!H.LATEST) return <Page title="Home"><Card><None t="No sales days are on file yet" /></Card></Page>;
   const d = w.d && w.d.day ? w.d : null, h = d ? headFor(d, codes, all) : null, on = new Set(codes), St = d ? d.stores.filter((s) => on.has(s.code)) : [], missing = d ? d.missing.filter((m) => on.has(m.code)) : [];
   const day = wd(S.day, "long");
-  const ot: Record<string, { n: number; ot: number }> = {}; for (const x of St) if (x.labor && x.labor.hours > 0 && x.state) { const q = (ot[x.state] ||= { n: 0, ot: 0 }); q.n++; q.ot += x.labor.ot; }
-  const noOt = Object.keys(ot).filter((q) => ot[q].n >= 3 && ot[q].ot === 0).sort().map((q) => STATE[q] || q);
   const lede = day + ", " + mdY(S.day) + (all ? "" : ", " + scopeLabel());
   const waitFood = FOOD_ALL && !(fd.d && fd.d.stores) && !fd.err, waitPrices = all && !pr.d && !pr.err, busy = sub === "worth" && (waitFood || waitPrices) ? "Still working out " + [waitFood ? "food cost by store" : "", waitPrices ? "vendor prices" : ""].filter(Boolean).join(" and ") + " from the bills. They join the list when they are in." : "";
   const rest = [!asked.stores ? "Food cost by store" : "", all && !asked.prices ? "vendor prices" : ""].filter(Boolean).join(" and "), restLine = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) + (rest.includes(" and ") ? " are not in this short list." : (rest.startsWith("F") ? " is" : " are") + " not in this short list.") : "";
@@ -185,8 +184,9 @@ export function Home() {
       sub === "worth" ? <WorthTab L={L} ready={short} w={d} missing={missing} busy={busy} /> :
       sub === "ranks" ? <RanksTab w={d} L={St} fd={fd.d} day={S.day} by={rankBy} setBy={setRankBy} /> :
       sub === "food" ? <FoodTab fd={fd.d} err={fd.err} again={fd.again} day={S.day} on={on} all={all} /> : <>
-        <Changed h={h} w={d} noOt={noOt} />
+        <Changed h={h} w={d} />
         <WorthCard L={L} ready={short} err="" again={w.again} rest={restLine} />
+        {all && short ? <TopInsights n={4} /> : null}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"><Movers w={d} L={St} /><FoodCard fd={fd.d} err={fd.err} day={S.day} on={on} all={all} /></div>
         {short ? <HomeReviews /> : null}
         <Missing w={d} missing={missing} />

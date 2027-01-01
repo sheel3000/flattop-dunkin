@@ -36,14 +36,18 @@ export const between = (a: string, z: string) => range(a, Math.round((DT(z).getT
 export const fmtD = (d: string, o: Intl.DateTimeFormatOptions) => DT(d).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
 export const wd = (d: string, l: "short" | "long" = "short") => fmtD(d, { weekday: l }), md = (d: string) => fmtD(d, { month: "short", day: "numeric" });
 
+/** The street part of a vendor's store name: "345176 - 1401Illinois Route 59" is "1401 Illinois Route 59". The space the vendor left out after the house number
+ *  is put back for the screen only; the stored name is never touched. "17W460 22nd St" stays as it is */
+export const street = (n: string | null | undefined) => String(n || "").replace(/^\s*\d+\s*-\s*/, "").trim().replace(/^(\d+)([A-Z][a-z]{2,})/, "$1 $2");
+
 // ---- every store and every loaded day, kept so any day, week or group of stores can be added up here
 type Day<T> = Record<string, Record<string, T>>;
 export const H = { stores: [] as Store[], by: {} as Record<string, Store>, /** [net, gross, voids, void count, comps] */ sales: {} as Day<number[]>, /** [hours, overtime hours, dollars, people, punches still open] */ labor: {} as Day<number[]>, /** [checks, dollars] */ checks: {} as Day<number[]>, /** the days whose store rows have been read, oldest first */ days: [] as string[], /** every day with sales on file, read or not: the days that can be picked */ all: [] as string[], /** the stretches whose store rows have been read */ win: [] as [string, string][], itemDays: [] as string[], /** the first and the latest day on file */ FROM: "", LATEST: "" };
 type Rows = { sales?: any[][]; labor?: any[][]; checks?: any[][] };
 /** Store rows into what is kept, for the stores on file */
-function put(d: Rows) { const one = (o: Day<number[]>, rows: any[][] | undefined) => { for (const r of rows || []) if (H.by[r[0]]) (o[r[1]] ||= {})[r[0]] = r.slice(2).map((x) => Number(x) || 0); }; one(H.sales, d.sales); one(H.labor, d.labor); one(H.checks, d.checks); H.days = Object.keys(H.sales).sort(); }
+function put(d: Rows) { const one = (o: Day<number[]>, rows: any[][] | undefined) => { for (const r of rows || []) if (H.by[r[0]]) (o[r[1]] ||= {})[r[0]] = r.slice(2).map((x) => Number(x) || 0); }; one(H.sales, d.sales); one(H.labor, d.labor); one(H.checks, d.checks); otFor = null; H.days = Object.keys(H.sales).sort(); }
 function build(d: History) {
-  H.stores = (d.stores || []).map((s) => { const m = /^\s*(\d+)\s*-\s*(.+)$/.exec(s.name || ""); return { ...s, name: s.name || s.code, short: m ? m[2] : s.name || s.code, no: m ? m[1] : "" }; });
+  H.stores = (d.stores || []).map((s) => { const m = /^\s*(\d+)\s*-\s*(.+)$/.exec(s.name || ""); return { ...s, name: s.name || s.code, short: street(m ? m[2] : s.name) || s.code, no: m ? m[1] : "" }; });
   H.by = Object.fromEntries(H.stores.map((s) => [s.code, s]));
   H.sales = {}; H.labor = {}; H.checks = {}; put(d);
   // the first read carries the latest weeks of store rows and, on the newer function, the list of every day on file. Older days are read when one is picked
@@ -82,13 +86,27 @@ export function gapLine(): string { const g = gaps().reverse(); return g.length 
 /** One step with an arrow. A step that passes over days that aren't on file says which */
 export function pickDay(d: string) { const a = S.day < d ? S.day : d, z = S.day < d ? d : S.day, over = gaps().find(([p, q]) => p > a && q < z); set({ day: d, note: over ? "Skipped " + stretch(over[0], over[1]) + ": not on file yet. Past days are still loading." : null }); }
 export type Agg = { /** days in the stretch with sales on file */ days: number; /** stores with sales on file in it */ stores: number; net: number; gross: number; comps: number; voids: number; voidN: number; /** labor, when every one of those days has clock-ins on file */ cost: number | null; hours: number | null; ot: number | null; people: number | null; open: number | null; pct: number | null; /** sales for each labor hour */ perHour: number | null; laborStores: number; /** checks, when every one of those days has them on file */ tx: number | null; ticket: number | null; compPct: number | null };
+/** Labor as a share of sales, and sales an hour worked, count a store's day only when it has both hours worked and $100 or more in sales: the same rule as
+ *  dunkin_labor_time. A store with sales and no hours clocked (or a closed day) would otherwise tilt the share */
+const LABOR_FLOOR = 100;
+/** The states with any overtime on the days that are loaded (35 or more). Crunchtime sends none at all for some states, which is not the same as none worked:
+ *  a store there is left out of every overtime share and count. It joins by itself once its state has any. The database goes by state too (ot_states, notes.overtime) */
+let otFor: unknown = null, otIn = new Set<string>();
+export function otStates(): Set<string> { if (otFor !== H.labor) { otFor = H.labor; otIn = new Set(); for (const d in H.labor) for (const c in H.labor[d]) if (H.labor[d][c][1] > 0) otIn.add(H.by[c]?.state || "No state"); } return otIn; }
+export const hasOt = (code: string) => otStates().has(H.by[code]?.state || "No state");
+/** What to say beside an overtime number for these stores: "" when all of them report it, "Illinois only" when some do, "None on file" when none does */
+export function otOnly(codes: string[] = ids()): string { const all = new Set(codes.map((c) => H.by[c]?.state || "No state")), on = [...all].filter((s) => otStates().has(s)).sort(); return !on.length ? "None on file" : on.length === all.size ? "" : on.map((s) => STATE[s] || s).join(" and ") + " only"; }
+/** The states among these stores with no overtime on file, by name */
+export const otNone = (codes: string[] = ids()) => [...new Set(codes.map((c) => H.by[c]?.state || "No state"))].filter((s) => !otStates().has(s)).sort().map((s) => STATE[s] || s);
+/** Why a store or a state is missing from an overtime number, for behind an "i" */
+export const otWhy = (codes: string[] = ids()): [string, string] | "" => { const n = otNone(codes); return n.length ? ["Overtime", "Crunchtime sends no overtime hours for the stores in " + (n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0]) + ", so they are left out of every overtime number, share and count. None on file is not the same as none worked. They join by themselves once any comes in."] : ""; };
 /** One stretch of days for some stores. A part that isn't on file for the whole stretch comes back missing, never as a smaller number */
 export function agg(codes: string[], a: string, z = a): Agg {
-  let net = 0, gross = 0, comps = 0, voids = 0, voidN = 0, days = 0, cost = 0, hours = 0, ot = 0, people = 0, open = 0, lnet = 0, tx = 0, txAmt = 0, lOk = true, cOk = true; const seen = new Set<string>(), lSeen = new Set<string>();
+  let net = 0, gross = 0, comps = 0, voids = 0, voidN = 0, days = 0, cost = 0, hours = 0, ot = 0, people = 0, open = 0, lnet = 0, lcost = 0, lhours = 0, tx = 0, txAmt = 0, lOk = true, cOk = true; const seen = new Set<string>(), lSeen = new Set<string>();
   for (const d of between(a, z)) { const s = H.sales[d]; if (!s) continue; days++; const l = H.labor[d], c = H.checks[d]; if (!l) lOk = false; if (!c) cOk = false;
-    for (const id of codes) { const x = s[id]; if (x) { net += x[0]; gross += x[1]; voids += x[2]; voidN += x[3]; comps += x[4]; seen.add(id); } const y = l && l[id]; if (y) { hours += y[0]; ot += y[1]; cost += y[2]; people += y[3]; open += y[4]; lSeen.add(id); if (x) lnet += x[0]; } const q = c && c[id]; if (q) { tx += q[0]; txAmt += q[1]; } } }
+    for (const id of codes) { const x = s[id]; if (x) { net += x[0]; gross += x[1]; voids += x[2]; voidN += x[3]; comps += x[4]; seen.add(id); } const y = l && l[id]; if (y) { hours += y[0]; ot += y[1]; cost += y[2]; people += y[3]; open += y[4]; lSeen.add(id); if (x && y[0] > 0 && x[0] >= LABOR_FLOOR) { lnet += x[0]; lcost += y[2]; lhours += y[0]; } } const q = c && c[id]; if (q) { tx += q[0]; txAmt += q[1]; } } }
   const L = days > 0 && lOk, C = days > 0 && cOk && tx > 0;
-  return { days, stores: seen.size, net, gross, comps, voids, voidN, cost: L ? cost : null, hours: L ? hours : null, ot: L ? ot : null, people: L ? people : null, open: L ? open : null, pct: L && lnet > 0 ? (100 * cost) / lnet : null, perHour: L && hours > 0 ? lnet / hours : null, laborStores: lSeen.size, tx: C ? tx : null, ticket: C ? txAmt / tx : null, compPct: net > 0 ? (100 * comps) / net : null };
+  return { days, stores: seen.size, net, gross, comps, voids, voidN, cost: L ? cost : null, hours: L ? hours : null, ot: L && codes.some(hasOt) ? ot : null, people: L ? people : null, open: L ? open : null, pct: L && lnet > 0 ? (100 * lcost) / lnet : null, perHour: L && lhours > 0 ? lnet / lhours : null, laborStores: lSeen.size, tx: C ? tx : null, ticket: C ? txAmt / tx : null, compPct: net > 0 ? (100 * comps) / net : null };
 }
 /** Percent up or down on the same days a week before, counting only stores with a number on both. Missing unless both sides are on file */
 export function versus(codes: string[], a: string, z = a, what: "net" | "tx" = "net", back = 7): number | null {
@@ -128,7 +146,7 @@ export function useAsk<T = any>(fn: string, args: Record<string, any> | null): {
   return { d: (key && (got[key] as T)) || null, err: (key && bad[key]) || "", again: () => { sent[key] = false; if (args) fetchOnce(key, fn, args); } };
 }
 export function boot() {
-  db.auth.getSession().then(({ data }) => { const u = data.session?.user; if (u) { R.user = { email: u.email || "" }; load(); } R.ready = true; notify(); }, () => { R.ready = true; notify(); });
+  db.auth.getSession().then(({ data }) => { const u = data.session?.user; if (u && !R.user) { R.user = { email: u.email || "" }; load(); } R.ready = true; notify(); }, () => { R.ready = true; notify(); });
   // a sign-in from the confirmation link in the email arrives here
   db.auth.onAuthStateChange((e, s) => { if (e === "SIGNED_OUT") { R.user = null; forget(); notify(); } else if (e === "SIGNED_IN" && s?.user && !R.user) { R.user = { email: s.user.email || "" }; notify(); setTimeout(load, 0); } });
 }
