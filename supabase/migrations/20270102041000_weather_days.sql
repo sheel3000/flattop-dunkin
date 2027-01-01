@@ -1,4 +1,5 @@
--- Weather and holidays next to sales, part 2: what a day was like, what such days move with, and the functions the pages read. Additive. Applied Jan 1, 2027.
+-- Weather and holidays next to sales, part 2: what a day was like, what such days move with, and the functions the pages read. Additive.
+-- NOT APPLIED. Sent once on Jan 1, 2027; the confirmation could not be shown and was cancelled, nothing ran. It waits for the owner's yes. Tried on a local copy of the sales and weather only.
 -- Needs 20270102040000_weather.sql. Nothing here changes a forecast, an insight or sched_holiday(): see docs/weather.md for what is proposed.
 
 -- ---- holidays ----
