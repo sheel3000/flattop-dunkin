@@ -537,6 +537,8 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Worth a look**: a week keeps the 7-day list. A longer stretch lists a store only when it is above both the stretch before and a year ago, and its dollars are what it is over the higher of the two (`periodLooks.ts`).
 - **What stays fixed, and says so on the card**: Find money and a store's insights (a year), food cost and ways of ordering (by month), Today so far (one day), The counter (a day, or a whole month for ways of ordering and paying), a store's 15 minutes, stock and donuts rung up (one day or the latest), vendor price steps (90 days), Google reviews (30 days), Labor over time on a store's page (its own buttons, ending on the last day picked), streaks (counted back from that day).
 - **On file from**: sales Jan 1, 2025; labor Apr 30, 2025; bills Jul 1, 2025; hours and register items for fewer days. A stretch that reaches past one of them says so.
+- **Checks**: `node app/test/period.test.ts`, and `app/test/period.draw.ts` (every kind, arrows, Back, moving between pages, seven sizes).
+
 ## Jan 1, 2027: Should have used (branch `recipes`)
 
 - **Buying > Food cost > Should have used** (`#/use`, `pages/Use.tsx`, `dunkin_use(store, product)`): what the recipes say the register used against what was bought. Every product, one product's stores (`#/use/P10775`), one store's products (`#/use/<number>`), a card on the store page (`StoreUse`), a finding on Find money (`use`) and five questions.
@@ -570,6 +572,19 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Kept** in `kept_answers` (`comp_streaks`) by the timer `kept-streaks`, 7:47 AM Central all year. By hand, after a load of older sales: `select public.keep_streaks();` (about a second). A day further back than the latest is worked out when asked, in under a second.
 - The note "Sales dropped after a store opened 1.8 miles away" comes from Find money's own answer (`opened`). It says what came first, not what caused it.
 - Checks: `node app/test/streaks.test.ts` (rules, made-up stores) and `app/test/streaks.draw.ts` (pictures, 52 boxes, a tap on a week; saved answers stay outside the repo).
+
+## Jan 1, 2027: Sales and Guests by day, week, month or range (branch `period-sales`, database files applied)
+
+- **What answers for what** (functions are members-only, each under 0.35 s on a year):
+  - Items and Categories: `dunkin_items_span` (+ `dunkin_hours_span`), from `item_days_kept` and `item_months_kept`, which `keep_items()` adds up once a day at 7:45 AM Central. It takes 12 days a run, newest first: after loading a lot of item history run `select public.keep_items(40);` until `left` is 0.
+  - Offers: `dunkin_offers_span`. How it was paid, How people order: `dunkin_orc_span` (`orc.tsx`), store by store `dunkin_order_stores`. What you keep: `dunkin_delivery_span`. Food quality signs: `dunkin_quality_span` (`Quality.tsx`). Reviews: `dunkin_reviews_span` (counts only, no words) and `dunkin_review_list_days`.
+- **A change** counts matching days on file on both sides only, as in `dunkin_period`: two days match when they are as far into their own stretch. December against November is 30 days on each side. Under half of the days on file matched, no change is shown (`fair` in `spans.tsx`). Voids are the same store on the same day; items, offers and payments are for one store a day, since those aren't on file store by store for both sides.
+- **By month only**: Oracle's order types (from Jul 2025), payments (from Sep 2025; Aug 2025 doesn't agree with its own sales), app sales, returns (from Dec 2026), and order types by store (from Nov 2026). A day, a week or a range shows the whole months it touches, tagged "By month". Single days are on file from Dec 31, 2026 and are used when every day picked has one.
+- **Doesn't move with the picker, and says so**: Menu items today (a live reading, so no picker), Crunchtime's payment, paid-out and discount lines (one day on file), money off by store (six days in late December), every-month lines, and on Guests everything under "As of today" (Google's own rating, stores to look at first, half-year moves, replies).
+- **Categories** come from the item's name (`item_category`). On Dec 30, 2026, the day on file both ways: donuts $62,604 against Crunchtime's $62,761 (with Fancy), iced espresso $54,286 against $54,294, hot coffee $41,973 against $41,993, breakfast sandwiches $51,684 against $51,238.
+- **To answer** starts on the last 90 days when one day is picked (a day holds about eight reviews), and on the days picked otherwise. Picking other days there always switches to them.
+- **Food quality signs** are worked out over 28 days or more. A day or a week shows the counts only.
+- Checks: `node app/test/reviewspan.test.ts`, and `app/test/sales.draw.ts` (13 pages, eight stretches, phone and laptop, light and dark).
 
 ## Jan 1, 2027: Weather and holidays (branch `weather`)
 

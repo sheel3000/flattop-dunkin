@@ -23,7 +23,8 @@ import { Orders } from "@/dunkin/pages/Orders";
 import { Data } from "@/dunkin/pages/Data";
 import { Use } from "@/dunkin/pages/Use";
 import { Prices } from "@/dunkin/pages/Prices";
-import { Delivery, qualitySlot } from "@/dunkin/pages/Delivery";
+import { Delivery } from "@/dunkin/pages/Delivery";
+import { qualitySlot } from "@/dunkin/pages/Quality";
 import { Reviews } from "@/dunkin/pages/Reviews";
 import { FoodReviews } from "@/dunkin/reviews/parts";
 

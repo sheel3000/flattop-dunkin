@@ -1,6 +1,6 @@
 // Draws the Delivery page (sales, what you keep, food quality signs) from the built app, on a phone and a laptop, light and dark.
 // Nothing reaches the real project: every request is answered here from a folder of saved answers, which is never kept in this repo.
-// The folder holds dunkin_history.json, dunkin_delivery.json and dunkin_quality.json. FILES=1 also draws the page as it would look once payout files are in, on made-up files.
+// The folder holds dunkin_history.json, dunkin_delivery.json, and the answers for the days picked as sales.draw.ts names them (dunkin_delivery_span__..., dunkin_quality_span__...). Every kind of stretch is drawn there; here the page is used. FILES=1 also draws the page as it would look once payout files are in, on made-up files.
 // Run, from the repo: (cd app && npm run build) && NODE_PATH=$(npm root -g) npx tsx app/test/delivery.draw.ts <answers folder> <pictures folder> [built app folder]
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +24,7 @@ for (const [w, phone, dark] of LOOKS) {
     if (u.origin !== API) { problems.push("a request to " + u.origin); return route.abort(); }
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: H, body: "" });
     if (u.pathname === "/auth/v1/user") return route.fulfill({ status: 200, contentType: "application/json", headers: H, body: JSON.stringify(session.user) });
-    const fn = u.pathname.replace("/rest/v1/rpc/", ""), x = read(fn), a = fake && fn === "dunkin_delivery" ? FAKE(x) : x;
+    const fn = u.pathname.replace("/rest/v1/rpc/", ""), b = JSON.parse(req.postData() || "{}"), x = read(fn + (b.p_what ? "_" + b.p_what : "") + (b.p_from ? "__" + b.p_from + "_" + b.p_to : "") + (b.p_cmp_from ? "__" + b.p_cmp_from : "")) || read(fn), a = fake && fn === "dunkin_delivery" ? FAKE(x) : x;
     return route.fulfill({ status: a ? 200 : 404, contentType: "application/json", headers: H, body: JSON.stringify(a || { message: "no saved answer" }) });
   });
   const page = await ctx.newPage(), name = w + (dark ? "-dark" : "-light"); page.on("pageerror", (e: Error) => problems.push(name + " page error: " + e.message));
@@ -35,11 +35,11 @@ for (const [w, phone, dark] of LOOKS) {
     await page.setViewportSize({ width: w, height: phone ? 844 : 800 });
   };
   const at = async (hash: string) => { await page.goto("about:blank"); await page.goto(ORIGIN + "/" + hash); await page.locator("#main h1").first().waitFor({ timeout: 15000 }); await sleep(600); };
-  fake = false; await at("#/delivery"); await page.getByText("Every store").first().waitFor({ timeout: 9000 }).catch(() => problems.push(name + ": Sales did not draw")); await shot("1-sales");
+  fake = false; await at("#/delivery?when=2026-12"); await page.getByText("Every store").first().waitFor({ timeout: 9000 }).catch(() => problems.push(name + ": Sales did not draw")); await shot("1-sales");
   if (!dark && w !== 360) { await page.getByText("Per store", { exact: true }).first().click(); await page.getByText(/^\w{3}, \w{3} \d+$/).first().click(); await page.getByText("Ask if it is switched on").first().click().catch(() => {}); await shot("1-sales-day"); }
-  await at("#/delivery/keeps"); await shot("2-keeps");
+  await at("#/delivery/keeps?when=2026-12"); await shot("2-keeps");
   if (!dark && w !== 360) { await page.locator("input[type=range]").fill("20"); const f = path.join(OUT, "made-up.csv"); fs.writeFileSync(f, "Store name,Merchant store ID,Payout date,Payout ID,Subtotal,Commission,Error charges,Net total\nTest,306321,01/12/2026,P1,$100.00,($15.00),($2.00),$83.00\nSomebody else,999999,01/12/2026,P2,$50.00,($5.00),$0.00,$40.00\n"); await page.locator("input[type=file]").setInputFiles(f); await page.getByText("1 payout at 1 store").waitFor({ timeout: 3000 }).catch(() => problems.push(name + ": the file was not read")); await page.locator("#main").getByText("Share", { exact: true }).first().click(); await shot("2-keeps-used"); fs.rmSync(f); }
-  await at("#/delivery/quality"); await page.getByText("Two signs or more").first().waitFor({ timeout: 9000 }).catch(() => problems.push(name + ": Quality did not draw")); await shot("3-quality");
+  await at("#/delivery/quality?when=2026-12"); await page.getByText("Two signs or more").first().waitFor({ timeout: 9000 }).catch(() => problems.push(name + ": Quality did not draw")); await shot("3-quality");
   if (process.env.FILES && !dark) { fake = true; await at("#/delivery/keeps"); await shot("4-MADE-UP-files"); fake = false; }
   await ctx.close();
 }

@@ -11,11 +11,12 @@ import { Icon } from "@/components/ui/icons";
 import { Card, Chips, See, Tag, Tile, Tiles } from "@/components/kit";
 import { BLUE, ORANGE, YELLOW } from "@/lib/palette";
 import { cn } from "@/lib/utils";
-import { H, db, fmtD, go, ids, md, num, useAsk } from "@/dunkin/core";
+import { H, db, fmtD, go, ids, md, num, useAsk, usePeriod } from "@/dunkin/core";
 import { None, Ranked, Wait } from "@/dunkin/parts";
 import { replyDraft } from "@/dunkin/reviews/drafts";
 import { CAN_POST, googleLink } from "@/dunkin/reviews/google";
-import { needs, rating, rowsFor, topicSums, type Over } from "@/dunkin/reviews/model";
+import { needs, rating, rowsFor, type Over } from "@/dunkin/reviews/model";
+import { against, topicsIn, type RSpan, type Side } from "@/dunkin/reviews/span";
 import { TOPICS, topicName } from "@/dunkin/reviews/topics";
 import { WHY, next, stateName, waiting, type Act, type State } from "@/dunkin/reviews/work";
 
@@ -77,14 +78,17 @@ export function Review({ r: r0, store = true, place, open: open0, onChanged }: {
 
 // ---- the list, with its filters
 type Answer = { total: number; counts: Record<string, number>; rows: Rev[] };
-export type Want = { state: string; stars: string; topic: string; store: string; days: string };
+/** days: one of DAYS, or PICKED for the days in the top bar, which are then in span */
+export type Want = { state: string; stars: string; topic: string; store: string; days: string; span?: { from: string; to: string } | null };
+export const PICKED = "Days picked";
 export const STARS = ["1 or 2", "3", "4 or 5", "Any"], DAYS: [string, number | null][] = [["30 days", 30], ["90 days", 90], ["1 year", 365], ["All on file", null]];
 export const SHOW: [string, string][] = [["waiting", "To answer"], ["drafted", "Drafted"], ["answered", "Answered"], ["no reply", "No reply needed"], ["all", "All"], ["gone", "Gone from Google"]];
 const starArg = (s: string) => (s === "1 or 2" ? [1, 2] : s === "3" ? [3] : s === "4 or 5" ? [4, 5] : null);
 export const argsFor = (w: Want, codes: string[] | null, n: number) => ({ p_codes: w.store ? [w.store] : codes, p_stars: starArg(w.stars), p_topic: w.topic || null, p_state: w.state, p_days: DAYS.find((d) => d[0] === w.days)?.[1] ?? null, p_words: false, p_limit: n, p_offset: 0 });
+const askFor = (w: Want, codes: string[] | null, n: number): [string, Record<string, any>] => (w.days === PICKED && w.span ? ["dunkin_review_list_days", { p_from: w.span.from, p_to: w.span.to, p_codes: w.store ? [w.store] : codes, p_stars: starArg(w.stars), p_topic: w.topic || null, p_state: w.state, p_limit: n }] : ["dunkin_review_list", argsFor(w, codes, n)]);
 /** state chips with their counts, then the reviews. The filters around it belong to the page */
 export function ReviewList({ want, codes, on, store = true, places, word = "No review matches that" }: { want: Want; codes: string[] | null; on: (p: Partial<Want>) => void; store?: boolean; places: Record<string, string>; word?: string }) {
-  const [n, setN] = React.useState(20), key = JSON.stringify([want, codes]), q = useAsk<Answer>("dunkin_review_list", argsFor(want, codes, n)), last = React.useRef<Answer | null>(null), was = React.useRef(key);
+  const [n, setN] = React.useState(20), key = JSON.stringify([want, codes]), q = useAsk<Answer>(...askFor(want, codes, n)), last = React.useRef<Answer | null>(null), was = React.useRef(key);
   if (was.current !== key) { was.current = key; if (n !== 20) setN(20); } if (q.d) last.current = q.d; const d = q.d || last.current, c = d?.counts, count = (k: string) => (c ? (k === "waiting" ? c.new + c.drafted : c[k] || 0) : undefined);
   const shown = SHOW.filter(([k]) => k === want.state || k === "waiting" || k === "all" || (count(k) || 0) > 0);
   return <><div role="group" aria-label="Which ones" className="-mx-1 flex flex-wrap gap-1.5 px-1">{shown.map(([k, l]) => <button key={k} type="button" aria-pressed={want.state === k} onClick={() => on({ state: k })} className={cn("flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[14px] font-medium transition-colors", want.state === k ? "border-foreground bg-foreground text-card" : "border-input bg-card text-fu-body hover:bg-accent")}>{l}{count(k) == null ? null : <span className={cn("tabular-nums", want.state === k ? "opacity-70" : "text-muted-foreground")}>{num(count(k))}</span>}</button>)}</div>
@@ -115,12 +119,18 @@ export function StoreReviews({ code, onSettled }: { code: string; /** called onc
     <div className="mt-4"><StarBar low={s[0] + s[1]} three={s[2]} high={s[3] + s[4]} label="Last half-year" /></div>
     {d.topics && d.topics.length ? <p className="mt-3 flex flex-wrap gap-1.5">{d.topics.map(([k, c]) => <Tag key={k}>{lowName(k) + ", " + c}</Tag>)}</p> : null}</Card>;
 }
-/** Delivery, Food quality: how often guests write that the food or the drink was wrong, and where. A review that says both is in both counts, so the two are never added */
+/** What guests wrote in the days picked, beside the days before and a year before. One answer holds all three */
+export function useReviewSpan(/** one store only */ code = "") {
+  const p = usePeriod(), q = useAsk<RSpan>("dunkin_reviews_span", { p_from: p.from, p_to: p.to, p_prev_from: p.prev.from, p_prev_to: p.prev.to, p_year_from: p.year.from, p_year_to: p.year.to }), d = q.d, on = new Set(code ? [code] : ids()), len = (a: string, z: string) => Math.round((Date.parse(z) - Date.parse(a)) / 864e5), [pick, setPick] = React.useState<Side>("prev");
+  const short = { prev: len(p.prev.from, p.prev.to) < len(p.from, p.to), year: len(p.year.from, p.year.to) < len(p.from, p.to) }, has = { prev: !!d && !!against(d, on, "prev", short.prev), year: !!d && !!against(d, on, "year", short.year) }, side: Side | null = has[pick] ? pick : has.prev ? "prev" : has.year ? "year" : null;
+  return { p, d, err: q.err, again: q.again, on, side, short: side ? short[side] : false, shorts: short, both: has.prev && has.year, setPick, vs: side ? p[side].label : "", cmp: d && side ? against(d, on, side, short[side]) : null };
+}
+/** Guests, Food quality signs: how often guests write that the food or the drink was wrong, and where. A review that says both is in both counts, so the two are never added */
 export function FoodReviews() {
-  const q = useAsk<Over>("dunkin_reviews", { p_what: "overview" }), o = q.d; if (!o) return q.err ? null : <Wait h={240} />;
-  const T = topicSums(o, new Set(ids()), "low"), f = T.find((t) => t.k === "food"), d = T.find((t) => t.k === "drink"), L = (f?.stores || []).filter((s) => s.n), dn = new Map((d?.stores || []).map((s) => [s.code, s.n])); if (!o.on_file.reviews) return null;
-  return <Card title="What guests say about the food" sub="Google reviews of 1 to 3 stars, last 90 days" right={<See onClick={() => go("reviews", "topics")} label="Open what reviews are about">Open</See>} info={["Found by plain word rules in reviews of 1 to 3 stars: stale, cold, burnt or hard food, and drinks that were weak, too sweet or mostly ice.", "A review that says both is in both counts. Most guests never write a review, so this shows where to taste, not how often it goes wrong."]}>
-    <Tiles n={2}>{([["Stale, cold or burnt food", f], ["Drink not right", d]] as const).map(([l, t]) => <Tile key={l} l={l} v={num(t?.now || 0)} d={num(t?.was || 0) + " in the 90 days before"} />)}</Tiles>
-    {L.length ? <div className="mt-3"><Ranked word="stores" first={5} rows={L.map((s) => ({ k: s.code, name: nm(s.code), sub: city(s.code), side: dn.get(s.code) ? dn.get(s.code) + " on drinks" : undefined, t: num(s.n) + " on food", v: s.n, run: () => go("reviews", s.code) }))} /></div> : null}</Card>;
+  const s = useReviewSpan(), d = s.d; if (!d) return s.err ? null : <Wait h={240} />;
+  const T = topicsIn(d, s.on, "low", s.side, s.short), f = T.find((t) => t.k === "food"), k = T.find((t) => t.k === "drink"), L = f?.stores || [], dn = new Map((k?.stores || []).map((x) => [x.code, x.n]));
+  return <Card title="What guests say about the food" sub={"Google reviews of 1 to 3 stars, " + s.p.label} right={<See onClick={() => go("reviews", "topics")} label="Open what reviews are about">Open</See>} info={["Found by plain word rules in reviews of 1 to 3 stars: stale, cold, burnt or hard food, and drinks that were weak, too sweet or mostly ice.", s.cmp && ["Then", "The same " + num(s.cmp.stores) + " stores on matching days, " + s.vs + "."], "A review that says both is in both counts. Most guests never write a review, so this shows where to taste, not how often it goes wrong."]}>
+    <Tiles n={2}>{([["Stale, cold or burnt food", f], ["Drink not right", k]] as const).map(([l, t]) => <Tile key={l} l={l} v={num(t?.n || 0)} d={s.cmp ? num(t?.was || 0) + " in " + s.vs : undefined} />)}</Tiles>
+    {L.length ? <div className="mt-3"><Ranked word="stores" first={5} rows={L.map((x) => ({ k: x.code, name: nm(x.code), sub: city(x.code), side: dn.get(x.code) ? dn.get(x.code) + " on drinks" : undefined, t: num(x.n) + " on food", v: x.n, run: () => go("reviews", x.code) }))} /></div> : null}</Card>;
 }
 export { Chips, fmtD };
