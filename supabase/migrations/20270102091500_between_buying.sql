@@ -1,7 +1,7 @@
 -- Any stretch of days on Busy hours and Buying (branch period-ops). The dates and the rules for holding one stretch against another are in 20270102091000_between_labor.sql. New functions only.
 -- BUSY HOURS. Checks and sales hour by hour: each day while there are 14 or fewer, otherwise an ordinary Monday, Tuesday and so on (added up, with how many of each day are behind it)
 create or replace function public.dunkin_hours_between(p_from date, p_to date, p_prev_from date, p_prev_to date, p_year_from date, p_year_to date, p_codes text[] default null)
-returns jsonb language plpgsql stable security definer set search_path to 'public' as $function$
+returns jsonb language plpgsql stable security definer set search_path to 'public' set work_mem to '48MB' as $function$
 declare r jsonb; v_each boolean := p_to - p_from < 14;
 begin
   if auth.uid() is null or not exists (select 1 from members m where m.user_id = auth.uid()) then return jsonb_build_object('allowed', false); end if;
@@ -23,7 +23,7 @@ end $function$;
 
 -- ORDERS, by the day delivered (the day expected while there is none) or the day placed
 create or replace function public.dunkin_orders_between(p_from date, p_to date, p_prev_from date, p_prev_to date, p_year_from date, p_year_to date, p_codes text[] default null, p_by text default 'day', p_placed boolean default false)
-returns jsonb language plpgsql stable security definer set search_path to 'public' as $function$
+returns jsonb language plpgsql stable security definer set search_path to 'public' set work_mem to '48MB' as $function$
 declare r jsonb; v_first date;
 begin
   if auth.uid() is null or not exists (select 1 from members m where m.user_id = auth.uid()) then return jsonb_build_object('allowed', false); end if;
@@ -48,7 +48,7 @@ end $function$;
 
 -- FOOD COST: what was bought over what was sold, from ct_food_day. A whole month comes to the same numbers as dunkin_food()
 create or replace function public.dunkin_food_between(p_from date, p_to date, p_prev_from date, p_prev_to date, p_year_from date, p_year_to date, p_codes text[] default null, p_by text default 'day')
-returns jsonb language plpgsql stable security definer set search_path to 'public' as $function$
+returns jsonb language plpgsql stable security definer set search_path to 'public' set work_mem to '48MB' as $function$
 declare r jsonb; v_first date; v_last date;
 begin
   if auth.uid() is null or not exists (select 1 from members m where m.user_id = auth.uid()) then return jsonb_build_object('allowed', false); end if;
@@ -73,9 +73,7 @@ begin
       'premium', round(sum(prem), 2), 'other', round(sum(other), 2), 'unknown', round(sum(unk), 2), 'drops', sum(drops)) from v where k = 'cur'),
     'held', (select jsonb_object_agg(k, j) from (select b.k, jsonb_build_object('stores', count(*), 'net', round(sum(x.net), 2), 'net0', round(sum(y.net), 2), 'food', round(sum(x.food), 2), 'food0', round(sum(y.food), 2), 'paper', round(sum(x.paper), 2), 'paper0', round(sum(y.paper), 2),
       'purchases', round(sum(x.t), 2), 'purchases0', round(sum(y.t), 2), 'drops', sum(x.drops), 'drops0', sum(y.drops)) j from both_ b join v x on x.c = b.c and x.k = 'cur' join v y on y.c = b.c and y.k = b.k group by 1) q2),
-    'columns', jsonb_build_array('store', 'net', 'food', 'paper', 'purchases', 'bills', 'drops', 'held'),
     'stores', (select coalesce(jsonb_agg(jsonb_build_array(v.c, round(net, 2), round(food, 2), round(paper, 2), round(t, 2), bills, drops, hc.j) order by v.c), '[]'::jsonb) from v left join hc on hc.c = v.c where k = 'cur'),
-    'bar_columns', jsonb_build_array('bar', 'net', 'food', 'paper', 'purchases', 'bills', 'drops', 'year_net', 'year_food', 'year_paper'),
     'bars', (select coalesce(jsonb_agg(jsonb_build_array(bn.b, round(bn.net, 2), round(coalesce(bf.food, 0), 2), round(coalesce(bf.paper, 0), 2), round(coalesce(bf.t, 0), 2), coalesce(bf.bills, 0), coalesce(bf.drops, 0), round(yn.net, 2), round(yf.food, 2), round(yf.paper, 2)) order by bn.b), '[]'::jsonb)
       from bn left join bf on bf.b = bn.b left join yn on yn.b = bn.b left join yf on yf.b = bn.b)) into r;
   return r;
@@ -83,7 +81,7 @@ end $function$;
 
 -- NATIONAL DCP: its own invoices by the date on them, for the stores read. What is still open has no dates of its own: that stays in dunkin_more('dcp')
 create or replace function public.dunkin_dcp_between(p_from date, p_to date, p_prev_from date, p_prev_to date, p_year_from date, p_year_to date, p_codes text[] default null, p_by text default 'day')
-returns jsonb language plpgsql stable security definer set search_path to 'public' as $function$
+returns jsonb language plpgsql stable security definer set search_path to 'public' set work_mem to '48MB' as $function$
 declare r jsonb; v_first date; v_last date;
 begin
   if auth.uid() is null or not exists (select 1 from members m where m.user_id = auth.uid()) then return jsonb_build_object('allowed', false); end if;
@@ -107,7 +105,7 @@ end $function$;
 
 -- One store's National DCP deliveries, line by line, by ship date: food, paper and other, by category and by item, next to today's list price
 create or replace function public.dunkin_dcp_store_between(p_store text, p_from date, p_to date, p_prev_from date, p_prev_to date, p_year_from date, p_year_to date, p_by text default 'day')
-returns jsonb language plpgsql stable security definer set search_path to 'public' as $function$
+returns jsonb language plpgsql stable security definer set search_path to 'public' set work_mem to '48MB' as $function$
 declare r jsonb; v_first date; v_last date; v_store text;
 begin
   if auth.uid() is null or not exists (select 1 from members m where m.user_id = auth.uid()) then return jsonb_build_object('allowed', false); end if;
@@ -129,14 +127,16 @@ end $function$;
 
 -- Crunchtime's book stock, dated on set days: the last date on file up to the end of the stretch. Lines kept under no storage place are on file for some dates only, so they are left out on all of them
 create or replace function public.dunkin_book_between(p_from date, p_to date, p_codes text[] default null)
-returns jsonb language plpgsql stable security definer set search_path to 'public' as $function$
-declare r jsonb; d date;
+returns jsonb language plpgsql stable security definer set search_path to 'public' set work_mem to '48MB' as $function$
+declare r jsonb; d date; v_days date[];
 begin
   if auth.uid() is null or not exists (select 1 from members m where m.user_id = auth.uid()) then return jsonb_build_object('allowed', false); end if;
-  select max(day) into d from ct_count_totals where day <= p_to;
+  -- a date on file for a handful of stores only isn't a date to show
+  select array_agg(day order by day) into v_days from (select day from ct_counts where storage <> 'UNASGN' group by 1 having count(distinct location_code) >= 20) q;
+  select max(x) into d from unnest(v_days) x where x <= p_to;
   with s as materialized (select product_number, max(product) product, max(category) category from ct_stock group by 1),
   c as materialized (select c.* from ct_counts c join ct_locations l on l.code = c.location_code where c.day = d and c.storage <> 'UNASGN' and l.code <> '000000' and (p_codes is null or c.location_code = any (p_codes)))
-  select jsonb_build_object('allowed', true, 'day', d, 'inside', d between p_from and p_to, 'dates', (select jsonb_agg(day order by day) from (select distinct day from ct_count_totals) q),
+  select jsonb_build_object('allowed', true, 'day', d, 'inside', d between p_from and p_to, 'dates', to_jsonb(v_days),
     'stores', (select count(distinct location_code) from c), 'value', (select round(sum(value)) from c),
     'by_store', (select coalesce(jsonb_agg(jsonb_build_object('code', l.code, 'name', l.name, 'city', l.city, 'state', l.state, 'value', q.v, 'lines', q.n) order by q.v desc nulls last), '[]'::jsonb) from (select location_code, round(sum(value)) v, count(*) n from c group by 1) q join ct_locations l on l.code = q.location_code),
     'categories', (select coalesce(jsonb_agg(jsonb_build_object('category', cat, 'value', v, 'products', n) order by v desc nulls last), '[]'::jsonb) from (select coalesce(s.category, 'Other') cat, round(sum(c.value)) v, count(distinct c.product_number) n from c left join s on s.product_number = c.product_number group by 1) q),
