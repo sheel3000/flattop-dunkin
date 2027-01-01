@@ -6,6 +6,7 @@ create table if not exists public.orc_night_state (
   busy_until timestamptz, busy_by text,                              -- the lock: set by site-look for every Oracle request, frees itself when the time is up
   signed_in_at timestamptz,                                          -- the last REAL sign-in through Kernel
   sign_in_asked timestamptz[] not null default '{}',                 -- every time a sign-in was handed out (success or not), last 30 minutes
+  quiet_until timestamptz,                                           -- after a look that failed or was cut: nothing is asked of Oracle before this time
   stopped boolean not null default false, stop_reason text, stopped_at timestamptz,   -- set at the first sign of trouble; only a person clears it
   last_ok_day date, last_ok_at timestamptz, updated_at timestamptz not null default now());
 insert into public.orc_night_state (id) values (1) on conflict (id) do nothing;
@@ -65,6 +66,7 @@ begin
   if s.stopped then return jsonb_build_object('do', 'nothing', 'why', 'stopped: ' || coalesce(s.stop_reason, '')); end if;
   if not p_force and h not in (6, 7) then return jsonb_build_object('do', 'nothing', 'why', 'not the hour'); end if;
   if s.busy_until is not null and s.busy_until > now() then return jsonb_build_object('do', 'nothing', 'why', 'Oracle is busy: ' || coalesce(s.busy_by, '')); end if;
+  if s.quiet_until is not null and s.quiet_until > now() then return jsonb_build_object('do', 'nothing', 'why', 'quiet for five minutes after a look that was cut'); end if;
   update orc_night_step set state = 'failed', finished_at = now(), note = coalesce(note, '') || ' | no answer came back' where state = 'doing' and started_at < now() - interval '6 minutes';
   select * into st from orc_night_step where state = 'todo' and day >= (now() at time zone 'America/Chicago')::date - 3 order by day, seq limit 1;
   if not found then
@@ -115,6 +117,9 @@ begin
   end if;
   if not p_ok then
     update orc_night_step set state = 'failed', finished_at = now(), note = left(coalesce(p_note, ''), 300) where day = p_day and seq = p_seq;
+    -- Oracle may still be working on the question of the look that was cut: nothing at all is asked for five minutes. (On Jan 1, 2027 a
+    -- question asked again 90 seconds after a cut look came back about 1.8 times too high.) The failed step itself waits for the 7:00 pass.
+    update orc_night_state set quiet_until = now() + interval '5 minutes', updated_at = now() where id = 1;
     return jsonb_build_object('failed', st.name, 'tries', st.tries);
   end if;
   update orc_night_step set state = 'done', finished_at = now(), note = left(coalesce(p_note, ''), 300) where day = p_day and seq = p_seq;

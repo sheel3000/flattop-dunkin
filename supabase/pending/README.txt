@@ -24,6 +24,8 @@ Rules built in:
     and never a third within 30 minutes (that stops the night). A look that fails or runs out of time never leads to a sign-in.
     (On Jan 1, 2027 the hand worker signed in four times in 14 minutes because a timed-out look reset its clock; it has the same
     two limits now.)
+  - Five minutes of quiet after any look that failed or was cut by its time limit: Oracle may still be working on that question, and a
+    question asked again on top of it once came back wrong (August 2025 payments, Jan 1, 2027). The failed step waits for the 7:00 pass.
   - Stop at the first sign of trouble. A password, lockout or captcha message is never retried: the night stops, the status says why,
     and it stays stopped until a person clears it (orc_night_clear) after signing in on Kernel by hand.
   - A plain failure (time ran out, an error answer) is tried once more at the 7:00 pass, then the night stops.
