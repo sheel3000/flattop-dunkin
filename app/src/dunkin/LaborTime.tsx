@@ -53,9 +53,9 @@ function partOf(g: Grain, r: Row, first: string | null): string {
 }
 
 /** store: a store code, or null for the stores in view at the top of the page (every store, or one state). pick: with null, a picker for one of them */
-export function LaborTime({ store, pick, onSettled }: { store: string | null; pick?: boolean; /** called once its read has answered or failed, so a page can keep to one read at a time */ onSettled?: () => void }) {
+export function LaborTime({ store, pick, start, onSettled }: { store: string | null; pick?: boolean; /** days, weeks or months first */ start?: Grain; /** called once its read has answered or failed, so a page can keep to one read at a time */ onSettled?: () => void }) {
   useS(); const [one, setOne] = React.useState(""), L = scoped(), id = store || (pick && L.some((s) => s.code === one) ? one : null), state = !id && S.scope.type === "state" ? S.scope.value : null, day = S.day;
-  const [g, setG] = React.useState<Grain>("day"), [n, setN] = React.useState<Record<Grain, number>>({ day: 30, week: 13, month: 0 }), [m, setM] = React.useState<M>("pct"), [at, setAt] = React.useState(""), [open0, setOpen] = React.useState<{ k: string; of: "week" | "month" } | null>(null);
+  const [g, setG] = React.useState<Grain>(start || "day"), [n, setN] = React.useState<Record<Grain, number>>({ day: 30, week: 13, month: 0 }), [m, setM] = React.useState<M>("pct"), [at, setAt] = React.useState(""), [open0, setOpen] = React.useState<{ k: string; of: "week" | "month" } | null>(null);
   // a month or a week that was opened, until the day picked moves to before it
   const open = open0 && open0.k <= day ? open0 : null, end = open ? (open.of === "week" ? addD(open.k, 6) : lastOf(open.k)) : day, z0 = open && g === "week" ? addD(monday(end), 6) : end, to = z0 < day ? z0 : day;
   const from = open ? (g === "week" ? monday(open.k) : open.k) : g === "day" ? addD(day, 1 - n.day) : g === "week" ? addD(monday(day), -7 * (n.week - 1)) : null;

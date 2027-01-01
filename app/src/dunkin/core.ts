@@ -1,9 +1,11 @@
 // Sign-in, the database reads the pages use, the days and stores added up for them, and the little bit of state the shell keeps. Nothing in this file writes anything.
 // What the app writes is not written from here: a store's week (dunkin_schedule_save), bags typed in on Donuts > Money back (dunkin_moneyback_save), questions and answers (dunkin_question_save), payout files. Everything else is read-only.
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { host } from "@/lib/host";
 import { moved } from "@/dunkin/nav";
+import { holding, lastIn, read as readWhen, step, view, write as writeWhen, type Kind, type Period, type View } from "@/dunkin/period";
+export type { Kind, Period, View };
 
 export const db = createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb_publishable_jfJnn7N7ROwQ2KJCtqU4ag_K7zyGvAA");
 
@@ -14,17 +16,50 @@ export type Scope = { type: "all" | "state"; value: string | null };
 
 /** What came back from the database. Nothing is made up here: a number that is not loaded stays missing */
 export const R = { ready: false, user: null as { email: string } | null, over: null as History | null, err: "", busy: 0, /** a day further back whose store rows are being read right now */ dayWait: "" };
-type State = { page: string; sub: string; peek: string | null; dark: boolean; info: { t: string; b: (string | [string, string])[] } | null; day: string; scope: Scope; /** one quiet line under the top bar, such as the days a step skipped */ note: string | null };
+type State = { page: string; sub: string; peek: string | null; dark: boolean; info: { t: string; b: (string | [string, string])[] } | null; /** the last day of per that is on file: a page that only knows a day reads this */ day: string; /** the day, week, month or range picked in the top bar. Read it with usePeriod, change it with setPeriod */ per: Period; scope: Scope; /** one quiet line under the top bar, such as the days a step skipped */ note: string | null };
 const parse = () => { const m = /^#\/([a-z]+)(?:\/([^/?#]+))?/.exec(location.hash); const [page, sub] = m ? moved(m[1], m[2] ? decodeURIComponent(m[2]) : "") : ["today", ""]; return { page, sub }; };
-export const S: State = { ...parse(), peek: null, dark: false, info: null, day: "", scope: { type: "all", value: null }, note: null };
+export const S: State = { ...parse(), peek: null, dark: false, info: null, day: "", per: holding("day", "2026-01-01"), scope: { type: "all", value: null }, note: null };
 try { S.dark = localStorage.getItem("ft-dark") === "1"; } catch { /* starts light */ }
 
 let v = 0; const subs = new Set<() => void>();
 const notify = () => { v++; subs.forEach((f) => f()); };
 export const useS = () => { useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => v); return S; };
-export const set = (p: Partial<State>) => { const moved = p.day != null && p.day !== S.day; if (moved && p.note === undefined) S.note = null; Object.assign(S, p); if (moved) wantDay(S.day); notify(); };
-window.addEventListener("hashchange", () => { set({ ...parse(), peek: null, note: null }); document.getElementById("main")?.scrollTo(0, 0); });
-export const go = (page: string, sub?: string) => { const h = "#/" + page + (sub ? "/" + encodeURIComponent(sub) : ""); if (location.hash === h) set({ peek: null }); else location.hash = h; };
+/** A day on its own (a tap on a chart, an arrow) makes that day the period */
+export const set = (p: Partial<State>) => { const to = p.day != null && !p.per, moved = p.day != null && p.day !== S.day; if (moved && p.note === undefined) S.note = null; Object.assign(S, p); if (to) { S.per = holding("day", S.day); address(); } if (moved) wantDay(S.day); notify(); };
+
+// ---- what is picked lives in the address: #/home?when=2026-12. No "when" is the latest day, so a link written before there was one still works and the default rolls on by itself
+const asked = () => readWhen(new URLSearchParams(location.hash.split("?")[1] || "").get("when"));
+/** An address with the period in it, for a page that keeps something of its own after the "?" */
+export const withWhen = (h: string) => { const [path, q] = h.split("?"), t = new URLSearchParams(q || ""); t.delete("when"); if (H.LATEST && !(S.per.k === "day" && S.per.to === H.LATEST)) t.set("when", writeWhen(S.per)); const x = t.toString(); return path + (x ? "?" + x : ""); };
+/** Each address the app has written or read is marked, so going back to one is told from a link that was just followed */
+const mark = (h: string) => history.replaceState({ ...(history.state || {}), ft: 1 }, "", h);
+function address(push = false) { if (!/^#\/[a-z]/.test(location.hash)) Object.assign(S, { page: "home", sub: "" }); const h = withWhen(/^#\/[a-z]/.test(location.hash) ? location.hash : "#/home"); if (push && h !== location.hash) history.pushState({ ft: 1 }, "", h); else mark(h); }
+/** The period in the address when it has one with a day on file, or the latest day */
+function resolve(): Partial<State> { const p = asked(), d = p ? lastIn(p, H.all) : ""; return p && d ? { per: p, day: d } : { per: holding("day", H.LATEST), day: H.LATEST, note: p ? "Nothing is on file for the dates in that link. Showing the latest day." : null }; }
+window.addEventListener("hashchange", () => {
+  const back = !!history.state?.ft, at = { ...parse(), peek: null, note: null }, when = H.LATEST && (back || asked()) ? resolve() : {};
+  set({ ...at, ...when }); if (H.LATEST) mark(withWhen(location.hash)); document.getElementById("main")?.scrollTo(0, 0);
+});
+/** Pick a day, a week, a month or a range. The pick stays as the page changes; step is true for an arrow, which doesn't add to what Back goes through */
+export function setPeriod(p: Period, arrow = false) { const d = lastIn(p, H.all); if (!d) return; set({ per: p, day: d, note: null }); address(!arrow); }
+/** One step of what this page shows, with an arrow */
+export function stepPeriod(v: Period, by: 1 | -1) { const p = stepTo(v, by); if (p && p.k === "day") pickDay(p.to); else if (p) setPeriod(p, true); }
+export const stepTo = (v: Period, by: 1 | -1) => step(v.k === "month" || v.k === "week" ? holding(v.k, v.from) : { k: v.k, from: v.from, to: v.to }, by, H.all);
+
+// ---- what each page can do with it. A page that never asks is taken to know one day
+const live = new Map<object, { at: string; can: Kind[] }>(), last: Record<string, Kind[]> = {}, here = () => S.page + "/" + S.sub;
+/** The kinds the page on screen can show, or null when nothing on it asks */
+export function canNow(): Kind[] | null { const L = [...live.values()].filter((x) => x.at === here()); return L.length ? (["day", "week", "month", "range"] as Kind[]).filter((k) => L.some((x) => x.can.includes(k))) : last[here()] || null; }
+/** What the page on screen shows, for a piece that is on every page (a store's panel): it asks for nothing and doesn't touch the picker */
+export const shown = (): View => view(S.per, H.all, canNow() || ["day"]);
+/** What is picked, as this page can show it. can: the kinds it knows; leave it out when it knows them all. Calling it also puts the picker in the top bar.
+ *  from and to never run past the latest day on file. prev and year are what to hold it against; instead says so when the page shows something near the pick, not the pick */
+export function usePeriod(can?: Kind[]): View {
+  useS(); const id = useRef({}), key = (can || ["day", "week", "month", "range"]).join(), at = here();
+  useLayoutEffect(() => { const me = id.current; live.set(me, { at, can: key.split(",") as Kind[] }); last[at] = canNow()!; notify(); return () => { live.delete(me); }; }, [key, at]);
+  return view(S.per, H.all, key.split(",") as Kind[]);
+}
+export const go = (page: string, sub?: string) => { const h = withWhen("#/" + page + (sub ? "/" + encodeURIComponent(sub) : "")); if (location.hash === h) set({ peek: null }); else location.hash = h; };
 export const setDark = (d: boolean) => { try { localStorage.setItem("ft-dark", d ? "1" : "0"); } catch { /* only this visit */ } set({ dark: d }); };
 Object.assign(host, { go, set, dark: () => S.dark });
 
@@ -56,7 +91,8 @@ function build(d: History) {
   H.all = Array.from(new Set(listed.concat(H.days))).sort(); H.FROM = H.all[0] || ""; H.LATEST = H.days[H.days.length - 1] || H.all[H.all.length - 1] || "";
   H.win = H.days.length ? [[d.from && d.from < H.days[0] ? d.from : H.days[0], H.days[H.days.length - 1]]] : [];
   H.itemDays = (d.item_days || []).map((x) => x.day).sort();
-  if (!S.day || !H.sales[S.day]) S.day = H.LATEST;
+  if (!S.day || asked() || !H.sales[S.day]) Object.assign(S, resolve());
+  if (H.LATEST && /^#\/[a-z]/.test(location.hash)) mark(location.hash); wantDay(S.day);
 }
 /** "Dec 10", and "Dec 10, 2025" when the day is in another year than the latest day on file: two Decembers can be on file at once */
 export const mdY = (d: string) => md(d) + (H.LATEST && d.slice(0, 4) !== H.LATEST.slice(0, 4) ? ", " + d.slice(0, 4) : "");
@@ -65,7 +101,7 @@ export const dayIn = (d: string) => H.win.some(([a, z]) => d >= a && d <= z);
 /** A day on file further back than what has been read: read the four weeks before it and the week after, and keep them. Every page then adds up as it does for a recent day */
 export function wantDay(d: string) {
   if (!d || dayIn(d) || !H.all.includes(d) || R.dayWait === d) return;
-  const a = addD(d, -27), z = addD(d, 7), back = (why: string) => { if (S.day === d) { S.day = H.LATEST; S.note = why; } };
+  const a = addD(d, -27), z = addD(d, 7), back = (why: string) => { if (S.day === d && S.per.k === "day") { set({ day: H.LATEST, note: why }); } };
   R.dayWait = d; R.busy++;
   db.rpc("dunkin_history_days", { p_from: a, p_to: z }).then(({ data, error }) => {
     const x = data as (Rows & { allowed?: boolean; from?: string; to?: string }) | null;

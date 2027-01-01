@@ -4,13 +4,14 @@
 // Nothing here talks to Too Good To Go: a manager types the count into its own app.
 import * as React from "react";
 import { Heat } from "@/components/charts";
-import { Card, Fold, Seg, Tag, Tile, Tiles, copy } from "@/components/kit";
+import { Card, Fold, Info, Seg, Tag, Tile, Tiles, copy } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { k } from "@/lib/format";
-import { H, addD, count, db, md, mdY, money, num, set, useAsk, wd, where } from "@/dunkin/core";
-import { Meter, None, NotLoaded, Only, Ranked, Shade, SortTable, Stats, Wait, shade, type TC } from "@/dunkin/parts";
+import { H, addD, count, db, md, mdY, money, num, set, useAsk, wd, where, type View } from "@/dunkin/core";
+import { Fixed, Held, PeriodTags, datesOf, heldWhy, notIn, pctOf, runs, type Runs } from "@/dunkin/between";
+import { Meter, None, NotLoaded, Pending, Ranked, Shade, SortTable, Stats, Wait, shade, type TC } from "@/dunkin/parts";
 import { REST, SOFT, TableCard, Tags } from "@/dunkin/parts2";
 import { BOX, CREW, MIX, PRESET, REAL_DAYS, WEEKS, YEAR_FEE, bags, clock, crew, first, group, keep, less, listing, windowAt, year, type MAns, type MStore, type Pick, type Real } from "@/dunkin/moneyback";
 
@@ -29,11 +30,13 @@ const Pickstore = ({ codes, v, on, full }: { codes: string[]; v: string; on: (v:
 const bx = (n: number) => n + (n === 1 ? " box" : " boxes");
 const reals = (rows: LRow[]) => { const o: Record<string, Real> = {}; for (const r of rows) { const x = (o[r.store] ||= { days: 0, listed: 0, sold: 0, money: 0 }); x.days++; x.listed += r.listed; x.sold += r.sold; x.money += Number(r.money) || 0; } return o; };
 
-function Left({ S }: { S: MStore[] }) {
-  const [m, setM] = React.useState("Donuts"), [all, setAll] = React.useState(false), i = m === "Donuts" ? 0 : 1, wide = innerWidth >= 640, sum = (s: MStore) => s.w.reduce((t, w) => t + (w[i] || 0), 0), L = S.slice().sort((a, b) => sum(b) - sum(a)), show = all ? L : L.slice(0, 8), hi = Math.max(1, ...L.flatMap((s) => s.w.map((w) => w[i] || 0)));
-  return <Card title="What is left, by store and weekday" sub="Pieces on a usual day" tags={<Tag>The most it could be</Tag>} right={<Shade />} info={[LIMIT, ["A usual day", "The middle one of the days on file for that weekday, the lower of the two when there is an even number. Holidays are left out."], "Darker is more. Most left on top. Tap a store to open it."]}>
+type LStore = { code: string; w: ((number | null)[] | null)[] };
+type LAns = { on_file: number; from: string | null; to: string | null; days_on_file: Runs | null; total: { stores: number; store_days: number; days: number; donuts: number | null; munchkins: number | null; cost: number | null }; held: Partial<Record<"prev" | "year", { stores: number; store_days: number; donuts: number; donuts0: number; munchkins: number; munchkins0: number; cost: number; cost0: number }>> | null; stores: LStore[]; typed: { rows: number; stores: number; listed: number; sold: number; money: number } };
+function Left({ S, p, cols }: { S: LStore[]; p: View; /** the days of the week with anything in them, Monday is 0 */ cols: number[] }) {
+  const [m, setM] = React.useState("Donuts"), [all, setAll] = React.useState(false), i = m === "Donuts" ? 0 : 1, wide = innerWidth >= 640, sum = (s: LStore) => s.w.reduce((t, w) => t + (w?.[i] || 0), 0), L = S.slice().sort((a, b) => sum(b) - sum(a)), show = all ? L : L.slice(0, 8), hi = Math.max(1, ...L.flatMap((s) => s.w.map((w) => w?.[i] || 0)));
+  return <Card title="What is left, by store and weekday" sub={p.days <= 7 ? "Pieces, " + p.label : "Pieces on a usual day, " + p.label} tags={<Tag>The most it could be</Tag>} right={<Shade />} info={[LIMIT, p.days <= 7 ? "" : ["A usual day", "The middle one of the days on file for that weekday in the days picked, the lower of the two when there is an even number. Holidays are left out."], "Darker is more. Most left on top. Tap a store to open it."]}>
     <div className="mb-3"><Seg o={["Donuts", "Munchkins"]} v={m} on={setM} /></div>
-    <Heat top h={wide ? 32 : 30} head={wide ? 190 : 104} rows={show.map((s) => ({ k: s.code, l: nm(s.code) }))} cols={DOW} onPick={(r) => { if (show[r] && H.by[show[r].code]) set({ peek: show[r].code }); }} cell={(r, c) => { const w = show[r].w[c], v = w?.[i]; return v == null ? { t: 0, plain: true, dim: true, s: "–", tip: nm(show[r].code) + ", " + LONG[c] + ": not on file" } : { t: shade(v, 0, hi), s: num(v), tip: nm(show[r].code) + ", a usual " + LONG[c] + ": " + num(v) + " " + m + " left, from " + count(w[4], "day") }; }} />
+    <Heat top h={wide ? 32 : 30} head={wide ? 190 : 104} rows={show.map((s) => ({ k: s.code, l: nm(s.code) }))} cols={cols.map((c) => DOW[c])} onPick={(r) => { if (show[r] && H.by[show[r].code]) set({ peek: show[r].code }); }} cell={(r, c0) => { const c = cols[c0], w = show[r].w[c], v = w?.[i]; return v == null ? { t: 0, plain: true, dim: true, s: "–", tip: nm(show[r].code) + ", " + LONG[c] + ": not on file" } : { t: shade(v, 0, hi), s: num(v), tip: nm(show[r].code) + (p.days <= 7 ? ", " : ", a usual ") + LONG[c] + ": " + num(v) + " " + m + " left" + (p.days <= 7 ? "" : ", from " + count(w![4] || 0, "day")) }; }} />
     {L.length > 8 ? <button type="button" onClick={() => setAll(!all)} className="h-11 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : "Show all " + L.length + " stores"}</button> : null}</Card>;
 }
 
@@ -116,18 +119,20 @@ function Came({ log, err, again, store, setStore }: { log: Log | null; err: stri
   </Card>;
 }
 
-export function MoneyBack() {
-  const q = useAsk<MAns>("dunkin_moneyback", {}), l = useAsk<Log>("dunkin_moneyback_log", {}), [p, setP] = React.useState<Pick>(PRESET.Middle), [store, setStore] = React.useState(""), d = q.d, log = l.d;
-  if (!d && !q.err) return <Wait h={320} />;
-  if (!d || !d.stores?.length || !d.total) return <NotLoaded title="Money back" what="What is left each day, worked out from the kitchen's deliveries and the register." />;
-  const S = d.stores, n = d.days?.length || 0, per = (i: 0 | 1) => S.reduce((t, s) => t + s.w.reduce((a, w) => a + (w[i] || 0), 0), 0) / 7, real = reals(log?.rows || []), got = log?.total, mid = group(S, PRESET.Middle, d.evening_check || 0, false, real);
+export function MoneyBack({ p: picked }: { p: View }) {
+  const a = useAsk<LAns>("dunkin_donut_left_between", picked.have.length ? datesOf(picked) : null), q = useAsk<MAns>("dunkin_moneyback", {}), l = useAsk<Log>("dunkin_moneyback_log", {}), [p, setP] = React.useState<Pick>(PRESET.Middle), [store, setStore] = React.useState(""), d = q.d, log = l.d, x = a.d;
+  const T = x?.total, hp = x?.held?.prev, hy = x?.held?.year, when = picked.k === "day" ? wd(picked.to, "long") + ", " + mdY(picked.to) : picked.label, cols = [0, 1, 2, 3, 4, 5, 6].filter((i) => (x?.stores || []).some((s) => s.w[i])), t = x?.typed;
+  const S = d?.stores || [], n = d?.days?.length || 0, real = reals(log?.rows || []), mid = d && S.length ? group(S, PRESET.Middle, d.evening_check || 0, false, real) : null;
   return <>
-    <Tags><Only t={count(n, "day") + " on file, " + md(d.from!) + " to " + mdY(d.to!)} /><Tag icon="store">{count(S.length, "store")}</Tag></Tags>
-    <Stats items={[["Donuts left, a usual day", num(per(0)), "at most"], ["Munchkins left, a usual day", num(per(1)), "at most"], ["Could bring, a year", k(mid.usd), "middle, before crew time"], ["Money back so far", got?.rows ? money(got.money) : "Not started yet", got?.rows ? num(got.sold) + " bags sold" : undefined]]} />
-    <Left S={S} />
-    <Worth d={d} S={S} p={p} setP={setP} real={real} />
-    <First S={S} p={p} />
-    <Tonight S={S} p={p} store={store} setStore={setStore} />
+    {!x ? <Pending err={a.err} again={a.again} /> : !T?.store_days ? <Card title="What is left"><None icon="clock" t={"The register's items aren't on file for " + when} s={x.days_on_file?.length ? "On file: " + runs(x.days_on_file, 6) + ". The rest is still loading." : undefined} /></Card> : <>
+      <Tags><PeriodTags p={picked} missing={notIn(picked, x.days_on_file)}><Tag icon="store">{count(T.stores, "store")}{picked.days > 1 ? ", " + count(T.days, "day") + " on file" : ""}</Tag><Tag>The most it could be</Tag></PeriodTags><Info t="what is left" className="-my-1" b={[LIMIT, heldWhy(picked, "The same stores on the same days, with deliveries and the register's items on file each time."), x.days_on_file?.length ? ["On file", "The register's items are on file for " + runs(x.days_on_file, 8) + ". Other days are left out."] : ""]} /></Tags>
+      <Stats items={[["Donuts left", num(T.donuts), <Held key="a" p={picked} prev={hp ? pctOf(hp.donuts, hp.donuts0) : null} year={hy ? pctOf(hy.donuts, hy.donuts0) : null} />], ["Munchkins left", num(T.munchkins), <Held key="b" p={picked} prev={hp ? pctOf(hp.munchkins, hp.munchkins0) : null} year={hy ? pctOf(hy.munchkins, hy.munchkins0) : null} />], ["What they cost", money(T.cost), c2(Number(T.cost) / T.store_days) + " a store a day"], ["Money back", t?.rows ? money(t.money) : "None typed in", t?.rows ? num(t.sold) + " of " + num(t.listed) + " bags sold" : "for these days"]]} />
+      <Left S={x.stores} p={picked} cols={cols} /></>}
+    {!d ? q.err ? <NotLoaded title="Money back" what="What selling the leftovers could bring couldn't be read just now." /> : <Wait h={320} /> : !S.length || !d.total ? <NotLoaded title="Money back" what="What is left each day, worked out from the kitchen's deliveries and the register." /> : <>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2"><h2 className="text-[21px] font-medium tracking-[-0.02em] text-foreground">Selling what is left</h2><Tags><Fixed t={"Latest " + count(n, "day") + " on file, " + md(d.from!) + " to " + mdY(d.to!)} />{mid ? <Tag>{k(mid.usd)} a year, middle</Tag> : null}<Info t="the days behind it" className="-my-1" b={["The estimate, the stores to try and tonight's bags always use the latest days on file, since they are about what to do next. They don't follow the days picked.", "What came in is everything typed in so far."]} /></Tags></div>
+      <Worth d={d} S={S} p={p} setP={setP} real={real} />
+      <First S={S} p={p} />
+      <Tonight S={S} p={p} store={store} setStore={setStore} /></>}
     <Came log={log} err={l.err} again={l.again} store={store} setStore={setStore} />
   </>;
 }

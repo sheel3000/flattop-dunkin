@@ -20,11 +20,14 @@ at the Chicago clock itself, or does no harm the second time.
 | 7:45 | `kept-donuts` | Works out the Donuts pages and the donut order finding | Nothing |
 | 7:47 | `kept-streaks` | Works out Streaks (Home, Stores > Streaks, each store's page) | Nothing |
 | 7:50 | `kept-moneyback` | Works out Donuts > Money back | Nothing |
+| 7:52 | `kept-suggest` | Donuts > Orders > Suggested: the test for the newest days, suggestions for the next six days, and the score of the days that are in. About 47 seconds. It orders and sends nothing | The register days from 7:45 |
 | Mondays 8:10 (9:10 in summer) | `weather-effects` | Works out again what weather and holidays moved with. About 8 seconds | Nothing |
 
 - In winter the other three kept answers (not `kept-streaks`, which runs once, at 7:47 all year) also run an hour earlier, at 6:40, 6:45 and 6:50; in summer an hour later. The second run replaces the first.
 - `ct-night-tick` (every 10 seconds) is not on the clock. It exists only while Crunchtime has calls waiting, in the morning or for a load by
   hand, and takes itself away when the line is empty. If it is missing in the afternoon, that is right.
+- `ct-history-tick` (every 10 seconds) is the same kind of thing for a long load of history. It exists only while one is on, sends nothing from 3:55 to
+  7:45 AM, waits an hour after a refusal and ends for the day at the third. `select public.ct_history_status();` says where it stands.
 - Supplyit, National DCP and the emails have no timer. Those are read or sent only when someone does it.
 
 ## Is it all right? Where to look
@@ -61,7 +64,7 @@ select cron.alter_job((select jobid from cron.job where jobname = 'ct-night-six'
 
 - Crunchtime: `ct-night-six` and `ct-night-seven`. Calls already waiting are still worked off by the tick. To stop those as well, mark the run as
   stopped, and the next tick ends it: `update public.ct_night_runs set stopped = 'by hand' where finished_at is null;`
-- Oracle: `orc-night-tick` and `orc-night-plan`. Reviews: `reviews-read`. Kept answers: `kept-answers`, `kept-donuts`, `kept-moneyback`, `kept-streaks`.
+- Oracle: `orc-night-tick` and `orc-night-plan`. Reviews: `reviews-read`. Kept answers: `kept-answers`, `kept-donuts`, `kept-moneyback`, `kept-streaks`, `kept-suggest`.
 
 A morning that was missed: `select public.ct_nightly('six', true);` any time before midnight reads yesterday; give the day to read an earlier one
 (`select public.ct_nightly('six', true, date '2027-01-02');`). Then `select public.insights_refresh();`, `select public.keep_sellthrough();`,

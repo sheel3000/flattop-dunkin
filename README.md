@@ -517,6 +517,28 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **`home.draw.ts`** fails only when two heavy reads overlap (they are named in the file, with their times). Answers kept ready may load next to one.
 - **Waiting for the owner's yes** (nothing done): retire the functions `oracle-look`, `crunchtime-test`, `crunchtime-gl` and `crunchtime-try`; turn off public sign-ups; turn on leaked-password protection.
 
+## Jan 1, 2027: any page by day, week, month or range (branch `period`)
+
+- **Use it**: `const p = usePeriod()` from `core.ts` gives `{ k, from, to, days, have, last, label, short, partial, prev: {from,to,label}, year: {from,to,label}, instead }` for what is picked in the top bar. Calling it is also what puts the picker in the top bar: no list to add the page to.
+- **A page that can't do every kind** says which it can: `usePeriod(["month"])`, `usePeriod(["day", "week"])`. The others are grayed out in the picker ("By month only on this page"), and when one of them was picked on another page the hook hands over the nearest period it can do and one gray line under the top bar says so. Never catch it in the page.
+- **`from` and `to`** never run past the latest day on file. `partial` is "14 of 31 days" for a month or week that isn't over or a day that isn't on file, null when whole: show it beside the number. `have` is the list of days on file, `days` how many calendar days.
+- **Held against**: `year` is 364 days back for a day, a week and a range (same weekdays) and the same dates for a month. `prev` is the same weekday a week before for a day, the same days of the week before for a week, the month before for a month (the same number of days while it isn't over), and as many days right before it for a range. Same-store rule as everywhere: same store, same day, $100 or more on both sides.
+- **`S.day`** is the last day on file in the period, so a page that only knows a day keeps working. A page that never calls `usePeriod` and reads `S.day` is in `byDay` in `Shell.tsx`, and is told apart as "One day at a time".
+- **Changing it**: `setPeriod({ k, from, to })`. `set({ day })` (a tap on a chart) still works and makes that day the period. `holding("month", day)` in `period.ts` makes the month that holds a day.
+- **The address** has it: `#/home?when=2026-12-30`, `when=w2026-12-28`, `when=2026-12`, `when=2026-12-01_2026-12-14`. No `when` is the latest day. `go()` carries it along; an address built by hand goes through `withWhen("#/...")`.
+- **Long stretches come from the database**: `H` only holds the weeks around `S.day`. The shell doesn't hold a page back for those rows while a month or range is showing, so check `dayIn(S.day)` before reading `H` there.
+- **Files**: `app/src/dunkin/period.ts` (dates only), `PeriodPick.tsx` (the button and its sheet). Weeks start on Monday.
+- **Checks**: `node app/test/period.test.ts`, and `app/test/period.draw.ts` (every kind, arrows, Back, moving between pages, seven sizes, and every page below at a month, a week and a range against the saved answer; `ONLY=390` keeps to one width).
+
+### The pages that add up any stretch: Home, Today, The counter, Stores, one store
+- **Database**: `dunkin_period(from, to, year from, year to, prev from, prev to, codes)` gives a row a store for the stretch, for the one before and for a year before, a row a store over the days it has on both sides (same store, same day, $100 or more), and a row a day. `dunkin_period_grid(from, to, 'day' | 'week' | 'month', 'sales' | 'checks' | 'labor' | 'year', codes)` is one number a store and column for the heat maps. `dunkin_period_hours(from, to, codes)` is sales and checks by hour and by weekday. All three keep row-by-row joins off: without that the planner took 85 seconds on three months next to three. Labor reads `ct_labor_used`, food `ct_food_day`.
+- **In the app**: `periodData.ts` asks and sums (`usePeriodData(v, codes)`, `total`, `change`, `foodChange`, `byGrain`), `PeriodCards.tsx`, `PeriodMore.tsx` and `PeriodStores.tsx` draw. A day shows the page as it was; a week, a month or a range shows these. Over 125 days is asked for in pieces at once and summed here; over 330 days the stretch before is left out, as it is nearly the year before.
+- **Shares and averages are a sum over a sum**, never an average of averages. A change is the same stores on the same days, and needs half the days on both sides to show for one store. Food as a share of sales only from 28 days up, at stores at most two days short: the food cost page's rule, so a whole month reads the same on both.
+- **Worth a look**: a week keeps the 7-day list. A longer stretch lists a store only when it is above both the stretch before and a year ago, and its dollars are what it is over the higher of the two (`periodLooks.ts`).
+- **What stays fixed, and says so on the card**: Find money and a store's insights (a year), food cost and ways of ordering (by month), Today so far (one day), The counter (a day, or a whole month for ways of ordering and paying), a store's 15 minutes, stock and donuts rung up (one day or the latest), vendor price steps (90 days), Google reviews (30 days), Labor over time on a store's page (its own buttons, ending on the last day picked), streaks (counted back from that day).
+- **On file from**: sales Jan 1, 2025; labor Apr 30, 2025; bills Jul 1, 2025; hours and register items for fewer days. A stretch that reaches past one of them says so.
+- **Checks**: `node app/test/period.test.ts`, and `app/test/period.draw.ts` (every kind, arrows, Back, moving between pages, seven sizes).
+
 ## Jan 1, 2027: Should have used (branch `recipes`)
 
 - **Buying > Food cost > Should have used** (`#/use`, `pages/Use.tsx`, `dunkin_use(store, product)`): what the recipes say the register used against what was bought. Every product, one product's stores (`#/use/P10775`), one store's products (`#/use/<number>`), a card on the store page (`StoreUse`), a finding on Find money (`use`) and five questions.
@@ -550,6 +572,19 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Kept** in `kept_answers` (`comp_streaks`) by the timer `kept-streaks`, 7:47 AM Central all year. By hand, after a load of older sales: `select public.keep_streaks();` (about a second). A day further back than the latest is worked out when asked, in under a second.
 - The note "Sales dropped after a store opened 1.8 miles away" comes from Find money's own answer (`opened`). It says what came first, not what caused it.
 - Checks: `node app/test/streaks.test.ts` (rules, made-up stores) and `app/test/streaks.draw.ts` (pictures, 52 boxes, a tap on a week; saved answers stay outside the repo).
+
+## Jan 1, 2027: Sales and Guests by day, week, month or range (branch `period-sales`, database files applied)
+
+- **What answers for what** (functions are members-only, each under 0.35 s on a year):
+  - Items and Categories: `dunkin_items_span` (+ `dunkin_hours_span`), from `item_days_kept` and `item_months_kept`, which `keep_items()` adds up once a day at 7:45 AM Central. It takes 12 days a run, newest first: after loading a lot of item history run `select public.keep_items(40);` until `left` is 0.
+  - Offers: `dunkin_offers_span`. How it was paid, How people order: `dunkin_orc_span` (`orc.tsx`), store by store `dunkin_order_stores`. What you keep: `dunkin_delivery_span`. Food quality signs: `dunkin_quality_span` (`Quality.tsx`). Reviews: `dunkin_reviews_span` (counts only, no words) and `dunkin_review_list_days`.
+- **A change** counts matching days on file on both sides only, as in `dunkin_period`: two days match when they are as far into their own stretch. December against November is 30 days on each side. Under half of the days on file matched, no change is shown (`fair` in `spans.tsx`). Voids are the same store on the same day; items, offers and payments are for one store a day, since those aren't on file store by store for both sides.
+- **By month only**: Oracle's order types (from Jul 2025), payments (from Sep 2025; Aug 2025 doesn't agree with its own sales), app sales, returns (from Dec 2026), and order types by store (from Nov 2026). A day, a week or a range shows the whole months it touches, tagged "By month". Single days are on file from Dec 31, 2026 and are used when every day picked has one.
+- **Doesn't move with the picker, and says so**: Menu items today (a live reading, so no picker), Crunchtime's payment, paid-out and discount lines (one day on file), money off by store (six days in late December), every-month lines, and on Guests everything under "As of today" (Google's own rating, stores to look at first, half-year moves, replies).
+- **Categories** come from the item's name (`item_category`). On Dec 30, 2026, the day on file both ways: donuts $62,604 against Crunchtime's $62,761 (with Fancy), iced espresso $54,286 against $54,294, hot coffee $41,973 against $41,993, breakfast sandwiches $51,684 against $51,238.
+- **To answer** starts on the last 90 days when one day is picked (a day holds about eight reviews), and on the days picked otherwise. Picking other days there always switches to them.
+- **Food quality signs** are worked out over 28 days or more. A day or a week shows the counts only.
+- Checks: `node app/test/reviewspan.test.ts`, and `app/test/sales.draw.ts` (13 pages, eight stretches, phone and laptop, light and dark).
 
 ## Jan 1, 2027: Weather and holidays (branch `weather`)
 
@@ -598,3 +633,26 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Nothing is counted and no pilot is running.** Every number in the pictures is made up.
 - `members.stores` is respected by the count functions only. Every other page still shows every store to every member.
 - Checks: `node app/test/donutcount.test.ts` (74) and `app/test/donutcount.draw.ts` (the whole walk: thumb only, a dropped connection, a lost answer, a photo waiting, the pilot started and judged).
+## Jan 1, 2027: suggested donut orders (branch `suggest`, database applied, not merged)
+
+- **Donuts > Orders** now opens on **Suggested** (`#/donuts/suggest`, `?day=`, `?store=`, `?cost=1..3`); the page that was there is the pill "What came" (`#/donuts/orders`, same address). Files: `pages/DonutSuggest.tsx`, `donutsuggest.ts`.
+- **It only shows.** No button orders, sends or saves.
+- **Database**: `20270102120000` to `20270102122500`. Morning job `kept-suggest`, 7:52 Central. The test is one command: `select public.donut_test();`.
+- **How it works, the test, what was tried and the gaps**: `docs/donut_suggestions.md`. No yearly dollar figure goes on the page until the test on days it never saw is in.
+- **Checks**: `node app/test/donutsuggest.test.ts`, and `app/test/donutsuggest.draw.ts`.
+
+## Jan 1, 2027: Labor, Buying and Donuts by day, week, month or range (branch `period-ops`, not live)
+
+Every page under these three answers for the days in the top bar, next to the stretch before and the same stretch a year ago.
+
+- **Functions** (migrations `20270102090000` to `20270102093500`, applied): `dunkin_labor_between`, `dunkin_hours_between`, `dunkin_orders_between`, `dunkin_food_between`, `dunkin_dcp_between`, `dunkin_dcp_store_between`, `dunkin_book_between`, `dunkin_prices_between`, `dunkin_donuts_between`, `dunkin_donut_orders_between`, `dunkin_sellthrough_between`, `dunkin_donut_left_between`. Members only. All take the days, the days before and the days a year ago.
+- **Tables kept ready**: `ct_food_day`, `donut_sell_days`, `donut_sell_buttons`, `donut_kitchen_days`, `donut_kitchen_products`, `ct_price_month`. The timer `period-days` adds what is new at 15 past every hour.
+- **Same stores, same days**: labor, hours and donuts match a store's day with the same day on the other side. Bills and orders match stores that traded through both stretches, since a delivery doesn't fall on the same day twice. Shares are worked out from the sums. A stretch that starts before the first day on file is not compared.
+- **Labor** reads `ct_labor_used`, so a manager's clock that never stops is left out, and the page carries the same tag as everywhere.
+- **Missing days** are named in a tag and never counted as zero.
+- **Bars** are days up to 31 days, weeks up to 190, months beyond that. Tap one to go into it.
+- **Food bought swings with deliveries**: under four weeks the page says so. 28% is still the only target.
+- **What doesn't follow the days** has a gray tag. By week: donut invoices and fees. By month: the month tables of food and donut prices. Latest: National DCP orders still open and its price list, running stock, prices that stepped, who changes their order, usual leftovers, the Money back estimates. Set dates: Should have used. The order sheet shows one week.
+- **Book stock** leaves out lines with no storage place on every date, and dates with fewer than 20 stores.
+- **Shared code**: `app/src/dunkin/between.tsx`.
+- **Checks**: `app/test/ops.draw.ts` draws any address from saved answers named `<function>__<from>_<to>.json`. `home.draw.ts` now wants one file for each part of a question (`dunkin_insights_list.json`, `dunkin_streaks_card.json`).
