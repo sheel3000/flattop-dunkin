@@ -58,7 +58,7 @@ export function DayView({ c, d, setD }: { c: Ctx; d: number; setD: (d: number) =
   // thin and heavy hours that sit next to each other are drawn as one stretch
   const runs: { at: number; n: number; word: "thin" | "heavy" }[] = []; hours.forEach((h, j) => { const wd = line(h)?.word || "", last = runs[runs.length - 1]; if (!wd) return; if (last && last.word === wd && last.at + last.n === j) last.n++; else runs.push({ at: j, n: 1, word: wd }); });
   // open on the part of the day with people in it, not on an empty stretch of night
-  React.useEffect(() => { const el = body.current; if (!el || !Wd) return; const first = Math.min(...cells.flatMap((q) => q[d].shifts.map((x) => x.s)), open ? open[0] * 60 : Infinity); el.scrollLeft = isFinite(first) ? Math.max(0, X(first) - pph) : 0; sync(); }, [d, Wd > 0]);
+  React.useEffect(() => { const el = body.current; if (!el || !Wd) return; const starts = cells.flatMap((q) => q[d].shifts.map((x) => x.s)), first = starts.length ? Math.min(...starts) : open ? open[0] * 60 : sp.from; el.scrollLeft = Math.max(0, X(first) - pph); sync(); }, [d, Wd > 0]);
 
   // ---- dragging with a mouse or a pen
   const [drag, setDrag] = React.useState<{ key: string; x: Shift } | null>(null), skip = React.useRef(false), want = React.useRef<string | null>(null);

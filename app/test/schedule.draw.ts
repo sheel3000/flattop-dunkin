@@ -1,8 +1,8 @@
 // Draws the Schedule page from the built app and checks what it does, on a phone and on laptops, light and dark.
 // Nothing here reaches the real project or the real site: every request the page makes is answered in this file, from a made-up store
 // with made-up people (Person A, Person B). The answers have exactly the shapes the database functions give.
-// To draw against real store numbers instead, point SCHED_REAL at a folder holding demand.json and actual.json (kept outside the repo);
-// the people stay made up either way.
+// To see one real store's numbers on the page, point SCHED_REAL at a folder holding that store's answers as demand_<week>.json and
+// actual_<week>.json (kept outside the repo, and the pictures with them); only the "real" pictures are drawn then. The people stay made up either way.
 //
 // Run, from the repo: (cd app && npm run build) && NODE_PATH=$(npm root -g) npx tsx app/test/schedule.draw.ts /tmp/schedule-shots
 // Needs Playwright with Chromium and sharp (npm i -g playwright sharp). Writes one picture per state into the folder named.
@@ -61,6 +61,8 @@ const real = (name: string) => { if (!REAL) return null; const f = path.join(REA
 
 type Look = { name: string; w: number; h: number; phone: boolean; dark: boolean };
 const LOOKS: Look[] = [{ name: "phone-light", w: 390, h: 844, phone: true, dark: false }, { name: "phone-dark", w: 390, h: 844, phone: true, dark: true }, { name: "laptop-light", w: 1280, h: 800, phone: false, dark: false }, { name: "laptop-dark", w: 1280, h: 800, phone: false, dark: true }, { name: "wide-light", w: 1440, h: 900, phone: false, dark: false }];
+/** In-between sizes, drawn when WIDE_CHECK is set: a small phone, a tablet upright and a small laptop */
+if (process.env.WIDE_CHECK) LOOKS.push({ name: "small-phone", w: 360, h: 740, phone: true, dark: false }, { name: "tablet", w: 768, h: 1024, phone: true, dark: false }, { name: "small-laptop", w: 1024, h: 768, phone: false, dark: true });
 type How = { /** weeks already saved: "store|week" to rows */ saved?: Record<string, Row[]>; roster?: { people: Person[]; settings: any } | null; /** which functions are not in the database */ missing?: string[]; /** which fail outright */ down?: string[]; week?: string; view?: string; hols?: Record<string, string>; thin?: boolean; slow?: number; draft?: Row[] };
 let browser: any, shots = 0; const problems: string[] = [];
 
@@ -87,8 +89,8 @@ async function open(look: Look, how: How = {}) {
     if (fn === "dunkin_schedule_get") { const s = saved[a.p_store + "|" + a.p_week]; return json(200, { allowed: true, saved: !!s, rows: s ? s.rows : [], updated_at: s ? s.at : null }); }
     if (fn === "dunkin_schedule_list") return json(200, { allowed: true, weeks: Object.keys(saved).filter((k) => k.startsWith(a.p_store + "|")).map((k) => ({ week: k.split("|")[1], people: saved[k].rows.length, updated_at: saved[k].at })) });
     if (fn === "dunkin_schedule_save") { state.sent.push({ fn, body: a }); saved[a.p_store + "|" + a.p_week] = { rows: a.p_rows, at: "2026-12-31T15:0" + (state.sent.length % 10) + ":00Z" }; return json(200, { allowed: true, saved: true, updated_at: saved[a.p_store + "|" + a.p_week].at }); }
-    if (fn === "dunkin_schedule_demand") return json(200, a.p_store === STORE ? real("demand.json") || demandFor(a.p_week, how.hols, how.thin) : { allowed: true, store: a.p_store, week: a.p_week, days: [], last_year: [], rate: null, usual: null });
-    if (fn === "dunkin_schedule_actual") return json(200, a.p_store === STORE ? (a.p_week < NOW.slice(0, 10) && real("actual.json")) || actualFor(a.p_week) : { allowed: true, store: a.p_store, week: a.p_week, days: [] });
+    if (fn === "dunkin_schedule_demand") return json(200, a.p_store === STORE ? real("demand_" + a.p_week + ".json") || demandFor(a.p_week, how.hols, how.thin) : { allowed: true, store: a.p_store, week: a.p_week, days: [], last_year: [], rate: null, usual: null });
+    if (fn === "dunkin_schedule_actual") return json(200, a.p_store === STORE ? real("actual_" + a.p_week + ".json") || actualFor(a.p_week) : { allowed: true, store: a.p_store, week: a.p_week, days: [] });
     if (fn === "dunkin_roster_get") return json(200, { allowed: true, store: a.p_store, ...(a.p_store === STORE ? roster : { people: [], settings: {}, updated_at: null }) });
     if (fn === "dunkin_roster_save") { state.sent.push({ fn, body: a });
       // the same refusals the database makes: only the seven fields on a person, only the three settings
@@ -112,7 +114,7 @@ async function open(look: Look, how: How = {}) {
     if (full) { const el = page.locator("#main > div").first(), box = await el.boundingBox(); if (box) { const h = await page.evaluate(() => document.getElementById("main")!.scrollHeight); await page.setViewportSize({ width: look.w, height: Math.min(6000, h + 200) }); await sleep(250); await page.screenshot({ path: path.join(OUT, name + "-" + look.name + "-full.png") }); await page.setViewportSize({ width: look.w, height: look.h }); await sleep(150); } }
     const seen = await page.evaluate(() => ({ text: document.body.innerText, wide: Math.max(document.documentElement.scrollWidth, document.getElementById("main")?.scrollWidth || 0), room: window.innerWidth, mainRoom: document.getElementById("main")?.clientWidth || 0, theme: document.documentElement.dataset.theme }));
     const bad = (t: string) => problems.push(file + ": " + t);
-    if (seen.wide > seen.room) bad("scrolls sideways (" + seen.wide + " in " + seen.room + ")");
+    if (seen.wide > seen.room) bad("scrolls sideways (" + seen.wide + " in " + seen.room + "): " + await page.evaluate(`(() => { const W = innerWidth, out = []; for (const e of document.querySelectorAll("body *")) { const r = e.getBoundingClientRect(); if (r.right > W + 1 && r.width > 0 && !e.closest(".overflow-x-auto") && !e.closest(".overflow-hidden")) out.push(e.tagName + "." + String(e.className).slice(0, 60) + " to " + Math.round(r.right)); } return out.slice(0, 4).join(" | "); })()`));
     if (/[\u2014\u2013]/.test(seen.text)) bad("a long dash on screen");
     if (/\b(undefined|NaN|null|\[object)\b/.test(seen.text)) bad("a raw value on screen");
     if (/sheel3000/i.test(seen.text)) bad("a name that must not be on screen");
@@ -137,11 +139,27 @@ flow("views", async (look) => {
   for (const t of ["Schedule", "Elm Street", "Week", "Day", "Sheet", "Print", "Person L", "Not read", "Worth a look", "Usual transactions", "Scheduled"]) assert.ok(text.includes(t), "week view says " + t);
   assert.equal(await page.locator("[data-view=week] [data-shift]").count(), SHEET.flatMap((r) => r.c).reduce((a, t) => a + (readCell(t).kind === "work" ? readCell(t).shifts.length : 0), 0), "every shift that was read is a card");
   assert.equal(await page.locator("[data-view=week] [data-unread]").count(), 1, "the box that was not read is one Not read card");
+  // scrolled down, labor and the row of days stay in view, one right under the other; sideways, the names stay put and the days move together
+  await page.evaluate(() => document.getElementById("main")!.scrollTo(0, 560)); await sleep(250);
+  const pin = await page.evaluate(`(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), lab = r("[data-labor]"), head = r("[data-view=week] .sticky"), main = r("#main"); return { lab: Math.round(lab.top - main.top), gap: Math.round(head.top - lab.bottom) }; })()`) as { lab: number; gap: number };
+  assert.equal(pin.lab, 0, "labor stays at the top while the page scrolls"); assert.ok(Math.abs(pin.gap) <= 1, "the row of days sits right under it (" + pin.gap + ")"); await o.shot("10b-week-scrolled");
+  const slid = await page.evaluate(`(async () => { const v = document.querySelector("[data-view=week]"), head = v.querySelector(".sticky"), body = v.querySelector(".overflow-x-auto"), name = () => Math.round(body.querySelector("[role=rowheader]").getBoundingClientRect().left - body.getBoundingClientRect().left); const a = name(); body.scrollLeft = 200; await new Promise((f) => setTimeout(f, 120)); return { can: body.scrollWidth > body.clientWidth, body: body.scrollLeft, head: head.scrollLeft, a, b: name() }; })()`) as { can: boolean; body: number; head: number; a: number; b: number };
+  if (slid.can) { assert.equal(slid.head, slid.body, "the row of days scrolls with the days"); assert.equal(slid.a, slid.b, "the names stay pinned"); assert.ok(look.w < 1024, "only a narrow screen needs to scroll the days"); await o.shot("10c-week-sideways"); } else assert.ok(look.w >= 768, "a laptop shows all seven days without scrolling");
+  await page.evaluate(() => document.getElementById("main")!.scrollTo(0, 0));
   await page.getByRole("radio", { name: "Day" }).click(); await o.has("Thin hours"); text = await o.shot("20-day", true);
   for (const t of ["Transactions one person handles in an hour", "Built from the last 6", "Needed", "On"]) assert.ok(text.includes(t), "day view says " + t);
   await page.getByRole("radio", { name: "Sheet" }).click(); await o.has("What you type is what is saved").catch(() => o.has("box wasn't read")); await o.shot("30-sheet", true);
   await page.getByRole("radio", { name: "Print" }).click(); await o.has("One landscape page"); await o.shot("40-print");
+  // on paper: one landscape page, with every box as typed and nothing else from the screen
+  if (look.name === "laptop-light") {
+    await page.emulateMedia({ media: "print" }); const pdf: Buffer = await page.pdf({ preferCSSPageSize: true, printBackground: true }), pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length, box = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/.exec(pdf.toString("latin1"));
+    fs.writeFileSync(path.join(OUT, "41-print.pdf"), pdf); assert.equal(pages, 1, "one page"); assert.ok(box && Number(box[1]) > Number(box[2]), "landscape");
+    const onPaper = await page.evaluate(() => (document.querySelector("[data-print=schedule]") as HTMLElement).innerText); for (const t of ["Elm Street, #101", "Week of Sunday, January 3, 2027", "Sunday", "1-3", "4:30am-11am", "6am-11am, 4pm-8pm", "nights", "OFF", "Person L"]) assert.ok(onPaper.includes(t), "the paper has " + t);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("root")!).display), "none", "only the sheet prints"); await page.emulateMedia({ media: "screen" });
+  }
   await o.ctx.close();
+  // thirty people still print on one page
+  if (look.name === "laptop-light") { const many = Array.from({ length: 30 }, (_, j) => ({ n: "Person " + (j + 1), c: SHEET[j % SHEET.length].c })), q = await open(look, { saved: { [STORE + "|" + NEXT]: many }, view: "Week" }); await q.has("Person 30"); await q.page.emulateMedia({ media: "print" }); const pdf: Buffer = await q.page.pdf({ preferCSSPageSize: true }); assert.equal((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length, 1, "thirty people on one page"); fs.writeFileSync(path.join(OUT, "42-print-30.pdf"), pdf); await q.ctx.close(); }
 });
 
 
@@ -207,6 +225,10 @@ flow("week", async (look) => {
     const f4 = await bx(card(page, 11, 1)); await page.mouse.move(f4.x, f4.y); await page.mouse.down(); await page.mouse.move(f4.x + 120, f4.y - 60, { steps: 5 }); await page.keyboard.press("Escape"); await page.mouse.up(); await tick(); assert.equal(await page.locator("[role=dialog]").count(), 0); assert.equal((await o.rowsNow())[11].c[1], "8am-12pm");
     // a box that was not read can't be dropped on: it is kept as typed
     const f3 = await bx(card(page, 11, 1)), t3 = await bx(cell(page, 8, 4)); await dragBy(page, f3, t3.x - f3.x, t3.y - f3.y); r = await o.rowsNow(); assert.equal(r[8].c[4], "nights"); assert.equal(r[11].c[1], "8am-12pm");
+    // drag a person from the roster onto a day: they join the week and the add sheet opens on that day
+    const chip = page.locator("[data-bench]", { hasText: "Person N" }); await page.locator("[data-toast]").getByRole("button", { name: "Dismiss" }).click(); await chip.evaluate((e: HTMLElement) => e.scrollIntoView({ block: "end" })); await sleep(150); const f5 = await bx(chip), t5 = await bx(cell(page, 11, 3));
+    await dragBy(page, f5, t5.x - f5.x, t5.y - f5.y, [], async () => { await sleep(150); await page.screenshot({ path: path.join(OUT, "12b-dragging-person-" + look.name + ".png") }); shots++; }); await o.has("New shift"); assert.ok((await page.locator("[role=dialog]").innerText()).includes("Person N") && (await page.locator("[role=dialog]").innerText()).includes("Wednesday, Jan 6"), "the sheet is for that person on the day they were dropped on");
+    await page.keyboard.press("Escape"); await tick(); assert.equal((await o.rowsNow())[12].n, "Person N"); await page.keyboard.press("Control+z"); await tick(); assert.equal((await o.rowsNow()).length, 12);
     // keys: arrows move, Enter opens, Delete clears, Ctrl+Z undoes, Ctrl+C and Ctrl+V copy a day
     await cell(page, 0, 0).focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowUp");
     assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.cell), "0:1", "arrows move the box in focus");
@@ -216,7 +238,7 @@ flow("week", async (look) => {
     await page.keyboard.press("Control+z"); await o.has("Undone: Cleared Person A, Mon"); assert.equal((await o.rowsNow())[0].c[1], "4:30am-11am");
     await cell(page, 0, 1).focus(); await page.keyboard.press("Control+c"); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("Control+v"); await o.has("Pasted onto Person A, Sun"); assert.equal((await o.rowsNow())[0].c[0], "4:30am-11am");
     // undo all the way back: the week is exactly what was saved, and there is nothing to save
-    for (let j = 0; j < 8; j++) { await page.keyboard.press("Control+z"); await sleep(40); } await tick();
+    for (let j = 0; j < 10; j++) { await page.keyboard.press("Control+z"); await sleep(40); } await tick();
     assert.deepEqual(await o.rowsNow(), SHEET, "every step undone leaves the saved week, letter for letter"); assert.ok(await page.locator("[data-save]").isDisabled());
     await page.keyboard.press("Control+Shift+z"); await tick(); assert.equal((await o.rowsNow())[2].c[6], "6am-2pm", "Redo brings a step back");
   }
@@ -262,8 +284,8 @@ flow("day", async (look) => {
   } else {
     // on a phone a tap opens the sheet: steppers, copy, remove
     await bar(page, 2, 2).tap(); await o.has("Copy to other days"); await page.getByRole("button", { name: "Done" }).click(); await tick();
-    await page.locator('[data-view=day] [data-track="9"]').evaluate((e: HTMLElement) => e.scrollIntoView({ block: "center" })); await sleep(150);
-    const tr = await page.locator('[data-view=day] [data-track="9"]').boundingBox(); await page.touchscreen.tap(look.w - 50, tr!.y + tr!.height / 2); await o.has("New shift"); await page.getByRole("button", { name: "Cancel" }).click(); await tick();
+    await page.locator('[data-view=day] [data-track="7"]').evaluate((e: HTMLElement) => e.scrollIntoView({ block: "center" })); await sleep(150);
+    const tr = await page.locator('[data-view=day] [data-track="7"]').boundingBox(); await page.touchscreen.tap(look.w - 50, tr!.y + tr!.height / 2); await o.has("New shift"); await page.getByRole("button", { name: "Cancel" }).click(); await tick();
   }
   // overnight: Monday's 10pm-6am is on Tuesday morning, and Friday runs past midnight
   assert.equal(await page.locator("[data-view=day]").getByText("from Mon").count(), 1, "last night's shift shows on the morning");
@@ -372,9 +394,23 @@ flow("states", async (look) => {
   const q = await open(look, { ...BUILT, draft: SHEET.slice(0, 3) }); await q.has("Changes not saved"); assert.equal(await q.page.locator("[data-view=week] [data-cell$=':0']").count(), 3); await q.ctx.close();
 });
 
+// ---- one real store's answers on the page, with made-up people. Only when SCHED_REAL is given; nothing real is written in this file
+flow("real", async (look) => {
+  if (!REAL) return;
+  const o = await open(look, { saved: { [STORE + "|" + NEXT]: SHEET, [STORE + "|" + THIS]: SHEET, [STORE + "|" + LAST]: SHEET }, roster: { people: ROSTER, settings: {} } }), { page } = o; await o.has("Person A");
+  let text = await o.shot("real-10-week", true); assert.ok(/from \d+ days/.test(text), "each day says how many days it is built from");
+  await page.getByRole("radio", { name: "Day" }).click(); await o.has("A usual Sunday here"); await o.shot("real-20-day", true);
+  await page.getByRole("tab", { name: /^Thursday/ }).click(); await o.has("A usual Thursday here"); text = await o.shot("real-21-day-thu", true); console.log("[real] " + look.name + " Thursday: " + (/(Built from[^.]*\.( An early read[^.]*\.)?)/.exec(text) || [""])[0]);
+  await page.locator("[data-labor] button").click(); await o.has("Labor as you build"); await o.shot("real-30-labor-info"); await page.keyboard.press("Escape"); await tick();
+  await page.getByRole("button", { name: "The week before" }).click(); await o.has("Planned and worked"); await page.getByRole("tab", { name: /^Friday/ }).click(); text = await o.shot("real-40-this-week-fri", true); assert.ok(text.includes("Holidays usually run differently"), "New Year's Day built from ordinary Fridays says so");
+  await page.locator("[data-planned]").scrollIntoViewIfNeeded(); await o.shot("real-41-planned");
+  await page.getByRole("button", { name: "The week before" }).click(); await o.has(/Sunday Dec 20 to Saturday Dec 26/); await o.has("Days already worked, Dec 20 to Dec 26"); await page.locator("[data-planned]").scrollIntoViewIfNeeded(); await o.shot("real-50-last-week-planned");
+  await o.ctx.close();
+});
+
 async function main() {
   browser = await chromium.launch();
-  for (const [name, f] of Object.entries(FLOWS)) { if (ONLY && !name.includes(ONLY)) continue; for (const look of LOOKS) { if (process.env.LOOK && !look.name.includes(process.env.LOOK)) continue; try { await f(look); } catch (e: any) { problems.push(name + " on " + look.name + ": " + String(e && e.message ? e.message : e).split("\n").slice(0, 6).join(" / ")); } } }
+  for (const [name, f] of Object.entries(FLOWS)) { if (REAL ? name !== "real" : ONLY && !name.includes(ONLY)) continue; for (const look of LOOKS) { if (process.env.LOOK && !look.name.includes(process.env.LOOK)) continue; try { await f(look); } catch (e: any) { problems.push(name + " on " + look.name + ": " + String(e && e.message ? e.message : e).split("\n").slice(0, 6).join(" / ")); } } }
   await browser.close();
   console.log(shots + " pictures in " + OUT);
   if (problems.length) { console.log(problems.length + " problems:\n" + problems.join("\n")); process.exit(1); }

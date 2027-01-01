@@ -43,7 +43,7 @@ export function Toast({ said, undo, redo, hush }: { said: { t: string; n: number
   React.useEffect(() => { if (!said) return; const id = setTimeout(hush, 7000); return () => clearTimeout(id); }, [said?.n]);
   if (!said) return null;
   return <div className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom)+var(--nb))] z-40 flex justify-center px-3 lg:bottom-6 lg:left-[232px]">
-    <div role="status" data-toast className="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-foreground py-1 pl-4 pr-1 text-[15px] text-card shadow-fu-overlay animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
+    <div role="status" data-toast className="pointer-events-auto flex max-w-full select-none items-center gap-1 rounded-full bg-foreground py-1 pl-4 pr-1 text-[15px] text-card shadow-fu-overlay animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
       <span className="min-w-0 truncate py-1.5">{said.t}</span>
       {said.can ? <button type="button" onClick={said.can === "undo" ? undo : redo} className="h-9 shrink-0 rounded-full px-3 font-medium underline underline-offset-4 hover:bg-[color-mix(in_srgb,var(--card)_16%,transparent)]">{said.can === "undo" ? "Undo" : "Redo"}</button> : null}
       <button type="button" aria-label="Dismiss" onClick={hush} className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-[color-mix(in_srgb,var(--card)_16%,transparent)]"><Icon name="x" size={16} /></button></div></div>;
