@@ -40,6 +40,16 @@ function DailyRead() {
     {news.length ? <div className="mt-4 border-t border-border pt-3"><p className="mb-2 text-[15px] font-medium text-foreground">Changes in the store list</p><Facts items={news} /></div> : null}
     {(d.passes || []).length > 1 ? <div className="mt-4"><Fold l="Earlier runs" n={d.passes!.length - 1}>{d.passes!.slice(1).map((x, i) => <div key={i} className="flex items-center justify-between gap-3 border-b border-border py-2.5 last:border-b-0"><span className="min-w-0"><b className="block text-[15px] font-medium text-foreground">{readAt(x.finished_at || x.started_at)}</b><span className="block text-[13px] text-muted-foreground">For {forWhat(x.day)}{left(x) ? ", " + num(left(x)) + " missing" : ""}</span></span>{stateOf(x)}</div>)}</Fold></div> : null}</Card>;
 }
+type SupRun = { day: string; how: string; started_at: string | null; finished_at: string | null; state: string; why: string | null; from: string; to: string; stores: number | null; stores_in: number | null; invoice_stores: number | null; template_stores: number | null };
+type Sup = { allowed?: boolean; switched_on?: boolean; waiting?: boolean; late?: boolean; last?: SupRun | null; today?: { day: string; stores: number } | null; ahead_to?: string | null; invoiced_to?: string | null; stores_all?: number };
+/** How the morning read of the donut kitchen's orders went. Nothing is drawn until there has been a run or the timer is on */
+function DonutRead() {
+  const d = useAsk<Sup>("dunkin_supplyit_status", {}).d, p = d?.last || null; if (!d || d.allowed === false || (!p && !d.switched_on)) return null;
+  const facts: [string, string][] = []; if (p) facts.push(["Days covered", md(p.from) + " to " + md(p.to)]); if (d.today) facts.push(["Today's orders", num(d.today.stores) + " of " + num(d.stores_all) + " stores"]); if (d.ahead_to) facts.push(["Orders ahead, to", md(d.ahead_to)]); if (d.invoiced_to) facts.push(["Last invoice", md(d.invoiced_to)]);
+  const badge = d.waiting ? <Badge variant="destructive">Waiting for you</Badge> : d.late ? <Badge variant="destructive">Late</Badge> : p ? stateOf(p as unknown as Pass) : null;
+  return <Card title="Donut orders read" data-supplyit-read sub="Supplyit, every morning" right={badge} tags={d.switched_on ? null : <Tag>Switched off</Tag>} info={["One read each morning, done before 6:00 AM Central: orders not invoiced yet, today's, and the days ahead Supplyit already holds.", ["Stopped", "Supplyit turned the read away or asked for a sign-in. Nothing more is asked that day. What was on file stays."], ["Waiting for you", "It was turned away two mornings in a row. Someone has to check the sign-in."], "Read-only: nothing is ever changed or ordered in Supplyit."]}>
+    {p ? <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2"><div><Big l="Last run" v={readAt(p.finished_at || p.started_at)} d={p.stores != null ? num(p.stores_in) + " of " + num(p.stores) + " stores" : undefined} />{p.why ? <p className={"pt-2 text-[14px] leading-snug [overflow-wrap:anywhere] " + (p.state === "stopped" ? "text-fu-negative-text" : "text-muted-foreground")}>{(p.state === "stopped" ? "Stopped: " : "") + p.why}</p> : null}</div><Facts items={facts} /></div> : <Big l="Last run" v="None yet" />}</Card>;
+}
 function Sources() {
   // five small facts about when each system was last read, asked one after another (the donut one is a large answer)
   const done = (q: { d: unknown; err: string }) => !!q.d || !!q.err;
@@ -57,6 +67,7 @@ export function Data() {
   return <Page title="Data" sub="Where every number comes from" info={["Where every number comes from and which days are on file.", "Read-only: nothing is ever changed in Crunchtime, Oracle, National DCP or Supplyit."]}>
     <Stats items={[["Stores in Crunchtime", num(st?.all), by || undefined], ["Open stores", num(st?.active)], ["Feeds that work", feeds.length ? ok + " of " + feeds.length : "Not in"], ["Last Crunchtime read", at ? at.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Not in", at ? at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : undefined]]} />
     <DailyRead />
+    <DonutRead />
     <Sources />
     <PriceFile />
     <TableCard title="Days on file from Crunchtime" sub="Stores on file for each day. Tap a day to see it" tags={gap ? <Tag icon="calendar">Past days still loading</Tag> : null} info={["How many stores have each kind of number for each day. A day that isn't listed hasn't been read.", gap ? ["Gaps", gap] : ""]}>

@@ -28,7 +28,26 @@ at the Chicago clock itself, or does no harm the second time.
   hand, and takes itself away when the line is empty. If it is missing in the afternoon, that is right.
 - `ct-history-tick` (every 10 seconds) is the same kind of thing for a long load of history. It exists only while one is on, sends nothing from 3:55 to
   7:45 AM, waits an hour after a refusal and ends for the day at the third. `select public.ct_history_status();` says where it stands.
-- Supplyit, National DCP and the emails have no timer. Those are read or sent only when someone does it.
+- Supplyit, National DCP and the emails have no timer. Those are read or sent only when someone does it. Supplyit's morning read is built but NOT switched on: see "Supplyit" below.
+
+## Supplyit: built Jan 1, 2027, not switched on
+
+The functions are in the database (`20270102150000_sup_daily.sql`). No timer calls them, and they have not had a full run yet. Left to do, in order:
+
+1. Test them in a rolled-back transaction: each kind of refusal, the lock, the time window, members only. The first try needed a confirmation that nobody answered, and nothing was kept of it.
+2. One full run by hand, outside 3:50 to 8:00 AM: `select public.sup_daily_start('hand');`, then `select public.sup_daily_tick();` every two minutes until it says `done`. It brings in the 10 stores with no order on file for January 1, 2027, changes since December 31, the days ahead, and the Saturday invoice once it is there.
+3. Look at the run: `select * from public.sup_daily_runs order by id desc limit 1;`. `lines_left_over` should be 0, `stores_in` 47.
+4. Only then `supabase/pending/supplyit_daily_timer.sql`.
+
+How it is meant to run:
+
+- **5:08 to 5:48 AM Central**, one request at a time, four stores each: 12 requests for the orders of 47 stores, and 2 for the standing orders of the 8 stores read longest ago, so every store about once a week. After the weekly invoice up to 12 more, over two mornings if the time runs out. About 14 requests on a usual day, up to 26 on an invoice day. Two minutes each is an estimate until the hand run.
+- **Days asked for**: from the first day not invoiced yet (never less than three days back) to four days ahead. The standing orders say Supplyit makes orders three days ahead.
+- **Days ahead** go to `sup_orders_ahead`, never to `sup_order_lines`, so no page takes them for a delivery. Read them with `select * from public.sup_ahead();`.
+- **After it** nothing extra runs: `period-days` at 6:15, then the donut jobs at 7:40 to 7:52, find the new orders by themselves.
+- **Turned away** (signed out, a captcha, a 401, 403, 407, 429 or 5xx): it stops there, files what came in, and asks nothing more that day. It never signs in. After two mornings in a row it waits until someone has looked at the sign-in and run `select public.sup_daily_clear();`.
+- **One reader**: every Supplyit request goes through `sup_send()`, which refuses while another one, or an Oracle read, is out. `sup_load_next()` uses it too. Never call `night_call` for Supplyit directly.
+- **Why one store at a time**: in a store's console Supplyit's export keeps its store picker hidden. Exports for many stores sit in the "Account Console", the kitchen's own administration area, which may show other franchisees' stores. Not opened.
 
 ## Is it all right? Where to look
 
