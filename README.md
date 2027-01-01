@@ -439,7 +439,7 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 
 ## Jan 1, 2027: fewer menu items (branch `nav`)
 
-- **The sidebar is nine groups and Settings**: Home, Today, Find money, Stores, Sales, Labor, Buying, Donuts, Guests. At most five tabs on a page, and at most three parts (the small pills) under a tab. Phone: Home, Today, Stores, Labor, More; More lists the other groups with each tab one tap away.
+- **The sidebar is nine groups and Settings**: Home, Today, Find money, Stores, Sales, Labor, Buying, Donuts, Guests. At most five tabs on a page, and at most three parts (the small pills) under a tab. Phone: Home, Today, Stores, Labor, More; More lists the other groups by name only (the owner asked for this); their tabs are on the page.
 - **`app/src/dunkin/nav.ts` is the one place that decides where a screen lives.** A page keeps its own file and its own address; a group only gathers addresses. To add a page or a tab, put its address under a tab there. `node app/test/nav.test.ts` fails on a tab that no group lists and on a link that leads nowhere.
 - **Every old address still opens the right screen** (`app/test/nav.addresses.ts` is the full list). `#/sales` still opens Today: that was Today's first name. The Sales group opens at `#/items`.
 - `components/places.tsx` draws the tabs and pills. `Page` and `SubTabs` in the kit use them by themselves: inside a group, a page's own title gives way to the group's name, and its own tabs only lend their counts ("Questions (4)") and say which ones this person gets (Settings > People is for owners).
