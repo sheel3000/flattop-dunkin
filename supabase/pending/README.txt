@@ -20,6 +20,10 @@ Rules built in:
   - One request at a time: the busy lock lives in the database and is taken by site-look itself for every Oracle request.
   - Sign-in: once per night. No look starts later than 11.7 minutes after it. If more is needed the night waits until minute 16 and
     signs in again (Oracle ends the session 14.5 minutes after a real sign-in whatever is done; signing in earlier does nothing).
+  - Two sign-in limits that nothing can get around, kept in the database: never a sign-in inside 16 minutes of the last one asked,
+    and never a third within 30 minutes (that stops the night). A look that fails or runs out of time never leads to a sign-in.
+    (On Jan 1, 2027 the hand worker signed in four times in 14 minutes because a timed-out look reset its clock; it has the same
+    two limits now.)
   - Stop at the first sign of trouble. A password, lockout or captcha message is never retried: the night stops, the status says why,
     and it stays stopped until a person clears it (orc_night_clear) after signing in on Kernel by hand.
   - A plain failure (time ran out, an error answer) is tried once more at the 7:00 pass, then the night stops.

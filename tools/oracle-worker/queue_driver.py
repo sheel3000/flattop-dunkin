@@ -22,10 +22,14 @@ def login_age():
     try: return time.time() - float(open(P('login_at.txt')).read().strip())
     except Exception: return 1e9
 def relogin():
+    now = time.time(); past = [t for t in load('signins.json', []) if now - t < 1800]
+    if past and now - max(past) < 960: log('STOP: a sign-in was wanted %d s after the last one; never before 16 minutes' % (now - max(past))); return 'stop'
+    if len(past) >= 2: log('STOP: that would be sign-in number %d within 30 minutes' % (len(past) + 1)); return 'stop'
+    json.dump(past + [now], open(P('signins.json'), 'w'))
     j = call({"mode": "relogin", "site": "oracle"}, 'relogin.json'); a = j.get('after') or {}
     if j.get('busy'): log('sign-in: Oracle is busy (someone else is reading)'); return 'busy'
     ok = a.get('status') == 'AUTHENTICATED' and a.get('flow_status') == 'SUCCESS' and not j.get('error')
-    log('sign-in again:', j.get('started'), a.get('status'), a.get('flow_status'), 'ok' if ok else 'NOT OK')
+    log('sign-in again:', j.get('started'), a.get('status'), a.get('flow_status'), 'ok' if ok else 'NOT OK: step %s, error %s, said %s' % (a.get('flow_step'), a.get('error'), str(j.get('error'))[:200]))
     if ok: open(P('login_at.txt'), 'w').write(str(time.time()))
     return ok
 def load(n, d):
@@ -85,6 +89,7 @@ def main():
             if age < 960: log('waiting %d s for the old session to end' % (960 - age)); time.sleep(960 - age)
             ok = relogin()
             if ok == 'busy': time.sleep(30); continue
+            if ok == 'stop': return 9
             if not ok: log('STOP: could not sign in again'); return 2
             fresh = True; time.sleep(4)
             kind, ask, body = next_look(done, qdone, size, ldone)      # the queue may have changed during the wait: choose again
@@ -94,23 +99,22 @@ def main():
         if j.get('error'):
             fails += 1; log('look answered an error:', str(j.get('error'))[:120], '(%ds)' % took)
             if fails >= 2: log('STOP: two errors in a row'); return 3
-            open(P('login_at.txt'), 'w').write('0'); time.sleep(20); continue
+            # A look that failed or ran out of time is NOT a sign-out: the sign-in clock is kept, and no sign-in follows. (Until
+            # Jan 1, 07:31 UTC this line reset the clock, so every timed-out look was followed by a sign-in: four in 14 minutes.)
+            time.sleep(20); continue
         if j.get('stopped') and kind != 'look':
             log('look stopped:', j.get('stopped'))
             if 'password' in str(j.get('stopped')):
-                fails += 1
-                if fails >= 2: log('STOP: signed out twice in a row'); return 4
-                time.sleep(60); open(P('login_at.txt'), 'w').write('0'); continue
+                log('STOP: the site asked for a password (signed out or locked). Not tried again: a person must look.'); return 4
             log('STOP: unexpected stop'); return 5
         if kind == 'look':
             r = j.get('result') or {}; ag = ((j.get('did') or r.get('did') or {}).get('again')) or {}
             json.dump(j, open(P('t_' + ask[0] + '.json'), 'w')); ldone[ask[0]] = datetime.datetime.utcnow().isoformat(timespec='seconds'); json.dump(ldone, open(P('ldone.json'), 'w'))
             stop = j.get('stopped') or r.get('stopped'); why = ag.get('stopped')
             log('look ' + ask[0] + ': kept', j.get('kept'), 'again', ag.get('done'), 'stopped', stop or why, '(%ds)' % took)
-            if stop and 'password' in str(stop): del ldone[ask[0]]; json.dump(ldone, open(P('ldone.json'), 'w')); fails += 1; time.sleep(60); open(P('login_at.txt'), 'w').write('0'); 
-            if fails >= 2: log('STOP: signed out twice in a row'); return 4
+            if stop and 'password' in str(stop): del ldone[ask[0]]; json.dump(ldone, open(P('ldone.json'), 'w')); log('STOP: the site asked for a password (signed out or locked). Not tried again: a person must look.'); return 4
             if why and 'out of time' not in str(why):
-                if ': 401' in str(why) and login_age() > 600: log('the session ended in the middle'); time.sleep(60); open(P('login_at.txt'), 'w').write('0')
+                if ': 401' in str(why) and login_age() > 600: del ldone[ask[0]]; json.dump(ldone, open(P('ldone.json'), 'w')); log('the session ended in the middle (%d s old): nothing until minute 16' % login_age()); time.sleep(max(5, 965 - login_age()))
                 else: log('STOP: Oracle answered', why); return 7
             fresh = False; time.sleep(6); continue
         ag = (j.get('did') or {}).get('again') or {}; got = ag.get('done') or []; why = ag.get('stopped')
@@ -138,8 +142,8 @@ def main():
             json.dump(qdone, open(P('qdone.json'), 'w'))
         if why and 'out of time' not in str(why):
             if ': 401' in str(why) and login_age() > 600 and fails == 0:
-                log('the session ended in the middle (it was %d s old): waiting a minute, then signing in again' % login_age()); fails += 1
-                time.sleep(60); open(P('login_at.txt'), 'w').write('0'); continue
+                log('the session ended in the middle (it was %d s old): nothing until minute 16, then one sign-in' % login_age()); fails += 1
+                time.sleep(max(5, 965 - login_age())); continue
             log('STOP: Oracle answered', why); return 7
         if not got:
             empty += 1
