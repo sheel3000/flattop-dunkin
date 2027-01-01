@@ -25,20 +25,20 @@ const when = (d: string) => wd(d) + ", " + md(d);
 export function DayLine({ ok = true }: { ok?: boolean }) {
   const { by, d } = useWeather(ok), x = by[S.day], latest = S.day === H.LATEST;
   if (!d || (!x && !latest)) return null;
-  // a day ahead is worth a line when it has a name or weather at five stores or more
-  const few = Math.min(5, x?.n || 1), next = latest ? range(addD(S.day, 1), AHEAD + 1).map((q) => by[q]).filter((q) => q && (q.part === "day" || q.brand || (sky(q)?.n ?? 0) >= few)).slice(0, 3) : [], now = dayWords(x);
+  // a day ahead is worth a word when it has a name or weather at five stores or more. An offer that runs for days is named on its first
+  const few = Math.min(5, x?.n || 1), now = dayWords(x), ran = new Set(names(x)), next: [string, WDay, string][] = [];
+  if (latest) for (const q of range(addD(S.day, 1), AHEAD + 1).map((z) => by[z])) { if (!q) continue; const w = [q.part === "near" ? "" : q.holiday, q.brand && !ran.has(q.brand) ? q.brand : "", (sky(q)?.n ?? 0) >= few ? sky(q)!.t : ""].filter(Boolean); if (q.brand) ran.add(q.brand); if (w.length && next.length < 3) next.push([q.day, q, w.join(". ")]); }
   if (!now && !next.length) return null;
-  return <div data-weather-line className="flex flex-col gap-y-1.5 rounded-xl border border-border bg-card px-4 py-2.5 text-[15px] leading-snug shadow-fu-card sm:px-5">
-    {now ? <p className="flex items-start gap-2.5"><Icon name={ICON[iconOf(x)]} size={18} className="mt-px shrink-0 text-muted-foreground" /><span className="min-w-0"><b className="font-medium text-foreground">{when(S.day)}</b> <span className="text-fu-body">{now}</span></span></p> : null}
-    {next.map((q) => <p key={q.day} className="flex items-start gap-2.5"><Icon name={ICON[iconOf(q)]} size={18} className="mt-px shrink-0 text-fu-faint" /><span className="min-w-0"><span className="text-foreground">{when(q.day)}</span> <span className="text-muted-foreground">{dayWords(q)}</span></span></p>)}</div>;
+  const row = (day: string, q: WDay | undefined, w: string, on: boolean) => <p key={day} className="flex min-w-0 items-start gap-2.5"><Icon name={ICON[iconOf(q)]} size={18} className={cn("mt-px shrink-0", on ? "text-muted-foreground" : "text-fu-faint")} /><span className="min-w-0"><span className={cn("text-foreground", on && "font-medium")}>{when(day)}</span> <span className={on ? "text-fu-body" : "text-muted-foreground"}>{w}</span></span></p>;
+  return <div data-weather-line className="flex flex-col gap-x-8 gap-y-1.5 rounded-xl border border-border bg-card px-4 py-2.5 text-[15px] leading-snug shadow-fu-card sm:px-5 lg:flex-row lg:flex-wrap">{now ? row(S.day, x, now, true) : null}{next.map(([day, q, w]) => row(day, q, w, false))}</div>;
 }
 
-/** Under "What changed": the days on either side of the comparison that were not ordinary ones. Said, never given as the cause */
+/** Under "What changed": the days it is held against that were not ordinary ones (the day itself is in the line above). Said, never given as the cause */
 export function DayReasons({ day, ok = true }: { day: string; ok?: boolean }) {
   const { by, d } = useWeather(ok), last = addD(day, -364), yq = useAsk<Weather>("dunkin_weather", ok && d ? { p_from: last, p_to: last, p_codes: codesArg() } : null), y = yq.d?.days?.[0];
-  const L: [string, WDay | undefined][] = [[when(day), by[day]], [when(addD(day, -7)), by[addD(day, -7)]], [wd(last) + ", " + mdY(last), y]], on = L.filter(([, x]) => dayWords(x));
+  const L: [string, WDay | undefined][] = [[when(addD(day, -7)), by[addD(day, -7)]], [wd(last) + ", " + mdY(last), y]], on = L.filter(([, x]) => dayWords(x));
   if (!on.length) return null;
-  return <div data-day-reasons className="mt-3 border-t border-border pt-3"><p className="text-[14px] text-muted-foreground">Not ordinary days</p><ul className="mt-1 grid gap-x-10 gap-y-1 text-[15px] leading-snug lg:grid-cols-3">{on.map(([l, x]) => <li key={l} className="flex min-w-0 items-start gap-2"><Icon name={ICON[iconOf(x)]} size={17} className="mt-0.5 shrink-0 text-fu-faint" /><span className="min-w-0"><span className="text-foreground">{l}</span> <span className="text-muted-foreground">{dayWords(x)}</span></span></li>)}</ul></div>;
+  return <div data-day-reasons className="mt-3 border-t border-border pt-3"><p className="text-[14px] text-muted-foreground">Held against</p><ul className="mt-1 grid gap-x-10 gap-y-1 text-[15px] leading-snug lg:grid-cols-2">{on.map(([l, x]) => <li key={l} className="flex min-w-0 items-start gap-2"><Icon name={ICON[iconOf(x)]} size={17} className="mt-0.5 shrink-0 text-fu-faint" /><span className="min-w-0"><span className="text-foreground">{l}</span> <span className="text-muted-foreground">{dayWords(x)}</span></span></li>)}</ul></div>;
 }
 
 /** A store's next seven days: high and low, rain or snow, and the holiday */
