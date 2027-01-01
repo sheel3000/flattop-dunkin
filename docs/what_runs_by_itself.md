@@ -23,7 +23,7 @@ at the Chicago clock itself, or does no harm the second time.
 - `ct-night-tick` (every 10 seconds) is not on the clock. It exists only while Crunchtime has calls waiting, in the morning or for a load by
   hand, and takes itself away when the line is empty. If it is missing in the afternoon, that is right.
 - `ct-history-tick` (every 10 seconds) is the same kind of thing for a long load of history. It exists only while one is on, sends nothing from 3:55 to
-  7:45 AM, and stops at the first refusal. `select public.ct_history_status();` says where it stands.
+  7:45 AM, waits an hour after a refusal and ends for the day at the third. `select public.ct_history_status();` says where it stands.
 - Supplyit, National DCP and the emails have no timer. Those are read or sent only when someone does it.
 
 ## Is it all right? Where to look
