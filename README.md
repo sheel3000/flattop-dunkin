@@ -450,3 +450,29 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
   4. After each: `select public.sup_refresh();` until `more` is false; `skipped_other_store` must be 0. About 50 minutes for 47 stores. A second 403 means stop for good.
 - **Standing orders**: table `sup_order_templates` (1,785 rows, one a store and product: Sunday to Saturday quantities, start and end day, and whether Supplyit's own forecast works the order out) and `dunkin_standing_order(p_day, p_store)`, members only; the answer's shape is in the migration. It is the template as read that night, not its history. 148 lines are worked out by forecast, so their typed quantities are only a base. Two holiday Munchkins kept being ordered after the end date on their line, so an end date is not proof that a product stopped.
 - **Watch**: `dunkin_donuts('overview')` took 4.3 seconds and `dunkin_donut_prices()` 3.8 on 600,966 order lines; the page's limit is 8. Both read the whole table, so make them lighter before much more history goes in.
+
+## Jan 1, 2027: one card on every chart, and one rule for its numbers (branch `hovers`)
+
+Before this, a chart's label opened in six different ways or not at all: bar lists, small bars in tables, meters and split bars had nothing to open, heat maps used the browser's own slow tooltip (which a phone never shows), and bars that open a day opened it on the first tap, so their number could not be read on a phone.
+
+**The card** is in `app/src/components/hover.tsx`, drawn once next to the app in `main.tsx`. A mouse that points, a finger that taps or slides along, and the arrow keys all open the same one.
+
+- It holds the day, store or item; up to four lines (color, name, number in full); then a quiet line: the change on last year, the week before or the middle store where the chart holds one, a fact about the day, or the row's place in its list.
+- It stands above the bar, else beside it, else under it. Never on the bar it reads, never past the edge of the screen. On a line it stands beside the guide. The bar being read keeps its full color and the rest step back.
+- It closes on a tap elsewhere, a scroll or Escape.
+- **Where a bar opens something**: a mouse click opens it at once. A tap shows the card first, with an Open row; a second tap on the same bar opens it too.
+- A chart is a box with `data-chart` (`x`: nearest left to right, `xy`: nearest dot, `hit`: what is under the pointer), its bars carry `data-i`, and `useCard(ref, get, run)` says what the card reads. In a page, wrap bars you draw yourself in `<Tips get={(i) => ({ t, rows })}>`. `data-row` is for rows (the card stands over the row), `data-b` marks what steps back, `data-key` a legend entry for the same part. `open: "Open"` in what `get` returns is what makes a tap read first. Never add a `title=` to a bar.
+- Moving along a chart draws only the card. The highlight is an attribute on the page's own elements, so no chart and no page is drawn again.
+- `Ranked` takes `whole={{ n: "All sales", v }}` and a `SortTable` column takes `adds` when the rows add up to something: the card then gives the share and the total. Leave both out for averages and rates.
+
+**Labels on charts.** The rule is `labelled` in `charts.tsx`:
+
+1. 8 bars or fewer, and every number fits: each bar has its number. Otherwise only the picked one (or the latest), the highest and the lowest; the rest are in the card. A day's hours label the highest only. A single line labels its latest, highest and lowest; two or three lines each label their latest.
+2. A number that stands over taller neighbors has a thin line down to its own bar. No number touches another, a name or a line, and none is cut off: one that has no room is left to the card.
+3. Short on the chart, in full in the card: `$343K` and `$343,349`, `18.2%`, `1,317 h`. `k`, `p1` and `num` write them.
+4. The same measure has the same decimals everywhere. Percents have one. The axis drops a decimal that is zero (`6%`, not `6.0%`). Guest reviews keep whole percents, since many of those counts are small.
+5. Words on a chart are at least 12px, most are 13.
+6. Bars start at zero. A line whose scale does not start at zero has no fill under it.
+7. Colors on the card are read over anything behind it: at least 4.5 to 1 with pure black or pure white behind it (4.8 in light, 4.6 in dark).
+
+Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its first lines).
