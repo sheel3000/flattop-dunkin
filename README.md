@@ -386,10 +386,10 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - Oracle's offer names shorten the apps: DN7300 "DD $3 off" is DoorDash, "UE" Uber Eats, "GH" Grubhub (Crunchtime spells the same codes out). `delivery_app(name)` is the one place that is decided.
 - `delivery_files`, `delivery_statements`, `dunkin_delivery_add`: see `docs/delivery_files.md`.
 - Google reviews: set `qualitySlot.reviews` (exported from `Delivery.tsx`) to a card and it shows at the top of the food quality tab.
-- **Migrations `20270101193000` and `20270101193500` are NOT applied.** Apply both before the page goes live; without them it says it couldn't load.
+- Migrations `20270101193000` and `20270101193500` are applied.
 - Checks: `cd app && node test/payouts.test.ts` and `test/delivery.draw.ts`.
 
-## Jan 1, 2027: Donuts > Money back (branch `moneyback`, not deployed, database file not applied)
+## Jan 1, 2027: Donuts > Money back (branch `moneyback`, live, both database files applied)
 
 - What is left each day by store and weekday, what bags of it sold on Too Good To Go could bring, the stores to try first, a bag count and listing words for tonight, and a record typed in by hand (starts empty). Page `app/src/dunkin/pages/MoneyBack.tsx`, arithmetic `app/src/dunkin/moneyback.ts`.
 - Database, in order: `20270101200000_dunkin_moneyback.sql` (two tables, five functions, works out the first answer), then `20270101200500_moneyback_timer.sql` (keeps it fresh each morning). Tested in a rolled-back transaction; until the first is applied the tab says "Not loaded yet".
@@ -398,3 +398,12 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - Real money takes the place of a store's estimate once it has 7 days typed in. Every save is also kept in `moneyback_typed`.
 - Automatic listing: Too Good To Go has an official partner API (https://developers.toogoodtogo.com) that sets supply and pick-up windows, and webhooks for orders. Access is given by its partner contact, not by sign-up. Nothing here calls it. Never use the unofficial clients: they break its terms.
 - Checks: `npx tsx app/test/moneyback.test.ts` (made-up stores) and `app/test/moneyback.draw.ts` (pictures; its answers folder is never kept in the repo).
+
+## Jan 1, 2027: the emails follow the site's rules (branch `emailfix`)
+
+- Migration `20270101210000_email_rules.sql` is applied and `email-reports` is at version 5 (verify_jwt on, five files byte-equal to this repo). Sending is still off and nothing was sent.
+- **Labor share** counts only stores and days with hours worked and at least $100 in sales, as `dunkin_labor_time` does, on both sides of a comparison. The note says how many were left out (`left_out`: stores in the daily, store days in the weekly). By store in the weekly, a share needs hours on at least eight in ten of the store's days at $100 or more. A store shut on a holiday no longer makes that day's clock-ins look missing.
+- **Overtime** counts only states with any on file (`ot_states`, `ot_none`, from the data); the others read "Not on file". "x of y stores" is out of `ot_base`.
+- **Donuts**: `donuts_offer` and `munchkins_offer` are inside `donuts_alone` and `munchkins_alone` in the answer; `daily.ts` takes them out to show "Rung up alone, paid" and "Free on an offer" (#FF72AB). Combos show only when one was rung up. The names that count as an offer are the same as in `sellthrough2_make()`: change both together.
+- `store()` in `look.ts` is the same rule as `street()` in `app/src/dunkin/core.ts`.
+- Neither email shows sales per labor hour. If one is added, use the same store days.
