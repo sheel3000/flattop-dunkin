@@ -13,7 +13,7 @@ const load = async (path: string, tag: string) => {
   src = src.replace("Deno.serve(async (req) => {", `(globalThis as any).__handler_${tag} = (async (req: Request) => {`);
   src = src.replace(/const sleepless = 0;/, "");
   src = src.replace("await new Promise((ok) => setTimeout(ok, 5000));", "await new Promise((ok) => setTimeout(ok, 1));");
-  const out = `/tmp/site-look-check/_mod_${tag}.ts`; await Deno.writeTextFile(out, src);
+  const out = `/tmp/site-look-check_mod_${tag}.ts`; await Deno.writeTextFile(out, src);
   (globalThis as any)[`__rec_${tag}`] = rec; await import(out);
   return { handler: (globalThis as any)[`__handler_${tag}`] as (r: Request) => Promise<Response>, rec };
 };
