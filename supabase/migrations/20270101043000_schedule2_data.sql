@@ -1,3 +1,4 @@
+-- Applied Dec 31, 2026, 10:25 PM Central (migration "schedule2_data").
 -- Schedule page, version 2: the numbers a week is built against, and a roster of people per store.
 --   dunkin_schedule_demand(store, week)  what the store usually does hour by hour on each weekday, the same week a year earlier,
 --                                        what an hour of labor costs there, and its own usual transactions and sales per labor hour
