@@ -20,27 +20,39 @@ export function kindOf(name: string, price: number): Kind {
   if (FOOD.test(name)) return "food";
   return "other";
 }
-export type Line = { check: string; hour: number | null; way: string; name: string; qty: number; price: number };
-export type AddonRow = { location_code: string; day: string; hour: number; way: string; checks: number; drink: number; food: number; donut: number; drink_food: number; drink_donut: number; drink_any: number; items: number; one: number; two: number; three: number; amount: number; amount_drink_only: number; amount_drink_any: number; other: number };
-/** One row an hour and way of ordering. food: a check with food that is not a donut; drink_any: a drink with food or a donut. items: pieces bought. one, two, three: checks with that many pieces (three: or more) */
-export function addons(code: string, day: string, lines: Line[]): AddonRow[] {
-  const C = new Map<string, { hour: number; way: string; n: number; amt: number; k: Set<string> }>();
-  for (const l of lines) {
-    if (!l.check) continue;
-    let c = C.get(l.check); if (!c) C.set(l.check, c = { hour: -1, way: l.way, n: 0, amt: 0, k: new Set() });
-    if (c.hour < 0 && l.hour !== null) c.hour = l.hour;
-    c.amt += l.price; const k = kindOf(l.name, l.price); if (k) { c.k.add(k); c.n += Math.max(Math.round(l.qty), 1); }
-  }
+export type AddonRow = { location_code: string; day: string; hour: number; way: string; checks: number; drink: number; food: number; donut: number; drink_food: number; drink_donut: number; drink_any: number; other: number; items: number; one: number; two: number; three: number; cup_s: number; cup_m: number; cup_l: number; cup_xl: number; amount: number; amount_drink_only: number; amount_drink_any: number };
+const clock = (v: unknown): number => { const m = typeof v === "string" ? v.match(/(\d{1,2}):\d{2}(?::\d{2})?\s*([AaPp][Mm])?/) : null; if (!m) return -1; let h = Number(m[1]); if (m[2]) { const pm = /p/i.test(m[2]); if (pm && h < 12) h += 12; if (!pm && h === 12) h = 0; } return h < 24 ? h : -1; };
+const cup = (name: string) => /\b(xl|xlarge|x-?large|extra large)\b/i.test(name) ? "cup_xl" : /\blarge\b/i.test(name) ? "cup_l" : /\bmedium\b/i.test(name) ? "cup_m" : /\bsmall\b/i.test(name) ? "cup_s" : null;
+const known = new Map<string, { k: Kind; c: ReturnType<typeof cup> }>();   // a name is looked at once: a day has thousands of lines and a few hundred names
+const n0 = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+/** The pages of one store's day, as Crunchtime gives them: a group is one check with its items (seen Jan 1, 2027; checkNumber says the same).
+ *  One row an hour and way of ordering. way: the register's own revenue center code; which code is the counter, the drive-thru or the app is not known yet.
+ *  drink, food (not donuts), donut, other: checks with at least one. drink_any: a drink with food or a donut. items: pieces bought.
+ *  one, two, three: checks with that many pieces (three: or more). cup_*: drinks by cup. amount: what the lines of those checks come to, discounts taken off. */
+export function addons(code: string, day: string, rows: any[]): AddonRow[] {
   const R = new Map<string, AddonRow>();
-  for (const c of C.values()) {
-    if (c.hour < 0 || !c.n) continue;   // nothing bought on it: a check that was voided, or only a discount
-    const key = c.hour + "|" + c.way; let r = R.get(key);
-    if (!r) R.set(key, r = { location_code: code, day, hour: c.hour, way: c.way, checks: 0, drink: 0, food: 0, donut: 0, drink_food: 0, drink_donut: 0, drink_any: 0, items: 0, one: 0, two: 0, three: 0, amount: 0, amount_drink_only: 0, amount_drink_any: 0, other: 0 });
-    const d = c.k.has("drink"), f = c.k.has("food"), o = c.k.has("donut");
-    r.checks++; r.items += c.n; r.amount += c.amt; if (c.n === 1) r.one++; else if (c.n === 2) r.two++; else r.three++;
-    if (d) r.drink++; if (f) r.food++; if (o) r.donut++; if (c.k.has("other")) r.other++;
-    if (d && f) r.drink_food++; if (d && o) r.drink_donut++; if (d && (f || o)) { r.drink_any++; r.amount_drink_any += c.amt; } else if (d && !c.k.has("other")) r.amount_drink_only += c.amt;
+  for (const d of rows) for (const g of (d?.checkMenuMixGroupDetails ?? [])) {
+    const C = new Map<string, { hour: number; way: string; n: number; amt: number; k: Set<string>; s: Record<string, number> }>();
+    const at = (x: any) => { const id = String(x?.checkNumber ?? ""); let c = C.get(id); if (!c) C.set(id, c = { hour: -1, way: "", n: 0, amt: 0, k: new Set(), s: {} }); return c; };
+    for (const x of (g?.checkMenuMixCheckDetails ?? [])) { const c = at(x), h = clock(x?.timeOfSale ?? x?.checkOpenTime); if (h >= 0) c.hour = h; }
+    for (const x of (g?.checkMenuMixItemDetails ?? [])) {
+      const c = at(x), name = String(x?.recipeName || ("PLU " + x?.pluNumber)).trim().slice(0, 120), price = n0(x?.posValue), qty = n0(x?.posQuantity);
+      if (c.hour < 0) c.hour = clock(x?.timeOfSale); if (!c.way && x?.revenueCenter != null) c.way = String(x.revenueCenter).trim().slice(0, 12);
+      c.amt += price; if (!(price > 0)) continue;
+      let w = known.get(name); if (!w) known.set(name, w = { k: kindOf(name, 1), c: cup(name) });
+      if (!w.k) continue; const q = Math.max(Math.round(qty), 1); c.k.add(w.k); c.n += q; if (w.k === "drink" && w.c) c.s[w.c] = (c.s[w.c] || 0) + q;
+    }
+    for (const c of C.values()) {
+      if (c.hour < 0 || !c.n) continue;   // nothing bought on it: a check that was voided, or only a discount
+      const way = c.way || "none", key = c.hour + "|" + way; let r = R.get(key);
+      if (!r) R.set(key, r = { location_code: code, day, hour: c.hour, way, checks: 0, drink: 0, food: 0, donut: 0, drink_food: 0, drink_donut: 0, drink_any: 0, other: 0, items: 0, one: 0, two: 0, three: 0, cup_s: 0, cup_m: 0, cup_l: 0, cup_xl: 0, amount: 0, amount_drink_only: 0, amount_drink_any: 0 });
+      const a = c.k.has("drink"), f = c.k.has("food"), o = c.k.has("donut");
+      r.checks++; r.items += c.n; r.amount += c.amt; if (c.n === 1) r.one++; else if (c.n === 2) r.two++; else r.three++;
+      if (a) r.drink++; if (f) r.food++; if (o) r.donut++; if (c.k.has("other")) r.other++; if (a && f) r.drink_food++; if (a && o) r.drink_donut++;
+      if (a && (f || o)) { r.drink_any++; r.amount_drink_any += c.amt; } else if (a && !c.k.has("other")) r.amount_drink_only += c.amt;
+      for (const s of Object.keys(c.s)) (r as any)[s] += c.s[s];
+    }
   }
-  for (const r of R.values()) { r.amount = Math.round(r.amount * 100) / 100; r.amount_drink_only = Math.round(r.amount_drink_only * 100) / 100; r.amount_drink_any = Math.round(r.amount_drink_any * 100) / 100; }
-  return [...R.values()];
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  return [...R.values()].map((r) => ({ ...r, amount: r2(r.amount), amount_drink_only: r2(r.amount_drink_only), amount_drink_any: r2(r.amount_drink_any) }));
 }
