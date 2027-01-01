@@ -23,6 +23,9 @@ const WHO = "00000000-0000-4000-8000-0000000000aa", token = b64({ alg: "HS256", 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const read = (name: string) => { const f = path.join(ANS, name + ".json"); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
 
+/** Is the all-store food read switched on in the app (FOOD_ALL in worth.ts)? While it is off, the pages must say "Food cost is being prepared" and make no all-store food request */
+const FOOD_ALL = !/export const FOOD_ALL = false/.test(fs.readFileSync(path.resolve(import.meta.dirname, "../src/dunkin/worth.ts"), "utf8")), PREP = "Food cost is being prepared";
+const allFood = (asked: string[]) => asked.filter((a) => a.startsWith("dunkin_food") && !a.endsWith(":store"));
 type Look = { name: string; w: number; h: number; phone: boolean; dark: boolean };
 const LOOKS: Look[] = [{ name: "phone-light", w: 390, h: 844, phone: true, dark: false }, { name: "phone-dark", w: 390, h: 844, phone: true, dark: true }, { name: "laptop-light", w: 1280, h: 800, phone: false, dark: false }, { name: "laptop-dark", w: 1280, h: 800, phone: false, dark: true }];
 const problems: string[] = []; let shots = 0, browser: any;
@@ -92,18 +95,23 @@ async function run(look: Look) {
   let t = await o.shot("01-home");
   // the home screen reads the short list, then donuts, then the food months: never food by store or vendor prices, and never two at once
   if (o.asked.some((a) => a.startsWith("dunkin_prices") || a === "dunkin_food:stores" || a === "dunkin_food:all")) problems.push("home " + look.name + ": read the bills before the list was opened: " + o.asked.join(", "));
-  if (o.asked.indexOf("dunkin_worth") < 0 || o.asked.indexOf("dunkin_worth") > o.asked.indexOf("dunkin_food:months")) problems.push("home " + look.name + ": the short list was not read first: " + o.asked.join(", "));
+  if (o.asked.indexOf("dunkin_worth") < 0 || (FOOD_ALL && o.asked.indexOf("dunkin_worth") > o.asked.indexOf("dunkin_food:months"))) problems.push("home " + look.name + ": the short list was not read first: " + o.asked.join(", "));
+  if (!FOOD_ALL && allFood(o.asked).length) problems.push("home " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   if (o.most() > 1) problems.push("home " + look.name + ": " + o.most() + " reads at once");
-  want(t, "home " + look.name, ["Home", "What changed", "Worth a look", "Stores that moved most", "on both sides", "Against the same weekdays a year ago", /Bought, not used/, "not in this short list"]);
+  want(t, "home " + look.name, ["Home", "What changed", "Worth a look", "Stores that moved most", "on both sides", "Against the same weekdays a year ago", FOOD_ALL ? /Bought, not used/ : PREP, "not in this short list"]);
   // a row opens to its math
   const first = o.page.locator("ol > li > button[aria-expanded]").first(); if (await first.count()) { await first.click(); await o.has("How this is worked out"); t = await o.shot("02-home-row-open"); want(t, "row " + look.name, ["How this is worked out"]); }
   await o.ctx.close();
   o = await open(look, "#/home/worth"); await o.has(/worth a look|Worth a look/); await o.has("Vendor prices stepped up"); await sleep(600); t = await o.shot("03-worth");
+  if (!FOOD_ALL && allFood(o.asked).length) problems.push("worth " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   if (o.most() > 1) problems.push("worth " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); want(t, "worth " + look.name, [/Most dollars|most dollars|a week across the rows|Nothing over/]); await o.ctx.close();
   o = await open(look, "#/home/ranks"); await o.has("Every store, ranked"); await sleep(800); t = await o.shot("04-ranks"); want(t, "ranks " + look.name, ["Every store, ranked", "Middle store"]);
-  for (const b of ["Labor share", "Overtime hours", "Food bought"]) { await o.page.getByRole("button", { name: b, exact: true }).first().click(); await sleep(b === "Food bought" ? 900 : 250); await o.shot("05-ranks-" + b.toLowerCase().replace(/ /g, "-")); }
+  for (const b of ["Labor share", "Overtime hours", "Food bought"]) { await o.page.getByRole("button", { name: b, exact: true }).first().click(); await sleep(b === "Food bought" ? 900 : 250); const rt = await o.shot("05-ranks-" + b.toLowerCase().replace(/ /g, "-")); if (b === "Food bought" && !FOOD_ALL) want(rt, "food rank " + look.name, [PREP]); }
+  if (!FOOD_ALL && allFood(o.asked).length) problems.push("ranks " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   await o.ctx.close();
-  o = await open(look, "#/home/food"); await o.has(/By store, |Not in yet/); await sleep(600); t = await o.shot("06-food"); want(t, "food " + look.name, ["28%", /Bought, not used|bought, not used/]); await o.ctx.close();
+  o = await open(look, "#/home/food"); await o.has(FOOD_ALL ? /By store, |Not in yet/ : PREP); await sleep(600); t = await o.shot("06-food"); want(t, "food " + look.name, FOOD_ALL ? ["28%", /Bought, not used|bought, not used/] : [PREP]);
+  if (!FOOD_ALL && allFood(o.asked).length) problems.push("food " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
+  await o.ctx.close();
   // one state, and a day further back: the same pages on fewer stores and on another day's answer
   o = await open(look, ""); await o.has("What changed"); await sleep(600);
   const view = o.page.getByRole("combobox", { name: "View as" }); if (await view.count()) { await view.click(); const opt = o.page.getByRole("option").nth(1); await opt.click(); await sleep(900); t = await o.shot("06b-home-one-state"); want(t, "one state " + look.name, ["What changed", "Pick All stores to see it"]); }
