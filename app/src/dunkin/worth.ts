@@ -68,10 +68,10 @@ export function useWorth(o: { months?: boolean; stores?: boolean; prices?: boole
   return { w, dn, pr: { d: pr.d || KEPT.prices, err: pr.err, again: pr.again }, fd: { d: fd, err: fm.err || fs.err, again: () => { fm.again(); fs.again(); } }, latest, ready, asked: { stores: !!o.stores || !!KEPT.stores, prices: !!o.prices || !!KEPT.prices } };
 }
 /** One store's answers, one after another: the short list, donuts, then this store's own food cost and price steps (both small) */
-export function useStoreWorth(id: string | null) {
+export function useStoreWorth(id: string | null, /** a week, a month or a range is picked: the short list isn't asked for */ off = false) {
   const day = S.day, latest = !!day && day === H.LATEST;
-  const w = useAsk<Worth>("dunkin_worth", day && id ? { p_day: day } : null);
-  const dn = useAsk<DonutsMore>("dunkin_worth_more", id && latest && settled(w) ? { p_what: "donuts", p_day: null } : null), s1 = settled(w) && (!latest || settled(dn));
+  const w = useAsk<Worth>("dunkin_worth", day && id && !off ? { p_day: day } : null), s0 = off || settled(w);
+  const dn = useAsk<DonutsMore>("dunkin_worth_more", id && latest && s0 ? { p_what: "donuts", p_day: null } : null), s1 = s0 && (!latest || settled(dn));
   const fd = useAsk<Food>("dunkin_food", id && s1 ? { p_what: "all", p_store: id } : null), s2 = s1 && settled(fd);
   const sq = useAsk<Prices>("dunkin_prices", id && s2 ? { p_what: "steps", p_vendor: null, p_store: id, p_item: null } : null), s3 = s2 && settled(sq);
   return { w, dn, fd, sq, latest, next: s3 };
