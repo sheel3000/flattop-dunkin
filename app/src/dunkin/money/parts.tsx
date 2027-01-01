@@ -42,19 +42,19 @@ const Row = ({ r, s }: { r: IRow; s?: string }) => { const [v, vs] = dollars(r);
 export { Row as FindingRow };
 
 /** One store's findings and its nearest sister stores. For the store page: <StoreInsights code={code} /> */
-export function StoreInsights({ code }: { code: string }) {
+export function StoreInsights({ code, tag }: { code: string; /** say that it doesn't follow the days picked */ tag?: boolean }) {
   const q = useAsk<IStore>("dunkin_store_insights", { p_store: code }), d = q.d;
   if (!d) return q.err ? null : <Wait h={120} />;
   const near = (d.near || []).slice(0, 3);
-  return <Card title="Insights" sub={d.rows.length ? undefined : "Nothing stands out at this store"} info={["Findings that hold up at this store two ways or in two periods. Dollars are a year, at the low end of each range.", "Cost to cut and lost sales are different money and are never added together.", "Miles are straight-line, from address to address. A drive is longer."]} right={<See onClick={() => go("money")} label="See all findings">All findings</See>}>
+  return <Card title="Insights" tags={tag ? <Tag icon="calendar">A year, not the days picked</Tag> : undefined} sub={d.rows.length ? undefined : "Nothing stands out at this store"} info={["Findings that hold up at this store two ways or in two periods. Dollars are a year, at the low end of each range.", "Cost to cut and lost sales are different money and are never added together.", "Miles are straight-line, from address to address. A drive is longer."]} right={<See onClick={() => go("money")} label="See all findings">All findings</See>}>
     {d.rows.length ? <div>{d.rows.map((r) => <Row key={r.kind} r={r} />)}</div> : null}
     {near.length ? <div className={d.rows.length ? "mt-1 border-t border-border pt-3" : ""}><p className="text-[14px] text-muted-foreground">Nearest sister stores, straight-line miles</p><div className="mt-2 flex flex-wrap gap-1.5">{near.map(([c, mi]) => <button key={c} type="button" onClick={() => set({ peek: c })} className="flex min-h-9 items-center gap-1.5 rounded-full border border-input bg-card px-3 text-left text-[14px] font-medium text-fu-body hover:bg-accent"><span>{nm(c)}</span><span className="whitespace-nowrap tabular-nums text-muted-foreground">{mi} mi</span></button>)}</div></div> : null}
   </Card>;
 }
 /** The group's largest findings. For Home: <TopInsights n={4} /> */
-export function TopInsights({ n = 4 }: { n?: number }) {
+export function TopInsights({ n = 4, tag }: { n?: number; /** say that it doesn't follow the days picked */ tag?: boolean }) {
   const q = useAsk<IList>("dunkin_insights", { p_what: "list" }), d = q.d;
   if (!d) return q.err ? null : <Wait h={240} />;
-  return <Card title="Find money" info={["The largest findings for every store together, in dollars a year at the low end of each range.", "Cost to cut and lost sales are different money and are never added together."]} right={<See onClick={() => go("money")} label="See all findings">{"All " + d.rows.length}</See>}>{d.rows.length ? <div>{d.rows.slice(0, n).map((r) => <Row key={r.kind} r={r} s={sub(r, d.assume)} />)}</div> : <None t="Nothing worked out yet" />}</Card>;
+  return <Card title="Find money" tags={tag ? <Tag icon="calendar">A year, not the days picked</Tag> : undefined} info={["The largest findings for every store together, in dollars a year at the low end of each range.", "Cost to cut and lost sales are different money and are never added together."]} right={<See onClick={() => go("money")} label="See all findings">{"All " + d.rows.length}</See>}>{d.rows.length ? <div>{d.rows.slice(0, n).map((r) => <Row key={r.kind} r={r} s={sub(r, d.assume)} />)}</div> : <None t="Nothing worked out yet" />}</Card>;
 }
 export { Tag };

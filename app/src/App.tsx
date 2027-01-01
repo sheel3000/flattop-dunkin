@@ -1,7 +1,7 @@
 import { Money } from "@/dunkin/pages/Money";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { H, R, boot, signOut, useS } from "@/dunkin/core";
+import { H, R, S, boot, signOut, useS } from "@/dunkin/core";
 import { placeOf, type At } from "@/dunkin/nav";
 import { PlaceCtx, type Here } from "@/components/places";
 import { Shell } from "@/dunkin/Shell";
@@ -9,6 +9,7 @@ import { SignIn, Splash } from "@/dunkin/SignIn";
 import { Settings } from "@/dunkin/pages/Settings";
 import { Emails } from "@/dunkin/pages/Emails";
 import { Home } from "@/dunkin/pages/Home";
+import { Food } from "@/dunkin/pages/Food";
 import { Store } from "@/dunkin/pages/Store";
 import { Today } from "@/dunkin/pages/Today";
 import { Stores } from "@/dunkin/pages/Stores";
@@ -22,7 +23,8 @@ import { Orders } from "@/dunkin/pages/Orders";
 import { Data } from "@/dunkin/pages/Data";
 import { Use } from "@/dunkin/pages/Use";
 import { Prices } from "@/dunkin/pages/Prices";
-import { Delivery, qualitySlot } from "@/dunkin/pages/Delivery";
+import { Delivery } from "@/dunkin/pages/Delivery";
+import { qualitySlot } from "@/dunkin/pages/Quality";
 import { Reviews } from "@/dunkin/pages/Reviews";
 import { FoodReviews } from "@/dunkin/reviews/parts";
 
@@ -33,7 +35,8 @@ P.emails = Emails;
 P.prices = Prices;
 P.use = Use;
 P.delivery = Delivery;
-P.home = Home;
+/** Food cost kept the address it had as a tab of Home (#/home/food) when it moved to Buying */
+P.home = () => (S.sub === "food" ? <Food /> : <Home />);
 P.money = Money;
 P.store = Store;
 P.reviews = Reviews; qualitySlot.reviews = FoodReviews;
