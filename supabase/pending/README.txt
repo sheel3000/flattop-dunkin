@@ -14,7 +14,9 @@ The night, as agreed: ONE read at 6:00 AM Central of the finished day before, an
                                     day parts with quarter-hours, adjustments, sales figures
   4  what sold                      Sales Mix report, all stores                              1 request
   5  offers                         Discounts report, all stores                              1 request
-  10 requests, 5 looks, one sign-in, about 7 minutes. By-store quarter-hours and by-store order types are NOT in the night (on demand).
+  6  discounts by store             Operations Analysis report, all stores, the one day:      1 request
+                                    net, gross, discounts and checks for every store
+  11 requests, 6 looks, one sign-in, about 8 minutes. By-store quarter-hours and by-store order types are NOT in the night (on demand).
 
 Rules built in:
   - One request at a time: the busy lock lives in the database and is taken by site-look itself for every Oracle request.
