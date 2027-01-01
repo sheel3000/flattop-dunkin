@@ -10,6 +10,9 @@
 #               items   items sold, plus the hours above             (the same requests as hours)
 #               detail  sales by part of the day, payment types, comps and discounts, paid outs (one request a store a day;
 #                       asked a month at a time, one store through its days before the next store)
+#               orders  orders and bills by store, a month at a time by bill date   (one request a store a month)
+#               lines   the same, with every line of every bill: product, pack, quantity, price   (one request a store a month, heavier)
+#               counts  stock counts, one Saturday at a time: it walks in steps of 7 days from first-day   (about 4 requests a store a count)
 #   first-day   where to start, like 2025-07-01
 #   last-day    where to end; may be earlier than first-day to walk backward (2026-12-16 2025-07-01)
 #   minutes     stop after this many minutes (default: run to the end)
@@ -34,9 +37,14 @@ GATE="${CT_GATE:-ct-test-8f3a1c7e52d94b06}"   # the same one-off word the functi
 PROGRESS="${CT_PROGRESS:-$HOME/.flattop-dunkin-history.tsv}"
 EXTRA="${CT_EXTRA:-}"                          # more JSON fields, for example: "closed":true   or   "stores":["123456"]
 CHUNK=0                                        # days after the first in one request: 0 = a day at a time
+MONTHLY=0; STEPDAYS=1                          # orders and lines go a month at a time; counts go a week at a time
+MORE="${CT_URL_MORE:-https://aivtwfnbawtiprbtsgma.supabase.co/functions/v1/crunchtime-more}"
 case "$WHAT" in sales|labor|items) FEED="$WHAT"; ONLY="";; hours) FEED="items"; ONLY=',"only":"hours"';;
-  detail) FEED="detail"; ONLY=""; CHUNK=30; URL="${CT_URL_MORE:-https://aivtwfnbawtiprbtsgma.supabase.co/functions/v1/crunchtime-more}";;
-  *) echo "what must be sales, labor, hours, items or detail"; exit 2;; esac
+  detail) FEED="detail"; ONLY=""; CHUNK=30; URL="$MORE";;
+  orders) FEED="orders"; ONLY=""; MONTHLY=1; URL="$MORE";;
+  lines) FEED="orders"; ONLY=',"lines":true'; MONTHLY=1; URL="$MORE";;
+  counts) FEED="counts"; ONLY=""; STEPDAYS=7; URL="$MORE";;
+  *) echo "what must be sales, labor, hours, items, detail, orders, lines or counts"; exit 2;; esac
 day_ok() { [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -u -d "$1" +%F >/dev/null 2>&1; }
 day_ok "$A" && day_ok "$B" || { echo "days must look like 2025-07-01"; exit 2; }
 LANE="${CT_LANE:-1}"; [[ "$LANE" =~ ^[A-Za-z0-9]{1,8}$ ]] || { echo "CT_LANE must be a short name like a or b"; exit 2; }
@@ -44,8 +52,10 @@ exec 9>"/tmp/ct_history.$WHAT.$LANE.lock"; flock -n 9 || { echo "another copy is
 touch "$PROGRESS"
 start=$(date +%s); step=1; [[ "$B" < "$A" ]] && step=-1
 d="$A"; days=0; calls=0; got=0; empty=0; failed=0
+[ $MONTHLY -eq 1 ] && d="${d:0:7}-01"
 while :; do
-  e="$d"; key="$d"; TO=""
+  e="$d"; key="$d"; TO=""; ASK="\"day\":\"$d\""
+  [ $MONTHLY -eq 1 ] && { key="${d:0:7}"; ASK="\"month\":\"${d:0:7}\""; }
   if [ $CHUNK -gt 0 ]; then   # up to 31 days in one request, never past the last day
     e=$(date -u -d "$d $((step * CHUNK)) day" +%F)
     if { [ $step -gt 0 ] && [[ "$e" > "$B" ]]; } || { [ $step -lt 0 ] && [[ "$e" < "$B" ]]; }; then e="$B"; fi
@@ -55,7 +65,7 @@ while :; do
     tries=0; prev=-2; stuck=0
     while :; do
       if [ "$MINUTES" != "0" ] && [ $(( $(date +%s) - start )) -ge $(( MINUTES * 60 )) ]; then echo "time is up after $days days, $calls requests to Crunchtime ($got loaded, $empty with nothing there, $failed failed). Start again with the same line to carry on from $d."; exit 0; fi
-      r=$(curl -sS -m 170 -X POST "$URL" -H "x-test: $GATE" -H "content-type: application/json" --data "{\"what\":\"$FEED\",\"day\":\"$d\"$TO$ONLY${EXTRA:+,$EXTRA}}")
+      r=$(curl -sS -m 170 -X POST "$URL" -H "x-test: $GATE" -H "content-type: application/json" --data "{\"what\":\"$FEED\",$ASK$TO$ONLY${EXTRA:+,$EXTRA}}")
       ok=$(echo "$r" | jq -r '.ok // false' 2>/dev/null); left=$(echo "$r" | jq -r '.left // -1' 2>/dev/null); lim=$(echo "$r" | jq -r '.limited // 0' 2>/dev/null); stop=$(echo "$r" | jq -r '.stopped // ""' 2>/dev/null)
       if [ "$ok" != "true" ]; then tries=$((tries + 1)); echo "$key: no proper answer ($(echo "$r" | head -c 160))"; if [ $tries -ge 3 ]; then echo "stopping after three tries. Start again later with the same line."; exit 1; fi; sleep 20; continue; fi
       calls=$((calls + $(echo "$r" | jq -r '.calls // 0'))); got=$((got + $(echo "$r" | jq -r '.got // 0'))); empty=$((empty + $(echo "$r" | jq -r '.empty // 0'))); failed=$((failed + $(echo "$r" | jq -r '.failed // 0')))
@@ -69,7 +79,9 @@ while :; do
     done
     sleep 1.1
   fi
+  if [ $MONTHLY -eq 1 ]; then [ "${d:0:7}" = "${B:0:7}" ] && break; d=$(date -u -d "$d $step month" +%F); continue; fi
   d="$e"; [ "$d" = "$B" ] && break
-  d=$(date -u -d "$d $step day" +%F)
+  d=$(date -u -d "$d $((step * STEPDAYS)) day" +%F)
+  if { [ $step -gt 0 ] && [[ "$d" > "$B" ]]; } || { [ $step -lt 0 ] && [[ "$d" < "$B" ]]; }; then break; fi
 done
 echo "finished $WHAT $A to $B: $days days, $calls requests to Crunchtime ($got loaded, $empty with nothing there, $failed failed)."

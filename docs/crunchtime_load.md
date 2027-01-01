@@ -11,7 +11,7 @@ Everything here reads only. Nothing is ever sent to Crunchtime but the question.
 - No timer and no schedule. A load runs only while someone is running the script.
 - No real numbers (sales, hours, store counts) in a commit or a file name. They stay in the database.
 
-## The five feeds
+## The feeds
 
 All requests are `POST` with two headers: `content-type: application/json` and `x-test: <gate word>`.
 The gate word is the value of `CT_GATE` in `tools/ct_history.sh` (the same word is in the function source). Do not print it in a report.
@@ -23,6 +23,22 @@ The gate word is the value of `CT_GATE` in `tools/ct_history.sh` (the same word 
 | HOURS | `crunchtime-pull` | `{"what":"items","only":"hours","day":"2025-12-01"}` | `ct_hours_day` (checks, guests, amount by hour) | `hours` | 1 for every 100 checks: about 5 a store a day |
 | ITEMS | `crunchtime-pull` | `{"what":"items","day":"2025-12-01"}` | `ct_items_day` and `ct_hours_day` | `items` | the same as HOURS |
 | MIX DETAIL | `crunchtime-more` | `{"what":"detail","day":"2025-12-31","to":"2025-12-01"}` | `ct_mix_detail` (amount by part of the day, kind and account) | `detail` | 1 a store a day |
+
+Three more feeds, added Jan 1, 2027 (`crunchtime-more` version 3), for purchases and counted stock:
+
+| Feed | Function | Body | Kept in | Noted as | Requests to Crunchtime |
+|---|---|---|---|---|---|
+| ORDERS AND BILLS | `crunchtime-more` | `{"what":"orders","month":"2026-06"}` | `ct_orders` (vendor, status, bill total, dates) | `orders`, with the first day of the month | 1 a store a month |
+| ORDER LINES | `crunchtime-more` | `{"what":"orders","month":"2026-06","lines":true}` | `ct_orders` and `ct_order_lines` (product, pack, quantities, price billed) | `order_lines` | 1 a store a month, about a second |
+| STOCK COUNTS | `crunchtime-more` | `{"what":"counts","day":"2026-11-28"}` | `ct_counts` (quantity and value by product and storage place) | `counts` | about 4 a store a count |
+
+Bills are found by the date on the bill. A month noted as `order_lines` also counts as done for `orders`. A month that is not
+over should be asked again later with `"again":true`, because bills keep arriving. Counts are taken on Saturdays; a day
+without a count answers 404. Orders are always asked one own store at a time. No person fields are kept from either feed.
+With the script: `tools/ct_history.sh lines 2026-12-01 2025-07-01` walks the months back; `tools/ct_history.sh counts 2026-11-28 2026-10-03`
+walks the Saturdays in steps of 7 days; `orders` works like `lines`. Measured: ORDER LINES about 2.1 seconds a store a month
+(all open stores, one month: about 4 minutes); STOCK COUNTS about 4.3 seconds a store a count (all open stores, one Saturday:
+about 8 minutes). Both answered for July 2025 and June 2025; bills answered nothing for December 2024.
 
 Function addresses: `https://aivtwfnbawtiprbtsgma.supabase.co/functions/v1/crunchtime-pull` and `.../crunchtime-more`.
 
