@@ -5,7 +5,7 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create table members(user_id uuid); create table calls(f text);
 create function night_call(text, jsonb, integer default 1) returns bigint language sql as 'insert into calls values ($1) returning 7::bigint';
 ${['orc_store_day16_refresh','orc_store_day_refresh','orc_close_refresh','orc_offer_day_refresh','orc_store_day_ops_refresh'].map(f=>`create function ${f}() returns jsonb language sql as $$ select '{"rows":1}'::jsonb $$;`).join('\n')}`);
-let t = fs.readFileSync(new URL('../../supabase/pending/orc_night.sql',import.meta.url),'utf8') + `
+let t = fs.readFileSync(new URL('../../supabase/migrations/20270101240000_orc_night.sql',import.meta.url),'utf8') + `
 create temp table _t (n serial, what text, v jsonb) on commit drop;
 insert into _t(what,v) select 'plan', orc_night_plan('2026-12-31');
 insert into _t(what,v) select 'next not hour', orc_night_next(false);

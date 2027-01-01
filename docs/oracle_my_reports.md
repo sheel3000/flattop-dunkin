@@ -170,15 +170,12 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
 - The first four are custom ("legacy") reports: blocked by the guard, see above. Processed Transactions (610) does not run by
   itself when opened and would need its filters changed on the page, which the reader never does.
 
-### Waste: Menu Item Waste (330), Detail (13320), by Location (335) : nothing recorded so far
+### Waste: Menu Item Waste (330), Detail (13320), by Location (335) : asked, nothing recorded
 
-- 335 was asked for Dec 31, 2026 and for the year to date, all stores: "No information is available for the selected range" both
-  times. That says no store records waste at the register. 330 and 13320 have not been asked yet.
-- 330 is the one to read: count and amount by menu item and price level, and store by store when asked that way. 13320 is the same in
-  detail. 335 splits by employee, so it is not used again. No reason for the waste is promised by any of the three.
-- All three are open to this login and on the normal address. The inventory reports that speak of waste (Usage Summary, Cost of Sales
-  with waste filter) are in the blocked or "legacy" group.
-- Written and waiting: `supabase/pending/orc_waste.sql` (table `orc_waste`, log `orc_waste_read`, test plan at its foot).
+- 330, all stores, December 1 to 31, 2026 (one request): "No information is available for the selected range". 335 had said the same for
+  Dec 31 and for the year to date. No store keys waste at the register, so nothing is loaded and no table was made.
+- 335 splits by employee, so it is not used. All three are on the normal address and open to this login.
+- If stores start keying waste: `supabase/pending/orc_waste.sql` holds the table, the reading step and the test plan.
 
 ### Not open or not there
 
@@ -243,10 +240,30 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
   and the deployed file was read back and compared byte for byte. Cases and harness: `tools/site-look-checks/`.
 - Version 18: `ask_again.span` (`star` or `days`): how a range `A..B` is sent. Same proof (421 recorded requests identical against
   versions 17 and 15, the 41 cases of versions 16 and 17 identical, guard lines unchanged, deployed file identical byte for byte).
-- Not changed: `look_allow` (the legacy report address is not added), no timer, no schedule, the temporary gate word.
+- Version 19 (live as number 20): the busy lock for Oracle and the gate (`x-night-gate`, asked of `night_gate_ok`). 479 recorded requests
+  behave as on version 18 apart from the lock calls; deployed file read back identical. `look_allow` is unchanged.
 
-## Not applied, not switched on
+## The nightly read (live since Jan 1, 2027)
 
-- `supabase/pending/`: the nightly read with nobody at a keyboard (the plan of steps, the busy lock, the sign-in rule, the stop
-  switch, a status for the app, a one-step function, the timer). It waits for the owner's yes and has not been run.
-
+- Every morning at 6:00 AM Central, for the finished business day before; at 7:00 a second pass for a step that failed. 11 requests in
+  7 looks, one sign-in, about 8 minutes: net and checks by store (16), kitchen times (506), the four group cards (1), what sold (20),
+  offers (30), discounts by store (11951), voids and sales figures (1).
+- Where: `20270101240000_orc_night.sql` (plan, lock, sign-in limits, stop switch, `dunkin_orc_status()` for the app),
+  `20270101241000_orc_night_split.sql`, `20270101242000_orc_night_timer.sql` (the two timers), `supabase/functions/oracle-night` (one step a
+  call; answers at once, works afterwards, and starts the next step when one went well) and `site-look` (every Oracle request takes
+  the busy lock there; the caller is checked with `night_gate_ok`; the old one-off word is refused).
+- Limits kept in the database: never a sign-in within 16 minutes of the last, never a third within 30; no look later than 11.7 minutes
+  after a sign-in; five quiet minutes after a look that failed or was cut; a password, lockout or captcha page, or an answer that is not
+  200, stops everything until a person looks and runs `select orc_night_clear();`. A step that fails twice stops it too.
+- How it went: `select * from orc_night_state;` and `select day, seq, name, state, tries, note from orc_night_step order by 1 desc, 2;`
+- A look by hand (no gate word needed): `select orc_night_add(name, body, refresh);` then `select orc_night_tick(true);`. It goes behind the
+  night's own steps and through the same limits. The old hand worker in `tools/oracle-worker` can no longer call site-look.
+- First run by hand, for Dec 31, 2026: the first try of the group cards (six parts in one look) ran out of time and was split in two;
+  everything came in after that. Net, checks and discounts by store equal the closing read of the night before, and all but a few stores
+  are within a dollar of Crunchtime.
+- The database sends its outgoing calls in batches and waits for the slowest: a long call of another job can delay the first step by a
+  minute or two. That is why the steps start each other.
+- **Oracle's hours by job are not usable as hours worked.** For Dec 31 they are about twice Crunchtime's, in whole blocks of about 24
+  hours a person, mostly managers: people who never clock out in Oracle. Hours and labor cost come from Crunchtime.
+- Each tick writes a line to `cron.job_run_details`, about 180 a day; nothing cleans that log.
+- Tests: `tools/oracle-night-tests/`.
