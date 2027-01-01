@@ -15,11 +15,13 @@ import { Schedule } from "@/dunkin/pages/Schedule";
 import { Stock } from "@/dunkin/pages/Stock";
 import { Orders } from "@/dunkin/pages/Orders";
 import { Data } from "@/dunkin/pages/Data";
+import { Prices } from "@/dunkin/pages/Prices";
 
 const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, dcp: Dcp, donuts: Donuts, items: Items, labor: Labor, schedule: Schedule, stock: Stock, orders: Orders, data: Data };
 boot();
 P.settings = Settings;
 P.emails = Emails;
+P.prices = Prices;
 class Guard extends React.Component<{ children: React.ReactNode }, { e: any }> {
   state = { e: null as any };
   static getDerivedStateFromError(e: any) { return { e }; }
