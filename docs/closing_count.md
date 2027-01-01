@@ -61,7 +61,7 @@ The suggestion on Jan 1, from the last eight weeks:
 
 | What has to be true | Where it stands |
 |---|---|
-| A close takes three minutes or less | Filling 22 kinds took 9 taps on a made-up night, because "The rest are 0" does most of it. Nobody has timed it in a store |
+| A close takes five minutes or less, with the typing under one | 22 kinds and Munchkins took 9 taps on a made-up night, and 2 more to save, because "The rest are 0" does most of it. Nobody has timed it in a store |
 | Counts are right: 8 nights in 10 agree with the register | Nothing counted yet. Pilot > Counts shows it by store |
 | Managers can sign in | Not decided. See below |
 | The pilot passed its rule | Not started |

@@ -44,7 +44,7 @@ The Dunkin' dashboard (flattop-dunkin.netlify.app) now keeps two donut counts a 
 | munchkin | Munchkins (all flavors together) |
 | vanilla, powdered, cinnamon, crumb, maple, other | your own id |
 
-It would help to tell these apart, since the stores carry both: chocolate and vanilla long johns (two of the five biggest sellers to the stores), and the yeast and cake chocolate frosted.
+It would help to tell these apart, since the stores carry both: chocolate and vanilla long johns (two of the three kinds the stores take the most of), and the yeast and cake chocolate frosted.
 
 **What to change on your side**
 
