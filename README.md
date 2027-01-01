@@ -460,3 +460,12 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - **Flavors**: the register names one on about 36% of donuts, so a flavor's number is the least it could be. `donut_flavor()` is the one place a button becomes a kitchen product; a new flavor has to be added there. Munchkin flavors are never counted.
 - **The groundwork for suggesting orders** and what is missing for it: `docs/donut_ordering.md`.
 - **Checks**: `node app/test/donutorders.test.ts`, and `app/test/donutorders.draw.ts` (pictures and clicks; its answers folder is never kept in the repo).
+
+## Jan 1, 2027: what is left by weekday, and donut orders as a finding (branch `donutinsights`)
+
+- **Donuts > Orders** gains "What is left, by weekday" and, under "Who changes their order", the share of donuts not rung up for each group of stores. Both add up the same rows (`dunkin_donut_left()`, one a store and weekday, days with deliveries and register items on file, holidays out), so they follow the stores in view.
+- **Find money > "Donut orders don't follow the day"** (`#/money/orders`, kind `orders`, `insight_orders()`). The questions of kind `donuts` show under it.
+- **How its dollars are worked out**: each day is given the order that the other same weekdays on file would have led to (the most rung up, plus 20% spare, in full packs), and pays full menu price for every donut it would have run short. Each half of the days on its own, the smaller share, times the store's own donut bill for the last 364 days. The spare and the yearly floor are in `insight_assume()` (`order_spare`, `order_usd`).
+- **Never add it** to Money back's "order less", to the estimates on Delivered and rung up, or to the Munchkins finding. Munchkins are left out of its dollars and shown apart.
+- **It rests on few days** (26 when written, three or four of each weekday). More register days change it most.
+- **Migration** `20270102010000_donut_insight.sql`, applied. `insight_assume`, `insight_rows_of` and `insights_refresh` were changed in place by that file: anyone who replaces one of them has to start from the function in the database, not from an older file. Worked out at 7:40 AM with the other findings and again at 7:45 after the morning's register days.
