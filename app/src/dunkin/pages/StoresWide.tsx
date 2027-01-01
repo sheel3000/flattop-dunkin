@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { Card, Drawer } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import { H, S, STATE, cents, chg, fmtD, hrs, ids, md, money, num, p1, set, useAsk, useS, wd, where } from "@/dunkin/core";
+import { BOOK } from "@/dunkin/worth";
 
 type Span = { from: string; to: string };
 type Periods = { d28?: Span; d7?: Span; year?: Span; prior7?: Span; cash?: Span; donuts?: Span; month?: { month: string; through: string | null; stores: number }; oracle_month?: string | null; oracle_stores?: number | null };
@@ -94,7 +95,7 @@ export function WideTable() {
     </Card>
     <div data-wide-foot className="flex flex-col gap-1.5 px-1 text-[13.5px] leading-snug text-muted-foreground">
       {P.d28 && P.d7 ? <p><b className="font-medium text-fu-body">Periods.</b> 28 days: {md(P.d28.from)} to {dY(P.d28.to)}. 7 days: {md(P.d7.from)} to {md(P.d7.to)}{P.prior7 ? ", against " + md(P.prior7.from) + " to " + md(P.prior7.to) : ""}.{P.year ? " A year ago: the same weekdays, " + dY(P.year.from) + " to " + dY(P.year.to) + ", counting only days both years have sales, and left blank under 14 such days." : ""}{P.cash ? " Cash: the days a deposit was keyed, " + md(P.cash.from) + " to " + md(P.cash.to) + "; a day with none keyed is left out." : ""}</p> : null}
-      {P.month?.month ? <p><b className="font-medium text-fu-body">Food cost.</b> Bills dated in {monY(P.month.month)}{P.month.through ? " (sales through " + md(P.month.through) + ")" : ""} as a share of that month's net sales, for the {num(P.month.stores)} stores whose month is whole. It is what was bought, not what was used, and it isn't held against the 28% line here: Home does that where two stock counts exist.</p> : null}
+      {P.month?.month ? <p><b className="font-medium text-fu-body">Food cost.</b> Bills dated in {monY(P.month.month)}{P.month.through ? " (sales through " + md(P.month.through) + ")" : ""} as a share of that month's net sales, for the {num(P.month.stores)} stores whose month is whole. {BOOK} It isn't held against the 28% line in this table.</p> : null}
       <p><b className="font-medium text-fu-body">How people order.</b> {P.oracle_month ? <>Oracle's order types for {monY(P.oracle_month)}, on file for {num(P.oracle_stores)} of {num(H.stores.length)} stores so far; the rest are loading one store at a time. A mobile order picked up at the window counts as mobile.</> : "Oracle's order types by month aren't on file yet."}</p>
       {ot.length ? <p><b className="font-medium text-fu-body">Overtime.</b> {st(ot)} stores show no overtime hours on file in these 28 days, so their overtime is left blank, not zero: the hours may simply not be sent.{d.notes?.overtime?.on_file?.length ? " " + st(d.notes.overtime.on_file) + " stores have them." : ""}</p> : null}
       {notIn.length ? <p><b className="font-medium text-fu-body">Not in yet.</b> {cap(list(notIn.map((c) => c.l.toLowerCase())))}. {notIn.some((c) => c.g === "Offers and voids") ? "Oracle's discounts and voids by store and month haven't been read yet. " : ""}{notIn.length === 1 ? "It shows" : "They show"} here by {notIn.length === 1 ? "itself" : "themselves"} once {notIn.length === 1 ? "it is" : "they are"} on file.</p> : null}
