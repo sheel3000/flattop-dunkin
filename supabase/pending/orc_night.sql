@@ -109,7 +109,7 @@ create or replace function public.orc_night_signed_in(p_ok boolean, p_note text 
 revoke all on function public.orc_night_signed_in(boolean, text) from public, anon, authenticated;
 
 -- A look came back. p_trouble: null = fine or a plain failure; 'password', 'lockout', 'captcha', 'unusual' = stop now, never retried.
-create or replace function public.orc_night_done(p_day date, p_seq int, p_ok boolean, p_note text default null, p_trouble text default null) returns jsonb language plpgsql security definer set search_path to 'public' as $$
+create or replace function public.orc_night_done(p_day date, p_seq int, p_ok boolean, p_note text default null, p_trouble text default null) returns jsonb language plpgsql security definer set search_path to 'public' set statement_timeout to '60s' as $$   -- the tidy step may need more than the API's 8 seconds when several days wait
 declare st orc_night_step; out jsonb := null;
 begin
   select * into st from orc_night_step where day = p_day and seq = p_seq;
