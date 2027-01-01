@@ -325,7 +325,7 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - **The daily email** carries "Yesterday at the counter" (Oracle's closing read for the report's own day): `email_counter_data` was applied through the approval card and `email-reports` is at version 3 with verify_jwt on, its five files byte-equal to this repo. A day with no closed read gets no block and its email is byte-for-byte what version 2 drew. Sending is off, nobody is switched on, and nothing was sent. Not proven: the live function called by a signed-in member (no sign-in was available to the job that rolled it out); it was proven by running the same bytes on the real answers for Dec 31 and Dec 30.
 - Overtime by store and job is not built: Oracle's months by store hold order types and payments (November 2026, part of the stores) and the adjustments (December 2026) so far.
 
-## Jan 1, 2027, 10:15 AM Central: voids by store, and Oracle's 2025 months confirmed (branch `sites`)
+## Jan 1, 2027, 9:45 AM Central: voids by store, and Oracle's 2025 months confirmed (branch `sites`)
 
 - December 2026 voids, manager voids, returns, cancels and error corrects are on file for every store that traded (`orc_store_month`, kind `adjust`; 107 requests). The group total agrees with Crunchtime's own voids for the month within 1%, most stores to the dollar.
 - `dunkin_stores_table` takes the voids columns from the latest month of adjustments on file, not from the month of the order types (`20270101170000_dunkin_stores_table_voids_month.sql`, applied); `periods` gains `voids_month` and `voids_stores`, and the column heading and foot on Stores name that month.
