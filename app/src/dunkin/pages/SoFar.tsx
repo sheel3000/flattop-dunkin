@@ -6,7 +6,7 @@ import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { H, S, addD, cents, chg, count, hrs, ids, md, mdY, money, num, scopeLabel, set, stretch, useAsk, useS, wd, where, street } from "@/dunkin/core";
 import { None, NotLoaded, Note, Oops, Ranked, SortTable, Stats, Strip, Wait, type TC } from "@/dunkin/parts";
-import { DayLine, Jobs, OrderTypes, Paid as PaidCards, Sold as SoldCard, clock } from "@/dunkin/oracle";
+import { DayLine, OrderTypes, Paid as PaidCards, Sold as SoldCard, clock } from "@/dunkin/oracle";
 export { clock, oclock } from "@/dunkin/oracle";
 
 type Live = { day: string | null; read_at: string | null; net: number | null; checks: number | null; by_store?: { code: string; name: string; city: string | null; state: string | null; net: number; checks: number; avg: number | null }[] };
@@ -72,17 +72,16 @@ function SpeedToday({ pick }: { pick: React.ReactNode }) {
       {sorted.length > 10 ? <button type="button" onClick={() => setOpen(!open)} className="h-12 w-full border-t border-border px-4 text-left text-[15px] font-medium text-muted-foreground hover:text-foreground sm:px-5">{open ? "Show fewer" : "Show all " + sorted.length + " stores"}</button> : null}</> : <None icon="clock" t="Oracle's kitchen screen times haven't been read yet today" />}</Card>;
 }
 type Orc = { day: string | null; read_at: string | null; types?: { name: string; net: number; checks: number; avg_check: number | null }[]; quarters?: { minutes: number; daypart: string; net: number; checks: number }[]; dayparts?: { name: string; net: number; checks: number }[]; jobs?: { name: string; hours: number; overtime: number }[]; labor?: { hours: number | null; overtime: number | null; pay: number | null; share: number | null } | null };
-/** Order types, the day by quarter-hour and hours by job: all stores together, from Oracle's daily operations report. Shows "Not loaded yet" until that reading is in the database */
+/** Order types and the day by quarter-hour (not hours by job: Oracle counts people who never clock out as working all day): all stores together, from Oracle's daily operations report. Shows "Not loaded yet" until that reading is in the database */
 function DailyOps() {
   const q = useAsk<Orc>("dunkin_orc", { p_what: "today" }), d = q.d;
   if (!d && !q.err) return <Wait h={300} />;
-  const types = (d?.types || []).filter((x) => Number(x.net) || Number(x.checks)), jobs = (d?.jobs || []).filter((x) => Number(x.hours)), Q0 = (d?.quarters || []).slice().sort((a, b) => a.minutes - b.minutes);
-  if (!d || !d.day || (!types.length && !Q0.length && !jobs.length)) return <NotLoaded title="Order types, the day by quarter-hour, and hours by job" what="These come from Oracle's daily operations report: drive-thru, mobile, eat in and delivery apps; sales and checks every 15 minutes; and hours worked by job. They will show here by themselves once that reading is in the database." />;
-  const parts = (d.dayparts || []).filter((x) => Number(x.net) || Number(x.checks)), L = d.labor, tags = <At t={d.read_at} />, read = readAt(d.read_at);
+  const types = (d?.types || []).filter((x) => Number(x.net) || Number(x.checks)), Q0 = (d?.quarters || []).slice().sort((a, b) => a.minutes - b.minutes);
+  if (!d || !d.day || (!types.length && !Q0.length)) return <NotLoaded title="Order types and the day by quarter-hour" what="These come from Oracle's daily operations report: drive-thru, mobile, eat in and delivery apps, and sales and checks every 15 minutes. They will show here by themselves once that reading is in the database." />;
+  const parts = (d.dayparts || []).filter((x) => Number(x.net) || Number(x.checks)), tags = <At t={d.read_at} />, read = readAt(d.read_at);
   return <>
     {types.length ? <OrderTypes types={types} title="How orders came in" tags={tags} read={read} /> : null}
     <DayLine quarters={Q0} parts={parts} title="Through the day" tags={tags} read={read} />
-    {jobs.length || L ? <Jobs jobs={jobs} labor={L} done={false} title="Hours by job" tags={tags} read={read} /> : null}
   </>;
 }
 /** Oracle's day-by-day report for one business day: every store's net sales and checks, last year's same weekday where it is on file, and a mark on the store-days that needed one */

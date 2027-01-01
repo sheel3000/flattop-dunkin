@@ -263,7 +263,11 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
   are within a dollar of Crunchtime.
 - The database sends its outgoing calls in batches and waits for the slowest: a long call of another job can delay the first step by a
   minute or two. That is why the steps start each other.
-- **Oracle's hours by job are not usable as hours worked.** For Dec 31 they are about twice Crunchtime's, in whole blocks of about 24
-  hours a person, mostly managers: people who never clock out in Oracle. Hours and labor cost come from Crunchtime.
+- **Oracle's hours by job are not usable as hours worked.** For Dec 31 they are about twice Crunchtime's. The whole difference sits in job
+  codes with no hourly pay in Oracle (names ending in S or NC, and Franchisee), in blocks of 23.98 hours a person: a clock nobody stops.
+  Those hours do not reach Crunchtime at all: leave those codes out and Oracle's hours equal Crunchtime's within a quarter of one percent
+  for the group on Dec 31, and exactly for the one store read by job on Dec 30. Overtime is not the same in the two (Oracle has far
+  more). So hours, overtime and labor cost come from Crunchtime only; The counter shows them that way and no longer lists jobs.
+  A full 23.98-hour block that IS in Crunchtime therefore belongs to a job with hourly pay; which one is not on file by store.
 - Each tick writes a line to `cron.job_run_details`, about 180 a day; nothing cleans that log.
 - Tests: `tools/oracle-night-tests/`.

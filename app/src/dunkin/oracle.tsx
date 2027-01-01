@@ -1,11 +1,11 @@
-// The cards Today so far and The counter share, from Oracle's registers: how orders came in, the day by quarter-hour, hours by job,
-// how it was paid and what sold. All stores together. Nothing is judged.
+// The cards Today so far and The counter share, from Oracle's registers: how orders came in, the day by quarter-hour,
+// how it was paid and what sold; and the day's hours, which come from Crunchtime. All stores together. Nothing is judged.
 import * as React from "react";
 import { Ring, Trend } from "@/components/charts";
 import { Card, Seg, Tile, Tiles, type Why } from "@/components/kit";
 import { k } from "@/lib/format";
 import { BLUE, GRAY, GREEN, PINK, YELLOW } from "@/lib/palette";
-import { cents, hrs, money, num } from "@/dunkin/core";
+import { cents, hrs, money, num, type Agg } from "@/dunkin/core";
 import { None, Ranked } from "@/dunkin/parts";
 
 export const clock = (t?: string | null) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + ", " + new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
@@ -27,11 +27,13 @@ export function DayLine({ quarters, parts, title, tags, read }: Common & { quart
     <div className={P.length ? "grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]" : ""}><Trend height={innerWidth < 640 ? 210 : 290} fmt={m === "Sales" ? k : (v) => num(v)} exact={m === "Sales" ? money : (v) => num(v)} names={names} labels={Q.map((x) => oclock(x.minutes, false))} titles={Q.map((x) => oclock(x.minutes) + " to " + oclock(x.minutes + 15) + (x.daypart ? ", " + x.daypart.replace(/\s-\s/, " to ") : ""))} series={[{ n: m === "Sales" ? "Net sales" : "Checks", v: Q.map((x) => Number(m === "Sales" ? x.net : x.checks) || 0), area: true }]} />
       {P.length ? <div className="flex flex-col"><Ranked word="parts" rows={P.map((x) => ({ k: x.name, name: x.name.replace(/\s-\s/, " to "), side: m === "Sales" ? num(x.checks) + " checks" : money(x.net), t: m === "Sales" ? money(x.net) : num(x.checks), v: m === "Sales" ? x.net : x.checks }))} /></div> : null}</div></Card>;
 }
-export type LaborSum = { hours: number | null; overtime: number | null; pay: number | null; share: number | null } | null | undefined;
-export function Jobs({ jobs, labor: L, title, tags, read, done }: Common & { jobs: { name: string; hours: number; overtime: number }[]; labor: LaborSum; done: boolean }) {
-  return <Card title={title} tags={tags} sub={done ? "Hours worked" : "Hours clocked so far"} info={["Hours by job, all stores together. Totals only: no names. A job with no overtime beside it has none on file.", "Shown, not judged: no labor targets are set.", "Oracle gives pay for all jobs together, not by job, and keeps labor a little differently from Crunchtime, so the two won't match to the dollar.", ...read]}>
-    {L ? <Tiles n={4} className="mb-2"><Tile l={done ? "Hours" : "Hours so far"} v={L.hours == null ? "Not in yet" : num(L.hours)} /><Tile l="Overtime hours" v={L.overtime == null ? "Not in yet" : hrs(L.overtime)} /><Tile l={done ? "Labor pay" : "Pay so far"} v={L.pay == null ? "Not in yet" : money(L.pay)} /><Tile l="Labor of sales" v={L.share == null ? "Not in yet" : Number(L.share).toFixed(1) + "%"} /></Tiles> : null}
-    <Ranked wide first={6} color="var(--fu-normal)" word="jobs" empty="No hours by job in this reading" rows={jobs.map((x) => ({ k: x.name, name: x.name, side: Number(x.overtime) ? hrs(x.overtime) + " overtime" : undefined, t: num(x.hours) + " h", v: x.hours }))} /></Card>;
+/** The day's hours, from Crunchtime only. Oracle's own hours are never shown as worked: jobs with no hourly pay there are left clocked in all day */
+export function Hours({ labor: A, oracle, title, read }: Common & { /** Crunchtime's sums for the day, every store */ labor: Agg; /** the hours Oracle holds for the same day */ oracle: number | null }) {
+  const times = A.hours && oracle ? oracle / A.hours : null;
+  return <Card title={title} sub="From Crunchtime" info={["Hours worked and what they cost, every store together, from Crunchtime. Labor of sales counts stores with both hours and at least $100 in sales.", "Shown, not judged: no labor targets are set.",
+    ["Why not Oracle's hours", "Oracle counts people who never clock out there as working all 24 hours. Nearly all of them are in jobs with no hourly pay, mostly managers and franchisees, and those hours don't reach Crunchtime at all. So Oracle's hours by job aren't shown."], ...read]}>
+    <Tiles n={4}><Tile l="Hours" v={A.hours == null ? "Not in yet" : num(A.hours)} /><Tile l="Overtime hours" v={A.hours == null ? "Not in yet" : A.ot == null ? "None on file" : hrs(A.ot)} /><Tile l="Labor cost" v={A.cost == null ? "Not in yet" : money(A.cost)} /><Tile l="Labor of sales" v={A.pct == null ? "Not in yet" : A.pct.toFixed(1) + "%"} /></Tiles>
+    <p className="mt-3 text-[14px] leading-snug text-muted-foreground">{times != null && times >= 1.1 ? "Oracle shows " + num(oracle!) + " hours for the same day, " + times.toFixed(1) + " times as many, because some people never clock out there." : "Oracle's own hours aren't used, because some people never clock out there."} Managers with no hourly pay aren't in Crunchtime's hours.</p></Card>;
 }
 /** How it was paid: the four kinds as a ring, every way to pay as bars, and the delivery apps on their own */
 export function Paid({ tenders: P, total, count: n, title, tags, read }: Common & { tenders: { name: string; amount: number; count: number }[]; total: number; count: number }) {
