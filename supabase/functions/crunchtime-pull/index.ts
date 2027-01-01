@@ -18,12 +18,12 @@
 //   strict: true stops at the FIRST answer that is not good (not 200 or 404), for the history load (ct_history_tick). The morning read does not send it.
 //   In ct_history_log the feed is noted as sales, labor, items, or hours (items asked with only: "hours"). A day noted as items
 //   also counts as done for hours; a day noted as hours is still asked again for items, because its item lines were not kept.
-//   addons: true (items of a chosen day) also keeps what was bought together, as totals by hour (addons.ts, ct_addons_hour). It uses the pages
-//   already in hand, is written last, and a fault in it is only told in the answer ("addons"). Off unless asked for.
+//   addons: true (items of a chosen day) also keeps what was bought together, as totals by hour (addons.ts, ct_addons_hour), and the donut,
+//   fancy and Munchkin lines by hour (ct_donut_hours). It uses the pages already in hand, is written last, and a fault in it is only told in the answer ("addons"). Off unless asked for.
 // The gate. The caller shows a word in the header x-night-gate; the database says whether it is the right one (night_gate_ok,
 // service only). The word lives in the vault: it is not in this file and is never compared here. Anything but a plain "true"
 // from the database, an error included, means no.
-import { type AddonRow, addons } from "./addons.ts";
+import { type AddonRow, addons, type DonutRow, donutHours } from "./addons.ts";
 async function gateOk(req: Request): Promise<boolean> {
   const w = req.headers.get("x-night-gate") ?? ""; if (w.length < 40 || w.length > 200) return false;
   try {
@@ -134,7 +134,7 @@ Deno.serve(async (req: Request) => {
     stores = await r.json();
   }
   const from = Math.max(Number(body.from) || 0, 0), todo = stores.slice(from, from + Math.min(Math.max(Number(body.count) || 200, 1), 200));
-  let got = 0, empty = 0, failed = 0; const sales: any[] = [], items: any[] = [], hours: any[] = [], labor: any[] = [], stock: any[] = [], addonRows: AddonRow[] = []; let addonKept = 0, addonFault = "";
+  let got = 0, empty = 0, failed = 0; const sales: any[] = [], items: any[] = [], hours: any[] = [], labor: any[] = [], stock: any[] = [], addonRows: AddonRow[] = [], donutRows: DonutRow[] = []; let addonKept = 0, addonFault = "", donutKept = 0, donutFault = "";
   const one = async (code: string, D: string, iso: string, g = get, keepItems = true): Promise<number> => {
     const L = encodeURIComponent(code);
     if (what === "sales") {
@@ -159,6 +159,7 @@ Deno.serve(async (req: Request) => {
       if (keepItems) for (const [k, x] of im) items.push({ location_code: code, day: iso, item: k.slice(1), part: k[0] === "1", qty: r2(x.qty), amount: r2(x.amount) });
       for (const [h, x] of hm) hours.push({ location_code: code, day: iso, hour: h, checks: x.checks, guests: x.guests, amount: r2(x.amount) });
       if (byDay && body.addons === true) try { addonRows.push(...addons(code, iso, r.rows)); } catch (e) { addonFault = "add-ons could not be worked out: " + String((e as Error).message).slice(0, 120); }
+      if (byDay && body.addons === true) try { donutRows.push(donutHours(code, iso, r.rows)); } catch (e) { donutFault = "donut hours could not be worked out: " + String((e as Error).message).slice(0, 120); }
       got++; return 200;
     } else if (what === "labor") {
       const r = await g(`/timeclock/v1/getAllTimeClockEnhanced?locationCode=${L}&laborDate=${D}`);
@@ -204,6 +205,7 @@ Deno.serve(async (req: Request) => {
       if (labor.length) await db("ct_labor_day?on_conflict=location_code,day", labor.splice(0));
       if (log.length && logOk) await db("ct_history_log?on_conflict=what,day,location_code", log.splice(0));
       if (addonRows.length) try { const n = addonRows.length; await db("ct_addons_hour?on_conflict=location_code,day,hour,way", addonRows.splice(0)); addonKept += n; } catch (e) { addonFault = String((e as Error).message).slice(0, 120); }
+      if (donutRows.length) try { const n = donutRows.length; await db("ct_donut_hours?on_conflict=location_code,day", donutRows.splice(0)); donutKept += n; } catch (e) { donutFault = String((e as Error).message).slice(0, 120); }
     };
     let asked = 0, settled = 0, run = 0, stopped = "";
     for (const [d, c] of pairs) {
@@ -217,7 +219,7 @@ Deno.serve(async (req: Request) => {
     }
     await flush();
     if (asked) await db("ct_pulls", { what, day: days[0], asked, got, empty, failed, note: "history " + days[0] + (days.length > 1 ? " to " + days[days.length - 1] : "") + (stopped && stopped !== "time" ? "; stopped: " + stopped : "") }, "return=minimal");
-    return Response.json({ ok: true, what, mode: "day", noted_as: noted, day: days[0], to: days[days.length - 1], stores: slice.length, asked, got, empty, failed, skipped, left: pairs.length - settled, limited, stopped: stopped || null, noted: logOk, calls, statuses, said, ms: Date.now() - t0, ...(body.addons === true ? { addons: { rows: addonKept, fault: addonFault || null } } : {}) });
+    return Response.json({ ok: true, what, mode: "day", noted_as: noted, day: days[0], to: days[days.length - 1], stores: slice.length, asked, got, empty, failed, skipped, left: pairs.length - settled, limited, stopped: stopped || null, noted: logOk, calls, statuses, said, ms: Date.now() - t0, ...(body.addons === true ? { addons: { rows: addonKept, fault: addonFault || null }, donuts: { days: donutKept, fault: donutFault || null } } : {}) });
   }
 
   const wide = what === "items" ? 3 : 5;

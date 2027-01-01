@@ -56,3 +56,17 @@ export function addons(code: string, day: string, rows: any[]): AddonRow[] {
   const r2 = (n: number) => Math.round(n * 100) / 100;
   return [...R.values()].map((r) => ({ ...r, amount: r2(r.amount), amount_drink_only: r2(r.amount_drink_only), amount_drink_any: r2(r.amount_drink_any) }));
 }
+
+// Donuts, fancies and Munchkins by hour: the same lines donut_register_refresh takes from a day's items, under the register's own names, so that the day's
+// pieces come out the same. One row a store-day: { "1 Donut": { "6": [pieces rung, dollars], .. }, "D-Variety, Glazed": { .. } }. What a button holds and which flavor
+// it is, the database works out (register_pieces, donut_flavor; see donut_hours). "x" is a line with no time on it.
+const SWEET = /donut|munchkin|^"?x?[DF][- ]/i;
+export type DonutRow = { location_code: string; day: string; lines: Record<string, Record<string, [number, number]>> };
+export function donutHours(code: string, day: string, rows: any[]): DonutRow {
+  const lines: DonutRow["lines"] = {}, r2 = (n: number) => Math.round(n * 100) / 100;
+  for (const d of rows) for (const g of (d?.checkMenuMixGroupDetails ?? [])) for (const x of (g?.checkMenuMixItemDetails ?? [])) {
+    const name = String(x?.recipeName || ("PLU " + x?.pluNumber)).trim().slice(0, 120); if (!SWEET.test(name)) continue;
+    const h = clock(x?.timeOfSale), k = h < 0 ? "x" : String(h), o = lines[name] ??= {}, v = o[k] ??= [0, 0]; v[0] = r2(v[0] + n0(x?.posQuantity)); v[1] = r2(v[1] + n0(x?.posValue));
+  }
+  return { location_code: code, day, lines };
+}
