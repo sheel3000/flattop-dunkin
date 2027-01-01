@@ -1,0 +1,58 @@
+// What Find money shares with other pages: the words for each finding, a store's own findings (for its page), and the group's largest (for Home).
+// Everything is read from dunkin_insights and dunkin_store_insights, which hand back kept answers. Nothing is worked out here but the words.
+import * as React from "react";
+import { Card, Insight, See, Tag } from "@/components/kit";
+import type { IconName } from "@/components/ui/icons";
+import { k } from "@/lib/format";
+import { H, go, set, useAsk } from "@/dunkin/core";
+import { None, Wait } from "@/dunkin/parts";
+
+export type Kind = "visits" | "broke" | "labor" | "opened" | "hour" | "fees" | "bacon" | "prices" | "munchkins" | "cash";
+export type Assume = { keep: number; crew: [number, number]; wage_floor: number; labor_gap: number; low_hour: number; visit_drop: number; visit_usd: number; near_miles: number; far_miles: number; broke: number; bacon_over: number; price_under: number; odd_price: number; keyed_days: number; keyed_share: number };
+export type IRow = { kind: Kind; tag: "cost" | "sales" | "ask"; usd: number | null; usd_high: number | null; n?: number | null; claim: string; x: any; link: string };
+export type IList = { allowed: boolean; refreshed: string | null; assume: Assume; rows: IRow[] };
+type IStore = { allowed: boolean; refreshed: string | null; near: [string, number][] | null; rows: IRow[] };
+
+export const TAG: Record<IRow["tag"], string> = { cost: "Cost to cut", sales: "Lost sales", ask: "To ask about" };
+export const ICON: Record<Kind, IconName> = { visits: "user", broke: "trending-up", labor: "clock", opened: "map-pin", hour: "moon", fees: "truck", bacon: "chef-hat", prices: "invoice", munchkins: "star", cash: "wallet" };
+/** A store by its street, or by its number when it isn't in the list of stores */
+export const nm = (c: string) => H.by[c]?.short || c;
+export const city = (c: string) => H.by[c]?.city || "";
+/** "$171K", and under it "to $358K a year". A finding with no dollars says how many stores */
+export const dollars = (r: IRow): [string, string] => (r.usd == null ? (r.n ? [String(r.n), r.n === 1 ? "store" : "stores"] : ["", ""]) : [k(r.usd), r.usd_high && r.usd_high > r.usd * 1.05 ? "to " + k(r.usd_high) + " a year" : "a year"]);
+/** The quiet line under each finding for the group */
+export function sub(r: IRow, a: Assume): string {
+  const x = r.x || {};
+  switch (r.kind) {
+    case "visits": return "Visits down " + Math.abs(x.pct) + "% on a year before, " + r.n + " stores";
+    case "broke": return (x.codes || []).slice(0, 2).map(nm).join(" and ") + ((x.codes || []).length > 2 ? " and more" : "");
+    case "labor": return "Over in all four tests, smallest gap used";
+    case "opened": return "Within " + a.near_miles + " straight-line miles. Moved, not gone";
+    case "hour": return x.start ? x.start + " of them ring under $" + a.low_hour + ". Start there" : "Sales against the cost of staying open";
+    case "fees": return "A fuel surcharge was added on top";
+    case "bacon": return Math.round(a.bacon_over * 100) + "% or more, two quarters running";
+    case "prices": return "The 30 items that ring the most";
+    case "munchkins": return x.weeks + " weeks of the last year had two";
+    case "cash": return "Days keyed, and keyed against expected";
+  }
+}
+const Row = ({ r, s }: { r: IRow; s?: string }) => { const [v, vs] = dollars(r); return <Insight icon={ICON[r.kind]} t={r.claim} sub={s} tag={TAG[r.tag]} v={v || undefined} vsub={vs || undefined} onClick={() => go("money", r.kind)} />; };
+export { Row as FindingRow };
+
+/** One store's findings and its nearest sister stores. For the store page: <StoreInsights code={code} /> */
+export function StoreInsights({ code }: { code: string }) {
+  const q = useAsk<IStore>("dunkin_store_insights", { p_store: code }), d = q.d;
+  if (!d) return q.err ? null : <Wait h={120} />;
+  const near = (d.near || []).slice(0, 3);
+  return <Card title="Insights" sub={d.rows.length ? undefined : "Nothing stands out at this store"} info={["Findings that hold up at this store two ways or in two periods. Dollars are a year, at the low end of each range.", "Cost to cut and lost sales are different money and are never added together.", "Miles are straight-line, from address to address. A drive is longer."]} right={<See onClick={() => go("money")} label="See all findings">All findings</See>}>
+    {d.rows.length ? <div>{d.rows.map((r) => <Row key={r.kind} r={r} />)}</div> : null}
+    {near.length ? <div className={d.rows.length ? "mt-1 border-t border-border pt-3" : ""}><p className="text-[14px] text-muted-foreground">Nearest sister stores, straight-line miles</p><div className="mt-2 flex flex-wrap gap-1.5">{near.map(([c, mi]) => <button key={c} type="button" onClick={() => set({ peek: c })} className="flex min-h-9 items-center gap-1.5 rounded-full border border-input bg-card px-3 text-left text-[14px] font-medium text-fu-body hover:bg-accent"><span>{nm(c)}</span><span className="whitespace-nowrap tabular-nums text-muted-foreground">{mi} mi</span></button>)}</div></div> : null}
+  </Card>;
+}
+/** The group's largest findings. For Home: <TopInsights n={4} /> */
+export function TopInsights({ n = 4 }: { n?: number }) {
+  const q = useAsk<IList>("dunkin_insights", { p_what: "list" }), d = q.d;
+  if (!d) return q.err ? null : <Wait h={240} />;
+  return <Card title="Find money" info={["The largest findings for every store together, in dollars a year at the low end of each range.", "Cost to cut and lost sales are different money and are never added together."]} right={<See onClick={() => go("money")} label="See all findings">{"All " + d.rows.length}</See>}>{d.rows.length ? <div>{d.rows.slice(0, n).map((r) => <Row key={r.kind} r={r} s={sub(r, d.assume)} />)}</div> : <None t="Nothing worked out yet" />}</Card>;
+}
+export { Tag };
