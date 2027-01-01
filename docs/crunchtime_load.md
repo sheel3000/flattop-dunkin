@@ -187,15 +187,15 @@ What a morning looks like (Central time):
 | When | Pass | What is asked |
 |---|---|---|
 | 6:00 | `six` | Yesterday's SALES, LABOR and HOURS for every open store, asked again whatever was there. The bills with lines for yesterday's month (and the month before, in a month's first seven days). On Sunday morning, Saturday's count. |
-| 7:00 | `seven` | Yesterday for every store with no loaded answer. Saturday's count for stores still without one (to Tuesday morning). Then the two days before yesterday, whole, once more. |
+| 7:00 | `seven` | Yesterday for every store with no loaded answer. Saturday's count for stores still without one (to Tuesday morning). Then SALES and LABOR of the two days before yesterday, whole, once more. HOURS is asked for yesterday only. |
 
 Each pass is queued as calls for half of the stores each, and a ten-second tick sends them: two in flight at most, each call
 one request to Crunchtime at a time as always. The tick exists only while there is work. A pass ends with one line in `ct_pulls`
 (`night:six`, `night:seven`), and `food_month_refresh` and `prices_refresh` are run if bills or counts came in.
 
 How long, from the seconds measured above with two in flight: the six o'clock pass about 11 minutes, about 16 on a Sunday
-morning (the count), about 19 at worst (a Sunday in a month's first week). The seven o'clock pass about 17 to 19 minutes, so it
-ends near 7:20; what it re-asks for YESTERDAY is done in its first two minutes, the rest is the two older days.
+morning (the count), about 19 at worst (a Sunday in a month's first week). The seven o'clock pass about 6 to 7 minutes, so it
+ends well before a 7:15 email; what it re-asks for YESTERDAY is done in its first two minutes, the rest is the two older days.
 
 To switch over, in this order, when the history loads are finished (they use the old gate word):
 
@@ -220,8 +220,9 @@ They wait behind the nightly's calls, and the cap of two in flight holds for eve
 counts by hand the small tables are worked out again by themselves when the load's run closes.
 
 Stop rules, all in `ct_night_tick`: a 429, the function's own "four errors in a row", Crunchtime's "Not accepting requests"
-(`c_trip`, 1 as written: see the note in the file before switching on), or a refused gate stop every open run for good; after a
-429 nothing new can be queued for six hours. A call with no proper answer is sent three times at most. Nothing loops.
+at the third one in a run (`c_trip` = 3: one or two are strays, left open and asked again at seven, and counted in the run's
+summary as "strays"), or a refused gate stop every open run for good; after a 429 nothing new can be queued for six hours. A
+call with no proper answer is sent three times at most. Nothing loops.
 
 Tested Jan 1, 2027 on a scratch Postgres with made-up stores and a pretend edge function (not on the real database): a whole six
 o'clock pass with calls that run out of time and go on where they stopped, the seven o'clock pass, a stop on "Not accepting

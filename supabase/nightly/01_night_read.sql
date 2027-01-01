@@ -6,8 +6,9 @@
 --   6:00  "six":   yesterday's sales, labor and hours for every open store; the bills with their lines for the month of yesterday
 --                  (and the month before, during a month's first seven days); on a Sunday morning, Saturday's stock count.
 --   7:00  "seven": yesterday again for every store that has no loaded answer yet (nothing there, failed, or never asked because the
---                  six o'clock pass was stopped); Saturday's count again for stores without one, up to Tuesday morning; then the two
---                  days before yesterday once more, whole, because sales and punches are still corrected after the day.
+--                  six o'clock pass was stopped); Saturday's count again for stores without one, up to Tuesday morning; then SALES
+--                  and LABOR of the two days before yesterday once more, whole, because sales and punches are still corrected
+--                  after the day. HOURS is asked for yesterday only: it is most of the requests and does not change afterwards.
 --   Every request is the same kind the history load sends (a chosen day or month, one store after another, a pause before each), so
 --   every store and day is noted in ct_history_log and rows are upserted as always. A night that fails changes nothing on file.
 --   When a pass is over, one line goes into ct_pulls (what = 'night:six' or 'night:seven'), and ct_food_month / ct_count_totals and
@@ -25,11 +26,11 @@
 -- STOP RULES (never a loop on failures)
 --   * any 429, or the function's own "four errors in a row": every waiting call is stopped, the run is marked stopped. After a
 --     429 nothing new can be queued for six hours, by the timer or by hand.
---   * Crunchtime's "Not accepting requests until further notice": the same hard stop, at the first one (c_trip = 1 in the tick).
---     READ THIS: during the history load that answer came about once in 1,500 to 2,000 requests and the next request was fine. A
---     pass is many hundreds of requests (the hours feed is most of them), so at that rate a stop on the first one ends the six
---     o'clock pass early about 4 mornings in 10 and the seven o'clock pass about 6 in 10. Raising c_trip to 3 keeps the hard stop
---     for a real refusal (which also trips "four errors in a row") and lets a single stray one be asked again at seven.
+--   * Crunchtime's "Not accepting requests until further notice": a hard stop at the THIRD one in a run (c_trip = 3 in the tick).
+--     During the history load that answer came about once in 1,500 to 2,000 requests and the next request was fine, so one or two
+--     in a pass are strays: the call is sent once more for just that store, and if it fails again the store's day stays open
+--     for the seven o'clock pass. A real refusal answers every request that way and stops at once through "four errors in a
+--     row". Every run's summary says how many there were ("strays"), so a rising number is seen.
 --   * the function refuses the gate (401): everything stops.
 --   * a call that settles nothing twice in a row, or has been sent max_tries times, is given up; the rest goes on.
 --   * a call with no answer is sent again at most twice, and its place stays taken for four minutes first, so a call that is still
@@ -144,7 +145,7 @@ set search_path to ''
 as $function$
 declare
   c_flight constant integer := 2;   -- never more than two calls, so never more than two requests to Crunchtime, at the same moment
-  c_trip constant integer := 1;     -- "Not accepting requests" answers in one run that stop everything (see the note at the top)
+  c_trip constant integer := 3;     -- "Not accepting requests" answers in one run that stop everything (see the note at the top)
   q record; r record; a jsonb; v_rest jsonb; v_stop text; v_said text; v_left integer; v_settled integer; v_trips integer;
   v_next text; v_note text; n_flight integer; n_read integer := 0; n_sent integer := 0; n_closed integer := 0; m date;
 begin
@@ -251,6 +252,7 @@ begin
              'calls_done', count(*) filter (where y.status = 'done'), 'calls_failed', count(*) filter (where y.status = 'failed'),
              'calls_stopped', count(*) filter (where y.status = 'stopped'), 'minutes', round(extract(epoch from (now() - r.started_at)) / 60.0, 1))
     into a from public.ct_night_queue y where y.run = r.run;
+    a := a || jsonb_build_object('strays', (select x.trips from public.ct_night_runs x where x.run = r.run));   -- "Not accepting requests" answers in this run
     begin
       if exists (select 1 from public.ct_night_queue y where y.run = r.run and y.fn = 'crunchtime-more' and y.got > 0) then
         for m in select distinct date_trunc('month', coalesce((y.body->>'month') || '-01', y.body->>'day')::date)::date
@@ -269,8 +271,8 @@ begin
     if r.pass in ('six', 'seven') then   -- a load by hand leaves its lines in ct_pulls call by call, as always
       insert into public.ct_pulls (what, day, asked, got, empty, failed, note)
       values ('night:' || r.pass, r.day, (a->>'asked')::integer, (a->>'got')::integer, (a->>'empty')::integer, (a->>'failed')::integer,
-              left(r.run || ': ' || (a->>'calls_done') || ' of ' || (a->>'calls') || ' calls done in ' || (a->>'minutes') || ' min, ' || (a->>'left') || ' store-days left'
-                   || case when r.stopped is not null then '; STOPPED: ' || r.stopped else '' end, 300));
+              left(r.run || ': ' || (a->>'calls_done') || ' of ' || (a->>'calls') || ' calls done in ' || (a->>'minutes') || ' min, ' || (a->>'left') || ' store-days left, '
+                   || (a->>'strays') || ' stray not-accepting answers' || case when r.stopped is not null then '; STOPPED: ' || r.stopped else '' end, 300));
     end if;
     n_closed := n_closed + 1;
   end loop;
@@ -390,15 +392,14 @@ begin
         k := k + 1;
       end if;
     end if;
-    -- 2. the two days before yesterday, whole, once more
+    -- 2. sales and labor of the two days before yesterday, whole, once more (hours is asked for yesterday only)
     foreach d in array array[v_day - 1, v_day - 2] loop
-      foreach f in array array['sales', 'labor', 'hours'] loop
+      foreach f in array array['sales', 'labor'] loop
         for i in 0..1 loop
           v_half := case i when 0 then v_stores[1:(n + 1) / 2] else v_stores[(n + 1) / 2 + 1:n] end;
           continue when coalesce(cardinality(v_half), 0) = 0;
           insert into public.ct_night_queue (run, priority, fn, body) values (v_run, 1, 'crunchtime-pull',
-            case f when 'hours' then jsonb_build_object('what', 'items', 'only', 'hours', 'seconds', 45) else jsonb_build_object('what', f, 'seconds', 80) end
-            || jsonb_build_object('day', d, 'stores', to_jsonb(v_half), 'again', true));
+            jsonb_build_object('what', f, 'seconds', 80, 'day', d, 'stores', to_jsonb(v_half), 'again', true));
           k := k + 1;
         end loop;
       end loop;
