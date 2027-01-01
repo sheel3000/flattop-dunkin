@@ -11,6 +11,14 @@ export function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   React.useLayoutEffect(() => { const e = ref.current; if (!e) return; const f = () => setW(e.clientWidth); f(); const o = new ResizeObserver(f); o.observe(e); return () => o.disconnect(); }, []);
   return [ref, w];
 }
+/** The label that opens on a chart. It measures itself and stays inside the chart, and so inside the screen: to the right of what it points at (from z on)
+ *  where there is room, to the left of it (up to a) where there isn't, and never wider than the chart, so long words wrap */
+export function Tip({ a, z, W, top = 0, className, ...p }: { a: number; z: number; /** how wide the chart is */ W: number; top?: number } & React.ComponentProps<typeof TipCard>) {
+  const ref = React.useRef<HTMLDivElement>(null), [w, setW] = React.useState(0), key = p.title + "|" + p.rows.map((r) => r.label + r.value).join("|");
+  React.useLayoutEffect(() => { const e = ref.current; if (e) setW(Math.ceil(e.getBoundingClientRect().width)); }, [key, W]);
+  const max = Math.max(160, Math.min(300, W)), left = z + w <= W ? z : a - w >= 0 ? a - w : Math.max(0, Math.min(W - w, (a + z - w) / 2));
+  return <div ref={ref} data-tip className="pointer-events-none absolute z-10 w-max" style={{ top, left, maxWidth: max, visibility: w ? undefined : "hidden" }}><TipCard {...p} className={cn("[overflow-wrap:anywhere]", className)} /></div>;
+}
 export const nice = (max: number) => { const p = Math.pow(10, Math.floor(Math.log10(max || 1))), n = max / p; return (n <= 1 ? 1 : n <= 1.5 ? 1.5 : n <= 2 ? 2 : n <= 3 ? 3 : n <= 5 ? 5 : n <= 8 ? 8 : 10) * p; };
 type Fmt = (v: number) => string;
 const axis = { fill: "var(--fu-axis)" }, ink = { fill: "var(--fu-ink)" };
@@ -56,7 +64,7 @@ export function Columns({ data, fmt, height = 210, sel, onSel, max, name = "Valu
           );
         })}
       </svg> : null}
-      {hov != null && data[hov] && (markName || !show || data[hov].t) ? <TipCard className="pointer-events-none absolute z-10 w-max" style={hov < n / 2 ? { top: 0, left: Math.min((hov + 1) * slot + 4, Math.max(0, W - 184)) } : { top: 0, right: Math.min((n - hov) * slot + 4, Math.max(0, W - 184)) }} title={data[hov].t || (data[hov].l + " " + (data[hov].l2 || "")).trim()} rows={[{ label: name, value: data[hov].f || fmt(data[hov].v), color: data[hov].bad ? ORANGE : color }, ...(data[hov].mark && markName ? [{ label: markName, value: data[hov].mf || fmt(data[hov].mark!), color: "var(--fu-ink)" }] : [])]} /> : null}
+      {hov != null && data[hov] && (markName || !show || data[hov].t) ? <Tip W={W} a={hov * slot - 4} z={(hov + 1) * slot + 4} title={data[hov].t || (data[hov].l + " " + (data[hov].l2 || "")).trim()} rows={[{ label: name, value: data[hov].f || fmt(data[hov].v), color: data[hov].bad ? ORANGE : color }, ...(data[hov].mark && markName ? [{ label: markName, value: data[hov].mf || fmt(data[hov].mark!), color: "var(--fu-ink)" }] : [])]} /> : null}
     </div>
   );
 }
@@ -94,7 +102,7 @@ export function Trend({ series, labels, fmt, height = 230, band, min, max, onPic
         {labels.map((l, i) => ((names ? names.includes(i) : i % every === 0) ? <text key={i} x={X(i)} y={height - 8} textAnchor={i === 0 ? "start" : X(i) > W - 40 ? "end" : "middle"} fontSize="13" style={axis} opacity={h != null && Math.abs(X(h) - X(i)) < 58 ? 0 : 1}>{l}</text> : null))}
         {h != null ? <text x={X(h)} y={height - 8} textAnchor={X(h) < L + 24 ? "start" : X(h) > W - 34 ? "end" : "middle"} fontSize="13" fontWeight={600} style={ink}>{labels[h]}</text> : null}
       </svg> : null}
-      {h != null ? <TipCard className="absolute z-10 w-max" style={X(h) > L + IW / 2 ? { top: 0, right: Math.min(W - X(h) + 14, Math.max(0, W - 176)) } : { top: 0, left: Math.min(X(h) + 14, Math.max(0, W - 176)) }} title={(titles && titles[h]) || labels[h]} rows={series.filter((s) => s.v[h] != null).map((s) => ({ label: s.n, value: exact(s.v[h] as number), color: col(s) })).concat(band ? [{ label: band.n, value: exact(band.lo[h]) + " to " + exact(band.hi[h]), color: "var(--fu-line-strong)" }] : [])} /> : null}
+      {h != null ? <Tip W={W} a={X(h) - 14} z={X(h) + 14} title={(titles && titles[h]) || labels[h]} rows={series.filter((s) => s.v[h] != null).map((s) => ({ label: s.n, value: exact(s.v[h] as number), color: col(s) })).concat(band ? [{ label: band.n, value: exact(band.lo[h]) + " to " + exact(band.hi[h]), color: "var(--fu-line-strong)" }] : [])} /> : null}
     </div>
   );
 }
@@ -179,7 +187,7 @@ export function Bubbles({ pts, onPick, height = 320, fx, fy, xl, yl, sel, was, t
             {b || h === p.id ? <text x={b ? (b[0] + b[2]) / 2 : X(p.x)} y={b ? b[1] + 13 : Y(p.y) - R(p.r) - 6} textAnchor="middle" fontSize="13" fontWeight={on ? 600 : 500} style={{ ...ink, paintOrder: "stroke", stroke: "var(--fu-surface)", strokeWidth: 3 }}>{p.n}</text> : null}
           </g>); })}
       </svg> : null}
-      {cur && !held ? <TipCard className="absolute z-10 w-max" style={{ left: X(cur.x) > W / 2 ? Math.max(0, X(cur.x) - 220) : X(cur.x) + 24, top: Math.min(height - 90, Math.max(0, Y(cur.y) - 30)) }} title={cur.n} rows={[{ label: xn, value: fx(cur.x), color: cur.bad ? ORANGE : BLUE }, { label: "Labor", value: fy(cur.y), color: cur.bad ? ORANGE : BLUE }]} /> : null}
+      {cur && !held ? <Tip W={W} a={X(cur.x) - 24} z={X(cur.x) + 24} top={Math.min(height - 90, Math.max(0, Y(cur.y) - 30))} title={cur.n} rows={[{ label: xn, value: fx(cur.x), color: cur.bad ? ORANGE : BLUE }, { label: "Labor", value: fy(cur.y), color: cur.bad ? ORANGE : BLUE }]} /> : null}
       {tip && now && W ? (() => { const cy = Y(now.y), r = R(now.r) + 12, w = Math.min(W, 300), H = 156, below = cy + r + H <= height + 26; return <div data-tip className="absolute z-10 rounded-xl border border-border shadow-[0_10px_28px_-8px_rgb(13_13_18/0.22)] backdrop-blur-md" style={{ width: w, left: Math.max(0, Math.min(W - w, X(now.x) - w / 2)), background: "color-mix(in srgb, var(--card) 78%, transparent)", ...(below ? { top: cy + r } : { bottom: height - cy + r }) }}>{tip}</div>; })() : null}
     </div><div className="mt-1.5 flex justify-between text-[13px] text-fu-axis"><span>{xl[0]}</span><span>{xl[1]}</span></div></div>
   );

@@ -6,7 +6,7 @@ import { BLUE } from "@/components/charts";
 import { Card, Key, Tag, Tile, Tiles } from "@/components/kit";
 import { soft } from "@/components/ui/chart-kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { H, fmtD, money, num, useAsk, useS } from "@/dunkin/core";
+import { H, fmtD, money, num, useAsk, useS, street } from "@/dunkin/core";
 import { None, Ranked } from "@/dunkin/parts";
 import { Facts } from "@/dunkin/parts2";
 
@@ -16,7 +16,7 @@ type SCat = { month: string; category: string | null; basket: string; lines: num
 type Spend = { store: string | null; baskets?: Record<string, string>; months?: SMonth[]; categories?: SCat[] };
 
 const PAPER = soft(BLUE, 0.55), OTHER = "var(--fu-allowed)";
-const short = (n?: string | null) => String(n || "").replace(/^\s*\d+\s*-\s*/, ""), sname = (s: { code: string; name?: string | null }) => (H.by[s.code] ? H.by[s.code].short : short(s.name) || s.code);
+const short = street, sname = (s: { code: string; name?: string | null }) => (H.by[s.code] ? H.by[s.code].short : short(s.name) || s.code);
 const mY = (m: string) => fmtD(m.slice(0, 7) + "-01", { month: "long", year: "numeric" }), mS = (m: string) => fmtD(m.slice(0, 7) + "-01", { month: "short" });
 const share = (v: number, t: number) => (t > 0 ? ((100 * v) / t).toFixed(1) + "%" : "");
 /** "On file: 19 stores. 1201 S. Naper Blvd has July 2025 to December 2026. 18 stores have December 2026 only." */

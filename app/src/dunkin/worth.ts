@@ -2,7 +2,7 @@
 // Every number comes from the database. This file only picks the words, adds up the stores in view, ranks and sorts.
 // No target is used except the one the owner gave: food cost at 28% of sales, and until he says whether that counts paper
 // both figures sit next to the line and neither is colored.
-import { H, S, addD, between, cents, hrs, md, mdY, money, num, p1, useAsk, wd } from "@/dunkin/core";
+import { H, S, addD, between, cents, hrs, md, mdY, money, num, p1, street, useAsk, wd } from "@/dunkin/core";
 
 export type Hol = { day: string; name: string };
 export type Cmp = { from: string; to: string; was_from: string; was_to: string; stores: number; days: number; cur: number | null; prev: number | null; cur_tx: number | null; prev_tx: number | null; tx_stores: number; holidays: Hol[]; was_holidays: Hol[] };
@@ -97,7 +97,7 @@ export function holNote(c: Cmp | null | undefined, one: boolean, then = "a year 
 export const holIn = (w: Worth | null, k = "week_before") => (w ? uniq(w.head.cmp[k]?.holidays || []) : []);
 
 // ---- stores in view
-export const nameOf = (code: string, w?: Worth | null) => H.by[code]?.short || w?.stores.find((s) => s.code === code)?.name || code;
+export const nameOf = (code: string, w?: Worth | null) => H.by[code]?.short || street(w?.stores.find((s) => s.code === code)?.name) || code;
 export const placeOf = (code: string) => { const s = H.by[code]; return s ? [s.city, s.state].filter(Boolean).join(", ") : ""; };
 export const laborPct = (s: WStore) => (s.labor && s.labor.net > 0 ? (100 * s.labor.cost) / s.labor.net : null);
 export const laborPct7 = (s: WStore) => (s.week && s.week.labor_cost != null && s.week.labor_net ? (100 * s.week.labor_cost) / s.week.labor_net : null);
@@ -138,7 +138,7 @@ export function headFor(w: Worth, codes: string[], all: boolean): Head {
     return { day, net: d.stores ? d.net : null, stores: d.stores, tx: d.tx, week: { from: w.week.from, to: w.week.to, net: k.net, stores: k.stores, days: k.days }, dayWeek: fromCmp(c.day_week, true), dayYear: fromCmp(c.day_year, true), dayDate: fromCmp(c.day_date, true), weekBefore: fromCmp(c.week_before, false, "before"), weekYear: fromCmp(c.week_year, false), weekDate: fromCmp(c.week_date, false), dayYearAll: false,
       laborDay: d.labor_cost != null && d.labor_net ? (100 * d.labor_cost) / d.labor_net : null, labor7: k.labor_cost != null && k.labor_net ? (100 * k.labor_cost) / k.labor_net : null, laborUsual: b.labor_cost != null && b.labor_net ? (100 * b.labor_cost) / b.labor_net : null, ot7: k.ot, otStores: k.ot_stores }; }
   const s = H.sales[day] || {}, l = H.labor[day] || {}, ck = H.checks[day] || {}; let net = 0, n = 0, tx = 0, lc = 0, ln = 0;
-  for (const id of codes) { if (s[id] && s[id][0] >= 100) { net += s[id][0]; n++; if (l[id]) { lc += l[id][2]; ln += s[id][0]; } } if (ck[id]) tx += ck[id][0]; }
+  for (const id of codes) { if (s[id] && s[id][0] >= 100) { net += s[id][0]; n++; if (l[id] && l[id][0] > 0) { lc += l[id][2]; ln += s[id][0]; } } if (ck[id]) tx += ck[id][0]; }
   const wk = L.filter((x) => x.week), wl = wk.filter((x) => x.week!.labor_cost != null && x.week!.labor_net), cost7 = wl.reduce((t, x) => t + x.week!.labor_cost!, 0), net7 = wl.reduce((t, x) => t + x.week!.labor_net!, 0), us = wl.filter((x) => x.week!.labor_usual != null), usual = us.reduce((t, x) => t + x.week!.labor_usual! * x.week!.labor_net!, 0), un = us.reduce((t, x) => t + x.week!.labor_net!, 0);
   return { day, net: n ? net : null, stores: n, tx: tx || null, week: { from: w.week.from, to: w.week.to, net: wk.length ? wk.reduce((t, x) => t + x.week!.net, 0) : null, stores: wk.length, days: w.head.week.days }, dayWeek: fromDays(codes, day, day, 7), dayYear: null, dayDate: null, weekBefore: fromPairs(L.map((x) => x.before7), c.week_before, "before"), weekYear: fromPairs(L.map((x) => x.year7), c.week_year), weekDate: null, dayYearAll: true,
     laborDay: ln > 0 ? (100 * lc) / ln : null, labor7: net7 > 0 ? (100 * cost7) / net7 : null, laborUsual: un > 0 ? usual / un : null, ot7: wk.length ? wk.reduce((t, x) => t + (x.week!.ot || 0), 0) : null, otStores: wk.filter((x) => (x.week!.ot || 0) >= 1).length };
