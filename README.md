@@ -547,3 +547,9 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Holidays**: on the 19 holidays of 2026 that had moved by 5% or more in 2025, the miss goes from 18.8% to 8.8% with half the store's own change last year and half the middle store's. On the other 15 it does not help (8.5% and 8.7%), so `holiday_move` is empty there.
 - **Proposed, not done**: `dunkin_schedule_demand` could use `holiday_move`, and `weather_move` only for snow of 1 in. or more and the day after 3 in. `sched_holiday()` still has its five names: 16 functions leave days out by it, and a longer list would change them all.
 - **Check it**: `node app/test/weather.test.ts`; `app/test/weather.draw.ts` draws it with real, made-up snow and no weather.
+
+## Jan 1, 2027: the bacon finding reads the book (branch `recipes`)
+
+- `insight_bacon()` holds each store with a Crunchtime book against the middle store of its state by slices bought for each slice the recipes used, in the two stretches of Should have used. A store with no book is still worked out from the register's strips, once ten of its item days are on file (`by` says which; `left` lists the stores not judged yet). Same limit, same wording, same shape of answer.
+- Why: stores with only the days right after Christmas on file were read from those few days. Five were listed that the book puts level, four were missed.
+- It reads `use_store`, which the finding `use` fills later in the same morning run, so on the first morning after a new Saturday of the book it is one day behind.

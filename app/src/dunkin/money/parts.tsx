@@ -30,7 +30,7 @@ export function sub(r: IRow, a: Assume): string {
     case "opened": return "Within " + a.near_miles + " straight-line miles. Moved, not gone";
     case "hour": return x.start ? x.start + " of them ring under $" + a.low_hour + ". Start there" : "Sales against the cost of staying open";
     case "fees": return "A fuel surcharge was added on top";
-    case "bacon": return Math.round(a.bacon_over * 100) + "% or more, two quarters running";
+    case "bacon": return Math.round(a.bacon_over * 100) + "% or more, in two stretches on their own";
     case "prices": return "The 30 items that ring the most";
     case "munchkins": return x.weeks + " weeks of the last year had two";
     case "orders": return x.never + " of them never changed a day's order in 90 days";
