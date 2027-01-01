@@ -6,7 +6,7 @@
 // The folder holds: dunkin_history.json, dunkin_me.json, dunkin_worth.json, donuts.json (dunkin_worth_more),
 // dunkin_food_months.json, dunkin_food_stores.json and dunkin_food_<store>.json, dunkin_prices.json and
 // dunkin_prices_<store>.json, kitchen.json (dunkin_orc_kitchen), dunkin_orc_store_months.json (every store; a store's page gets
-// its own rows), dunkin_years_months_<store>.json (Crunchtime's months for a store's page) and dunkin_orc_month_order_type.json.
+// its own rows), dunkin_labor_time.json (labor over time, one answer for every stretch), dunkin_years_months_<store>.json (Crunchtime's months for a store's page) and dunkin_orc_month_order_type.json.
 // A missing file reads as "did not load".
 // It also checks the order of the reads: the short list first, and the bills only on the screens that show them.
 //
@@ -137,7 +137,7 @@ async function run(look: Look) {
   await o.ctx.close();
   let n = 7;
   for (const code of STORES) { o = await open(look, "#/store/" + code); await o.has("Worth a look here"); await o.has(/Time on the kitchen screen/); await o.has("How people order"); await sleep(2600); if (o.most() > 1) problems.push("store " + code + " " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); t = await o.shot(String(n++).padStart(2, "0") + "-store-" + code); want(t, "store " + code + " " + look.name, ["Sales", "Checks and average check", "Labor", "Food cost", "Vendor prices that stepped", "Cash, voids and comps", "Month by month", "How people order", "What was bought"]); noUsed(t, "store " + code + " " + look.name);
-    want(await o.about("Month by month"), "store, about months " + code + " " + look.name, ["Sales and checks are Crunchtime's wherever it holds both years"]); want(await o.about("Labor"), "store, about labor " + code + " " + look.name, ["Store totals only"]); { const f = await o.about(/^About Food cost/); want(f, "store, about food " + code + " " + look.name, [BOOK]); noUsed(f, "store, about food " + code + " " + look.name); } if (process.env.SAY) { const i = t.lastIndexOf("Month by month"), j = t.indexOf("How people order", i); console.log("  [" + look.name + " " + code + "] " + t.slice(i, j > i ? j : i + 900).replace(/\s*\n\s*/g, " / ")); } await o.ctx.close(); }
+    want(await o.about("Month by month"), "store, about months " + code + " " + look.name, ["Sales and checks are Crunchtime's wherever it holds both years"]); want(await o.about("Labor against usual"), "store, about labor " + code + " " + look.name, ["Store totals only"]); { const f = await o.about(/^About Food cost/); want(f, "store, about food " + code + " " + look.name, [BOOK]); noUsed(f, "store, about food " + code + " " + look.name); } if (process.env.SAY) { const i = t.lastIndexOf("Month by month"), j = t.indexOf("How people order", i); console.log("  [" + look.name + " " + code + "] " + t.slice(i, j > i ? j : i + 900).replace(/\s*\n\s*/g, " / ")); } await o.ctx.close(); }
 }
 
 fs.mkdirSync(OUT, { recursive: true });

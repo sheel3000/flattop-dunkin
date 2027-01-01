@@ -61,10 +61,11 @@ function Changed({ h, w, noOt }: { h: Head; w: Worth; /** states whose stores sh
 
 // ---- the list
 const RULES: Why[] = ["Each row is a store against its own history, or against the middle store, or what the vendors' bills show. No target is used, because only one is set: food cost at 28% of sales.", ["The dollars", "Most dollars a week first, and every row shows its dollars as a week. A row's own stretch of days is in its words: 7 days for labor, overtime and voids, 28 days for over or short, a month for food cost and vendor prices."], ["Not added up", "Some rows are estimates and some are upper limits, so there is no total."], "An estimate says so, with its math. An upper limit is never called waste.", ["Usual", "A store's own last four weeks: higher than usual means above every one of them."], "Rows under $" + FLOOR + " a week are counted in one line at the bottom. That cut only keeps the list short; it is not a target.", "Tap a row to see how it was worked out."];
-function WorthCard({ L, ready, err, again, rest }: { L: Look[]; ready: boolean; err: string; again: () => void; /** what is only worked out once the whole list is opened */ rest: string }) {
+function WorthCard({ L, ready, err, again, rest, top }: { L: Look[]; ready: boolean; err: string; again: () => void; /** what is only worked out once the whole list is opened */ rest: string; /** shown above the list: the group's top insights (branch insights) */ top?: React.ReactNode }) {
   const big = L.filter((r) => r.usdWeek >= FLOOR), shown = big.slice(0, 6);
   if (!ready) return err ? <Oops t={err} again={again} /> : <Wait h={innerWidth < 768 ? 460 : 340} />;
   return <Card title="Worth a look" sub="Most dollars first" info={rest ? [...RULES, ["Not in this short list", rest + " They are worked out from the bills when you open the list, so this page opens fast."]] : RULES} right={<See label="Open the whole Worth a look list" onClick={() => go("home", "worth")}>{rest ? "Open the list" : "See all " + L.length}</See>}>
+    {top}
     {shown.length ? <ol className="grid gap-x-10 lg:grid-cols-2 lg:[&>li:nth-child(2)]:border-t-0">{shown.map((r) => <LookRow key={r.id} r={r} />)}</ol> : <None icon="check" t={L.length ? "Nothing over $" + FLOOR + " a week" : "Nothing stands out against each store's own history"} s={L.length ? L.length + " smaller ones are on the Worth a look tab" : undefined} />}
   </Card>;
 }

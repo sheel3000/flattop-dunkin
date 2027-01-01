@@ -9,6 +9,7 @@ import { Card, Empty, Insight, Legend, Page, Pager, See, Seg, Tag, Tile, Tiles, 
 import { k } from "@/lib/format";
 import { H, S, addD, cents, go, hrs, md, mdY, money, num, range, scoped, set, useAsk, useS, wd, where } from "@/dunkin/core";
 import { Meter, Move, None, Oops, Wait } from "@/dunkin/parts";
+import { LaborTime } from "@/dunkin/LaborTime";
 import { LookRow } from "@/dunkin/pages/Home";
 import { StoreOrder } from "@/dunkin/pages/Order";
 import { StoreMonths, type CM, type SM } from "@/dunkin/pages/Months";
@@ -24,9 +25,9 @@ const Pulse = () => <div role="status" aria-label="Loading" className="h-[92px] 
 const Later = ({ s }: { s: string }) => <None icon="clock" t="Not in yet" s={s} />;
 
 export function Store() {
-  useS(); const id = S.sub, s = H.by[id], day = S.day, { w, dn, fd, sq, latest, next: settled } = useStoreWorth(s ? id : null), [m, setM] = React.useState("Sales");
-  // the kitchen screen last, after the store's own answers: one read at a time
-  const kq = useAsk<Kitchen>("dunkin_orc_kitchen", s && day && settled ? { p_from: addD(day, -27), p_to: day, p_under: 300 } : null);
+  useS(); const id = S.sub, s = H.by[id], day = S.day, { w, dn, fd, sq, latest, next: settled } = useStoreWorth(s ? id : null), [m, setM] = React.useState("Sales"), [laborIn, setLaborIn] = React.useState(""), here = id + "|" + day;
+  // then labor over time, and the kitchen screen once that has answered: one read at a time
+  const kq = useAsk<Kitchen>("dunkin_orc_kitchen", s && day && settled && laborIn === here ? { p_from: addD(day, -27), p_to: day, p_under: 300 } : null);
   // then Oracle's months for this store, then how people order: still one read at a time
   // the store's months: Crunchtime's first (the only ones shown as fact), then Oracle's to fill what Crunchtime does not hold in both years
   const cmq = useAsk<CM>("dunkin_years", s && (kq.d || kq.err) ? { p_what: "months", p_store: id } : null), mq = useAsk<SM>("dunkin_orc_store_months", s && (cmq.d || cmq.err) ? { p_code: id } : null);
@@ -41,7 +42,7 @@ export function Store() {
   const midYr = middle(All.map((q) => yearChg(q.year, 14))), midLab = middle(All.map(laborPct)), midVoid = middle(All.map(voidPct)), midComp = middle(All.map(compPct)), why = x ? whySales(x.year) : "";
   const L: Look[] = looks(d, dn.d, null, fd.d, [id], false), ps = sq.d?.steps, pw = sq.d?.window, dz = dn.d?.stores?.[id], hol = holIn(d), cm = d.head.cmp.month_year, c7 = d.head.cmp.week_year;
   // day by day, from the days kept in the browser
-  const ds = range(addD(day, -27), 28).filter((q) => H.sales[q]), val = (q: string): number | null => { const a = H.sales[q]?.[id], l = H.labor[q]?.[id], c = H.checks[q]?.[id]; return m === "Sales" ? (a ? a[0] : null) : m === "Checks" ? (c ? c[0] : null) : a && l && a[0] > 0 ? (100 * l[2]) / a[0] : null; }, shown = ds.filter((q) => val(q) != null), fm = (v: number) => (m === "Sales" ? k(v) : m === "Checks" ? num(v) : v.toFixed(1) + "%");
+  const ds = range(addD(day, -27), 28).filter((q) => H.sales[q]), val = (q: string): number | null => { const a = H.sales[q]?.[id], c = H.checks[q]?.[id]; return m === "Sales" ? (a ? a[0] : null) : c ? c[0] : null; }, shown = ds.filter((q) => val(q) != null), fm = (v: number) => (m === "Sales" ? k(v) : num(v));
   // kitchen screen
   const K = kq.d, C = K?.columns || [], ci = (n: string) => C.indexOf(n), kr = K && ci("store") >= 0 ? (K.rows || []).find((r) => r[ci("store")] === id) : undefined;
   const months = fd.d && fs ? (fd.d.store_months || []).map((mo, i) => ({ mo, food: fs.food_pct[i], both: fs.food_paper_pct[i], all: fs.purchases_pct[i], net: fs.net[i] })).filter((q) => q.both != null).slice(-6) : [], fm0 = f && fs ? { food: fs.food_pct[f.i], both: fs.food_paper_pct[f.i], all: fs.purchases_pct[f.i], net: fs.net[f.i] } : null;
@@ -56,8 +57,10 @@ export function Store() {
         <Tile l="Last 7 days" v={x.week ? money(x.week.net) : "Not in yet"} d={yr7 == null ? null : signed(yr7) + " on a year ago"} />
         <Tile l="On the 7 days before" v={b7 == null ? "Not in yet" : signed(b7)} d={x.before7 ? "from " + money(x.before7.prev) : null} /></Four> : <None t="No sales on file for these 28 days" />}</Part>
 
-    <Card title="Day by day" sub={"28 days to " + md(day)} info={["The days on file in " + upTo + ". The darker bar is the day picked; tap a bar to move to it."]} right={<Seg o={["Sales", "Checks", "Labor share"]} v={m} on={setM} />}>
-      {shown.length ? <Columns height={200} name={m} fmt={fm} values={false} sel={shown.indexOf(day)} onSel={(i) => { if (shown[i]) set({ day: shown[i] }); }} data={shown.map((q) => ({ l: wd(q).slice(0, 1), l2: Number(q.slice(8)) % 7 === 1 || q === shown[0] ? String(Number(q.slice(8))) : "", t: wd(q) + ", " + md(q), v: val(q)!, f: m === "Sales" ? money(val(q)) : m === "Checks" ? num(val(q)) + " checks" : val(q)!.toFixed(1) + "% of sales" }))} /> : <None t={m + " isn't on file for these days"} />}</Card>
+    {/* INSIGHTS: the store's insights card mounts here (branch insights) */}
+
+    <Card title="Day by day" sub={"28 days to " + md(day)} info={["The days on file in " + upTo + ". The darker bar is the day picked; tap a bar to move to it."]} right={<Seg o={["Sales", "Checks"]} v={m} on={setM} />}>
+      {shown.length ? <Columns height={200} name={m} fmt={fm} values={false} sel={shown.indexOf(day)} onSel={(i) => { if (shown[i]) set({ day: shown[i] }); }} data={shown.map((q) => ({ l: wd(q).slice(0, 1), l2: Number(q.slice(8)) % 7 === 1 || q === shown[0] ? String(Number(q.slice(8))) : "", t: wd(q) + ", " + md(q), v: val(q)!, f: m === "Sales" ? money(val(q)) : num(val(q)) + " checks" }))} /> : <None t={m + " isn't on file for these days"} />}</Card>
 
     <Part t="Worth a look here" sub="Against its own history" to={{ l: "All stores", run: () => go("home", "worth") }} info={["For " + wd(day, "long") + ", " + mdY(day) + ". The store against its own last four weeks, and what the vendors' bills show. Most dollars a week first."]}>
       {L.length || (ps && ps.totals.rises_month_cost > 0) ? <ol>{L.map((r) => <LookRow key={r.id} r={r} showStore={false} />)}{ps && ps.totals.rises_month_cost > 0 ? <li className="border-t border-border first:border-t-0"><Insight icon="trending-up" t={num(ps.totals.rises) + " vendor " + (ps.totals.rises === 1 ? "price" : "prices") + " stepped up"} sub="The list is further down" v={money(ps.totals.rises_month_cost)} vsub="a month" tag="Estimate" /></li> : null}</ol> : <None icon="check" t="Nothing stands out" s="Against this store's own last four weeks." />}</Part>
@@ -69,12 +72,14 @@ export function Store() {
         <Tile l="Checks, on a year ago" v={txChg(x.year) == null ? "Not in yet" : signed(txChg(x.year)!)} />
         <Tile l="Avg check, on a year ago" v={checkChg(x.year) == null ? "Not in yet" : signed(checkChg(x.year)!)} /></Four> : <None t="Checks aren't on file for these 28 days" />}</Part>
 
-    <Part t="Labor" sub="Share of net sales" to={{ l: "Labor", run: () => go("labor") }} info={["Labor dollars as a share of net sales. Store totals only.", ["Not judged", "No labor target is set: the store is shown against its own last four weeks and the middle store."], x && x.labor && x.labor.hours > 0 && ["Sales an hour", cents(x.labor.net / x.labor.hours) + " of sales for each hour worked."], !!holLine && ["Holiday", holLine + ", and a slow day pushes the share up."], ["Place", (rLab ? "No. " + rLab.at + " of " + rLab.of + " on labor share. " : "") + "No. 1 is the highest share, or the most overtime."], prem && ["Half-time", "About " + money(prem.usd) + ": an estimate from the store's own cost an hour. Payroll would give the real figure."]]}>
+    <Part t="Labor against usual" sub="Share of net sales" to={{ l: "Labor", run: () => go("labor") }} info={["Labor dollars as a share of net sales. Store totals only.", ["Not judged", "No labor target is set: the store is shown against its own last four weeks and the middle store."], x && x.labor && x.labor.hours > 0 && ["Sales an hour", cents(x.labor.net / x.labor.hours) + " of sales for each hour worked."], !!holLine && ["Holiday", holLine + ", and a slow day pushes the share up."], ["Place", "Among the stores, over the 28 days to " + md(day) + ". No. 1 is the highest share, or the most overtime. The middle store has half the stores above it and half below."], prem && ["Half-time", "About " + money(prem.usd) + ": an estimate from the store's own cost an hour. Payroll would give the real figure."]]}>
       {x && x.labor ? <Four>
-        <Tile l="Labor, 28 days" v={lp == null ? "Not in yet" : pc1(lp)} d={midLab != null ? "middle store " + pc1(midLab) : place(rLab)} />
         <Tile l="Labor, 7 days" v={lp7 == null ? "Not in yet" : pc1(lp7)} d={x.week?.labor_usual != null ? "usual " + pc1(x.week.labor_usual) : null} />
-        <Tile l="Overtime, 28 days" v={hrs(x.labor.ot) + " h"} d={place(rOt)} />
-        <Tile l="Overtime, 7 days" v={x.week?.ot != null ? hrs(x.week.ot) + " h" : "Not in yet"} d={prem ? money(prem.usd) + ", estimate" : null} /></Four> : <None t="No clock-ins on file for these 28 days" />}</Part>
+        <Tile l="Place on labor" v={place(rLab) || "Not in yet"} d={lp == null ? null : pc1(lp) + (midLab != null ? ", middle " + pc1(midLab) : "")} />
+        <Tile l="Overtime, 7 days" v={x.week?.ot != null ? hrs(x.week.ot) + " h" : "Not in yet"} d={prem ? money(prem.usd) + ", estimate" : null} />
+        <Tile l="Place on overtime" v={place(rOt) || "Not in yet"} d={hrs(x.labor.ot) + " h in 28 days"} /></Four> : <None t="No clock-ins on file for these 28 days" />}</Part>
+
+    {settled ? <LaborTime key={id} store={id} onSettled={() => setLaborIn(here)} /> : <Wait h={420} />}
 
     <Part t={"Food cost" + (f ? ", " + monthName(f.m.month, false) : "")} sub="Share of sales" tags={<><Tag>What was bought</Tag>{dz && f && Number(f.m.donut_kitchen) === 0 ? <Tag>Donuts left out, reads low</Tag> : null}</>} to={{ l: "All stores", run: () => go("home", "food") }} info={["Every vendor's bills in the month over that month's sales, next to the owner's 28% line. A month with one more delivery reads high.", BOOK, fd.d?.used_note && fd.d.used_note !== BOOK ? fd.d.used_note : "", ["Why no color", "The owner has not said whether 28% counts paper, so neither is colored."], dz && f && Number(f.m.donut_kitchen) === 0 && ["Donuts left out", "The donut kitchen delivers to this store, but none of its bills are in Crunchtime for " + monthName(f.m.month) + ". So this month's food cost leaves the donuts out and reads low."], months.length > 1 && ["Month by month, food and with paper", months.map((q) => monthName(q.mo, false) + " " + (q.food == null ? "not in" : pc1(q.food)) + " / " + pc1(q.both!)).join(", ") + "."]]}>
       {!fd.d ? (fd.err ? <Later s="Food cost didn't load." /> : <Pulse />) : fm0 && fm0.both != null ? <>

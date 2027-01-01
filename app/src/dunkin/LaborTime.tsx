@@ -47,13 +47,14 @@ function partOf(g: Grain, r: Row, first: string | null): string {
 }
 
 /** store: a store code, or null for the stores in view at the top of the page (every store, or one state). pick: with null, a picker for one of them */
-export function LaborTime({ store, pick }: { store: string | null; pick?: boolean }) {
+export function LaborTime({ store, pick, onSettled }: { store: string | null; pick?: boolean; /** called once its read has answered or failed, so a page can keep to one read at a time */ onSettled?: () => void }) {
   useS(); const [one, setOne] = React.useState(""), L = scoped(), id = store || (pick && L.some((s) => s.code === one) ? one : null), state = !id && S.scope.type === "state" ? S.scope.value : null, day = S.day;
   const [g, setG] = React.useState<Grain>("day"), [n, setN] = React.useState<Record<Grain, number>>({ day: 30, week: 13, month: 0 }), [m, setM] = React.useState<M>("pct"), [at, setAt] = React.useState(""), [open0, setOpen] = React.useState<{ k: string; of: "week" | "month" } | null>(null);
   // a month or a week that was opened, until the day picked moves to before it
   const open = open0 && open0.k <= day ? open0 : null, end = open ? (open.of === "week" ? addD(open.k, 6) : lastOf(open.k)) : day, z0 = open && g === "week" ? addD(monday(end), 6) : end, to = z0 < day ? z0 : day;
   const from = open ? (g === "week" ? monday(open.k) : open.k) : g === "day" ? addD(day, 1 - n.day) : g === "week" ? addD(monday(day), -7 * (n.week - 1)) : null;
   const q = useAsk<Ans>("dunkin_labor_time", day ? { p_store: id, p_grain: g, p_from: from, p_to: to, ...(state ? { p_state: state } : {}) } : null);
+  const settledNow = !!q.d || !!q.err; React.useEffect(() => { if (settledNow) onSettled?.(); }, [settledNow, id, day]); // eslint-disable-line react-hooks/exhaustive-deps
   // while the next answer is on its way the last one stays, dimmed, so nothing jumps. Never another store's
   const who = (id || "") + "|" + (state || ""), kept = React.useRef<{ who: string; g: Grain; d: Ans } | null>(null); if (q.d && !q.d.error) kept.current = { who, g, d: q.d };
   const hold = q.d ? { g, d: q.d } : kept.current && kept.current.who === who && !q.err ? kept.current : null, d = hold?.d || null, gg = hold?.g || g, old = !q.d;
