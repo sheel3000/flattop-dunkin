@@ -50,7 +50,9 @@ begin
    (d, 4, 'what sold', jsonb_build_object('mode', 'explore', 'site', 'oracle', 'save', true, 'keep', 'orc_close', 'urls', jsonb_build_array(u || '20'), 'values', jsonb_build_array('reports/generate'), 'settle', 8000,
       'ask_again', jsonb_build_object('dates', jsonb_build_array(ds), 'only', jsonb_build_array('SalesMixReport_MainRpt'), 'type', 1, 'system', '', 'partial', true, 'pause', 2500, 'margin', 1.2, 'max', 6)), 'orc_close_refresh'),
    (d, 5, 'offers', jsonb_build_object('mode', 'explore', 'site', 'oracle', 'save', true, 'keep', 'orc_offers', 'urls', jsonb_build_array(u || '30'), 'values', jsonb_build_array('reports/generate'), 'settle', 20000,
-      'ask_again', jsonb_build_object('dates', jsonb_build_array(ds), 'only', jsonb_build_array('DiscountsReport_MainRpt'), 'type', 1, 'system', '', 'pause', 2500, 'margin', 1.2)), 'orc_offer_day_refresh')
+      'ask_again', jsonb_build_object('dates', jsonb_build_array(ds), 'only', jsonb_build_array('DiscountsReport_MainRpt'), 'type', 1, 'system', '', 'pause', 2500, 'margin', 1.2)), 'orc_offer_day_refresh'),
+   (d, 6, 'discounts by store', jsonb_build_object('mode', 'explore', 'site', 'oracle', 'save', true, 'keep', 'orc_opsdays', 'urls', jsonb_build_array(u || '11951'), 'values', jsonb_build_array('reports/generate'), 'settle', 3000,
+      'ask_again', jsonb_build_object('dates', jsonb_build_array(ds || '..' || ds), 'type', 2, 'system', '', 'span', 'star', 'partial', true, 'pause', 2500, 'margin', 1.2)), 'orc_store_day_ops_refresh')
   on conflict (day, seq) do nothing;
   update orc_night_step set state = 'todo', note = coalesce(note, '') || ' | second try' where day = d and state = 'failed' and tries < 2;
   return jsonb_build_object('day', d, 'steps', (select jsonb_agg(jsonb_build_array(seq, name, state, tries) order by seq) from orc_night_step where day = d));
@@ -128,6 +130,7 @@ begin
   elsif st.refresh = 'orc_store_day_refresh' then out := orc_store_day_refresh();
   elsif st.refresh = 'orc_close_refresh' then out := orc_close_refresh();
   elsif st.refresh = 'orc_offer_day_refresh' then out := orc_offer_day_refresh();
+  elsif st.refresh = 'orc_store_day_ops_refresh' then out := orc_store_day_ops_refresh();
   end if;
   if not exists (select 1 from orc_night_step where day = p_day and state <> 'done') then
     update orc_night_state set last_ok_day = p_day, last_ok_at = now(), updated_at = now() where id = 1;
