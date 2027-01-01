@@ -180,6 +180,7 @@ export function Planner({ store, week, got, before: before0 }: { store: Store; w
         <Button size="sm" className="h-10 px-5" disabled={!w.canSave || w.busy || !w.dirty} onClick={() => w.save()} data-save>Save</Button>
       </div>
     </div>
+    <p data-who-saves className="no-print -mt-2 text-[13px] leading-snug text-muted-foreground sm:text-right">Anyone with access can save a store's week.</p>
     <LaborBar c={c} L={L} boxRef={bar} />
     {!w.canSave ? <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-3 text-[15px] text-fu-body">The saved week couldn't be loaded, so saving is off for now. What you build is kept on this device.<Button variant="outline" size="sm" onClick={() => { weeks.drop(wk(code, week)); pullWeek(code, week); }}>Try again</Button></p> : null}
     {w.err ? <p role="alert" className="rounded-xl border border-border bg-card px-4 py-3 text-[15px] font-medium text-foreground">{w.err}</p> : null}
