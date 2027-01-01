@@ -11,7 +11,7 @@
 --              differently from Crunchtime, so the email says so and never blends the two
 --   types      net sales and checks by Oracle order type
 --   top        the eight items with the most net sales
--- A day whose closing read is not on file answers {day, closed: false}: the email then says "Not in yet" and shows no number.
+-- A day whose closing read is not on file answers {day, closed: false}: the email then leaves the block out and is as before.
 -- For the email function only (service role). Anyone else is refused, like email_daily_data.
 create or replace function public.email_counter_data(p_day date) returns jsonb
 language sql stable security definer set search_path to 'public' as $fn$

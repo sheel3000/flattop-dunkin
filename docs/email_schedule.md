@@ -12,7 +12,7 @@ Every block of SQL on this page is marked **NOT APPLIED**. Nothing on this page 
   after the daily's numbers and draws the block only when the database hands it over; without that function the daily is exactly as
   before. Two steps are still needed, in this order: apply `supabase/migrations/20270101140000_email_counter.sql` (one read-only
   function, service role only), then deploy `email-reports`. Its labor share is Oracle's and is never blended with Crunchtime's; the
-  block says so. A day whose closing read is not on file reads "Not in yet".
+  block says so. A day whose closing read is not on file gets no block: that day's email is exactly as it was before.
 - The switches: the master switch (`email_settings.sending_on`, off), each person's own switch (`email_prefs.reports`, off),
   and the Resend key (not set).
 - Nobody gets the same report twice: one "sent" row per person, kind and report date in `email_log` (a unique index holds
