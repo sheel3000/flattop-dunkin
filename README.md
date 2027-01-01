@@ -502,3 +502,12 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Never add it** to Money back's "order less", to the estimates on Delivered and rung up, or to the Munchkins finding. Munchkins are left out of its dollars and shown apart.
 - **It rests on few days** (26 when written, three or four of each weekday). More register days change it most.
 - **Migration** `20270102010000_donut_insight.sql`, applied. `insight_assume`, `insight_rows_of` and `insights_refresh` were changed in place by that file: anyone who replaces one of them has to start from the function in the database, not from an older file. Worked out at 7:40 AM with the other findings and again at 7:45 after the morning's register days.
+
+## Jan 1, 2027: a manager's clock that never stops (branch `clock`)
+
+- Oracle has manager and franchisee jobs nobody clocks out. At nearly every store those hours never reach Crunchtime. At the stores named in `labor_clock_stores` one of them does, as overtime with a cost, so labor there reads high. Until payroll says, the site shows labor without it, with a tag that opens the number on file, what was taken out and why. It is our reading, and says so.
+- **Any new function that reads labor should read `ct_labor_used`, not `ct_labor_day`.** `ct_labor_day` is never touched and stays what Crunchtime sent. The two emails' functions and the daily load still read it.
+- Database (`20270102040000_manager_clock.sql`, `20270102040500_manager_clock_used.sql`, both applied): `clock_find(store)` works the clock out day by day (23.98 hours and then 18 or 19 by turns, pay weeks from Sunday, overtime after 40) and says how sure; `clock_refresh()` keeps it in `labor_clock_days` and runs first thing in the labor finding, so the morning read keeps it fresh. When a day doesn't show the clock nothing is taken out. The functions were changed in place by swapping one word, so read them from the database, not from the older files.
+- **Nothing is adjusted while `labor_clock_stores` is empty.** Putting a store in is what turns it on.
+- The payroll question (`payroll-24`) is the switch: paid puts a store's cost back on every page, not paid keeps it out and the tag says confirmed. Saving it works the labor, hours and broke-away findings out again.
+- `dunkin_labor_clock()` and `app/src/dunkin/clock.tsx` (`ClockTag`, `ClockCard`) are the page's side. Checks: `app/test/questions.test.ts` and `app/test/clock.draw.ts`.

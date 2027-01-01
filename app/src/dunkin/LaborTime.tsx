@@ -12,6 +12,7 @@ import { k as short } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { H, S, STATE, addD, cents, chg, fmtD, md, monday, money, num, p1, scopeLabel, scoped, states, stretch, useAsk, useS, wd } from "@/dunkin/core";
 import { Move, None } from "@/dunkin/parts";
+import { ClockTag } from "@/dunkin/clock";
 
 type Grain = "day" | "week" | "month";
 type M = "pct" | "h" | "cost" | "ot" | "pay" | "splh";
@@ -76,7 +77,7 @@ export function LaborTime({ store, pick, onSettled }: { store: string | null; pi
     ["Pay per hour", "Labor cost over hours worked. On some days a few Indiana stores read under $11. Hours clocked with no pay on them, such as a salaried manager's, would do that and would also make labor % read low. That isn't confirmed."],
     ["Partial", "A day, week or month that isn't over, or isn't all on file, is striped on the bars and a loose dot on a line."]].filter(Boolean) as (string | [string, string])[];
   const miss = d?.no_labor || [], hasLy = rows.some((r) => r.ly), tags = d && any ? <>{someOt && m === "ot" ? <Tag>{named(otIn)} only</Tag> : null}{miss.length ? <Tag icon="clock">Last year isn't on file for {monthsText(miss)}</Tag> : !hasLy ? <Tag icon="clock">No last year: on file from {d.first ? md(d.first) + ", " + d.first.slice(0, 4) : "later"}</Tag> : null}</> : undefined;
-  const card = (body: React.ReactNode) => <Card title="Labor over time" data-labor-time sub={(store || picker ? "" : whose + ". ") + span} tags={tags} info={why} right={picker}>{head}{body}</Card>;
+  const card = (body: React.ReactNode) => <Card title="Labor over time" data-labor-time sub={(store || picker ? "" : whose + ". ") + span} tags={<>{tags}<ClockTag code={id} wait={!q.d && !q.err} /></>} info={why} right={picker}>{head}{body}</Card>;
   if (!d) return card(q.err ? <><None t={q.err} /><Button variant="outline" size="sm" className="self-center" onClick={q.again}>Try again</Button></> : <div role="status" aria-label="Loading" className="flex animate-pulse flex-col gap-4"><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <i key={i} className="h-[112px] rounded-[12px] bg-fu-track-soft" />)}</div><i className="h-[300px] rounded-lg bg-fu-track-soft" /></div>);
   if (!any) return card(<None t="No labor on file for this stretch" s={d.first ? "It starts on " + dayLong(d.first) : undefined} />);
 
