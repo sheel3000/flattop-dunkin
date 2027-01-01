@@ -4,7 +4,7 @@ import { BLUE } from "@/components/charts";
 import { Card, CardHead, Seg, Tag, type Why } from "@/components/kit";
 import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
-import { H, S, addD, cents, chg, count, hrs, ids, md, mdY, money, num, scopeLabel, set, stretch, useAsk, useS, wd, where } from "@/dunkin/core";
+import { H, S, addD, cents, chg, count, hrs, ids, md, mdY, money, num, scopeLabel, set, stretch, useAsk, useS, wd, where, street } from "@/dunkin/core";
 import { None, NotLoaded, Note, Oops, Ranked, SortTable, Stats, Strip, Wait, type TC } from "@/dunkin/parts";
 import { DayLine, Jobs, OrderTypes, Paid as PaidCards, Sold as SoldCard, clock } from "@/dunkin/oracle";
 export { clock, oclock } from "@/dunkin/oracle";
@@ -63,7 +63,7 @@ function SpeedTable() {
 function SpeedToday({ pick }: { pick: React.ReactNode }) {
   const { d, err, again } = useAsk<Speed>("dunkin_extra", { p_what: "speed" }), [by, setBy] = React.useState<{ k: SK; d: 1 | -1 }>({ k: "net", d: -1 }), [open, setOpen] = React.useState(false), on = new Set(ids());
   if (!d) return err ? <Oops t={err} again={again} /> : <Wait h={300} />;
-  const rows = (d.stores || []).filter((r) => on.has(r.code) || (S.scope.type === "all" && !H.by[r.code])).map((r) => ({ ...r, speed: r.speed || null, prep: r.prep || null, short: H.by[r.code] ? H.by[r.code].short : r.name })), val = (r: (typeof rows)[number]) => (by.k === "name" ? r.short : r[by.k]);
+  const rows = (d.stores || []).filter((r) => on.has(r.code) || (S.scope.type === "all" && !H.by[r.code])).map((r) => ({ ...r, speed: r.speed || null, prep: r.prep || null, short: H.by[r.code] ? H.by[r.code].short : street(r.name) || r.code })), val = (r: (typeof rows)[number]) => (by.k === "name" ? r.short : r[by.k]);
   const sorted = rows.slice().sort((a, b) => { const p = val(a), q = val(b); return p == null ? (q == null ? 0 : 1) : q == null ? -1 : (typeof p === "string" ? p.localeCompare(q as string) : p - (q as number)) * by.d; }), list = open ? sorted : sorted.slice(0, 10), n = (v: number | null) => (v == null ? <span className="text-muted-foreground">None</span> : <><span className="sm:hidden">{span(v, true)}</span><span className="max-sm:hidden">{span(v)}</span></>), anyNone = rows.some((r) => r.speed == null || r.prep == null);
   const Th = ({ f, l, s, c }: { f: SK; l: string; s?: string; c?: string }) => { const is = by.k === f; return <th scope="col" aria-sort={is ? (by.d < 0 ? "descending" : "ascending") : undefined} className={cn("px-1 py-0 font-medium sm:px-2", f === "name" ? "pl-4 text-left sm:pl-5" : "text-right last:pr-4 sm:last:pr-5", c)}><button type="button" onClick={() => setBy({ k: f, d: is ? (-by.d as 1 | -1) : f === "name" ? 1 : -1 })} className={cn("inline-flex min-h-11 items-center gap-0.5 text-right leading-tight hover:text-foreground", is && "text-foreground")}>{is ? <Icon name="chevron-down" size={13} className={cn("shrink-0", by.d > 0 && "rotate-180")} /> : null}<span className="sm:hidden">{s || l}</span><span className="max-sm:hidden">{l}</span></button></th>; };
   return <Card className="overflow-hidden p-0 sm:p-0"><CardHead className="p-4 sm:px-5" title="Time on the kitchen screen" tags={<Tag icon="clock">{clock(d.read_at)}</Tag>} right={pick} info={[...SCREEN, "Each store's average so far today, in minutes and seconds.", anyNone && ["None", "Oracle reports no time for that screen at that store today."], ["Read", "From Oracle at " + clock(d.read_at) + ". One reading of today; 4 weeks follows the day picked."]]} />

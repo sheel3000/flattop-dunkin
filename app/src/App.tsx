@@ -19,12 +19,14 @@ import { Stock } from "@/dunkin/pages/Stock";
 import { Orders } from "@/dunkin/pages/Orders";
 import { Data } from "@/dunkin/pages/Data";
 import { Prices } from "@/dunkin/pages/Prices";
+import { Delivery } from "@/dunkin/pages/Delivery";
 
 const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, dcp: Dcp, donuts: Donuts, items: Items, labor: Labor, schedule: Schedule, stock: Stock, orders: Orders, data: Data };
 boot();
 P.settings = Settings;
 P.emails = Emails;
 P.prices = Prices;
+P.delivery = Delivery;
 P.home = Home;
 P.money = Money;
 P.store = Store;

@@ -379,6 +379,16 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - **One read at a time still holds**: a store's page asks its own answers, then labor over time (`LaborTime` calls `onSettled`), then the kitchen screen, the months and how people order.
 - **Checks**: `home.draw.ts` opens the "i" of the cards it checks and looks for the long text there. It also takes `dunkin_labor_time.json` in the answers folder.
 
+## Jan 1, 2027: Delivery (branch `delivery`)
+
+- **Delivery** (`#/delivery`, `pages/Delivery.tsx`, `dunkin_delivery()`), three tabs. Sales: what comes through DoorDash, Uber Eats and Grubhub by month (all stores), by app, and by store (Oracle's month where it is on file, and one day for every store from Crunchtime's payments, which include sales tax). What you keep (`#/delivery/keeps`): money off on app orders at the register, and room for the apps' payout files; until one is added it says what is missing and shows no fee. The commission slider is the owner's own guess and starts empty. Food quality signs (`#/delivery/quality`, `dunkin_quality()`): returns, voids and supplier credits by store. Too thin for a page of its own: no sign measures the food, and stores with two signs are no more common than chance.
+- Crunchtime's "comps" are the offers and loyalty rewards (they equal Oracle's discounts), so they are not used as a quality sign.
+- Oracle's offer names shorten the apps: DN7300 "DD $3 off" is DoorDash, "UE" Uber Eats, "GH" Grubhub (Crunchtime spells the same codes out). `delivery_app(name)` is the one place that is decided.
+- `delivery_files`, `delivery_statements`, `dunkin_delivery_add`: see `docs/delivery_files.md`.
+- Google reviews: set `qualitySlot.reviews` (exported from `Delivery.tsx`) to a card and it shows at the top of the food quality tab.
+- **Migrations `20270101193000` and `20270101193500` are NOT applied.** Apply both before the page goes live; without them it says it couldn't load.
+- Checks: `cd app && node test/payouts.test.ts` and `test/delivery.draw.ts`.
+
 ## Jan 1, 2027: Donuts > Money back (branch `moneyback`, not deployed, database file not applied)
 
 - What is left each day by store and weekday, what bags of it sold on Too Good To Go could bring, the stores to try first, a bag count and listing words for tonight, and a record typed in by hand (starts empty). Page `app/src/dunkin/pages/MoneyBack.tsx`, arithmetic `app/src/dunkin/moneyback.ts`.

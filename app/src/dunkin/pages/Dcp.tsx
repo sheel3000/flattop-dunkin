@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Chip, Info, Insight, Page, SubTabs, Tag } from "@/components/kit";
 import { k } from "@/lib/format";
 import { BLUE } from "@/lib/palette";
-import { H, S, count, go, md, money, num, set, useAsk, useS, wd } from "@/dunkin/core";
+import { H, S, count, go, md, money, num, set, useAsk, useS, wd, street } from "@/dunkin/core";
 import { Find, None, NotLoaded, Pending, Ranked, SortTable, Stats, Wait, type TC } from "@/dunkin/parts";
 import { Facts, SOFT, Stack, TableCard, Tags } from "@/dunkin/parts2";
 import { SpendSplit } from "@/dunkin/pages/DcpSpend";
@@ -14,7 +14,7 @@ type Dcp = { from: string | null; to: string | null; stores: number | null; stor
 type Catalog = { items: number | null; read_at: string | null; categories?: { category: string; items: number }[]; list?: { item: string; category: string | null; description: string | null; price: number | null }[] };
 const TABS = [{ k: "", l: "Invoices" }, { k: "open", l: "Still open" }, { k: "bought", l: "What a store bought" }, { k: "prices", l: "Price list" }];
 export const readAt = (t?: string | null) => (t ? new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
-const short = (n: string) => n.replace(/^\s*\d+\s*-\s*/, "");
+const short = street;
 /** What National DCP's own words for a line mean */
 const MEAN: Record<string, string> = { "OS&D Credit": "over, short and damaged", "Debit Memo Request": "bills such as equipment repair", "Std Order Shipment": "regular truck orders", "Credit Memo Request": "credits asked for" };
 type By = NonNullable<Dcp["by_store"]>[number];
