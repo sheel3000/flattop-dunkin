@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Calendar } from "@/components/Calendar";
 import { H, R, S, STATE, dayIn, gapLine, go, mdY, pickDay, scoped, set, setDark, signOut, states, useS, wd, where } from "@/dunkin/core";
 import { StorePeek, Wait } from "@/dunkin/parts";
-import { GROUPS, find as findPages, first, tabsOf, type Group } from "@/dunkin/nav";
+import { GROUPS, find as findPages, first, type Group } from "@/dunkin/nav";
 
 /** Settings (accounts, emails, data) sits at the bottom of the sidebar. The first four fit the phone's bottom bar; the rest are in More there */
 const MAIN = GROUPS.filter((g) => g.k !== "settings"), SETTINGS = GROUPS.find((g) => g.k === "settings")!, BAR = ["home", "today", "stores", "labor"];
@@ -40,7 +40,7 @@ function Find({ open: o, close }: { open: boolean; close: () => void }) {
 function MoreList({ group, page, close }: { group: string; page: string; close: () => void }) {
   useS(); const row = "flex h-11 items-center whitespace-nowrap rounded-full border px-4 text-[15px] font-medium", idle = "border-border bg-card text-foreground";
   const lists = MAIN.filter((g) => !BAR.includes(g.k)).concat([{ ...MAIN.find((g) => g.k === "labor")!, tabs: MAIN.find((g) => g.k === "labor")!.tabs.filter((t) => t.parts[0].at[0] === "schedule") }, SETTINGS]);
-  return <div className="-mx-1 flex flex-col gap-4">{lists.map((g) => { const tabs = tabsOf(g).filter((t) => !(t.parts.length === 1 && t.parts[0].own)); return <section key={g.k} aria-label={g.l}><h3 className="mb-1.5 flex items-center gap-2 text-[14px] font-medium text-muted-foreground"><Icon name={g.i} size={17} />{g.l}</h3>
+  return <div className="-mx-1 flex flex-col gap-4">{lists.map((g) => { const tabs = g.tabs; return <section key={g.k} aria-label={g.l}><h3 className="mb-1.5 flex items-center gap-2 text-[14px] font-medium text-muted-foreground"><Icon name={g.i} size={17} />{g.l}</h3>
     <div className="flex flex-wrap gap-1.5">{tabs.map((t) => { const on = group === g.k && t.parts.some((p) => p.at[0] === page && (p.at[1] === S.sub || !!p.also?.includes(S.sub))); return <button key={t.l} type="button" aria-current={on ? "page" : undefined} onClick={() => { close(); go(...t.parts[0].at); }} className={cn(row, on ? "border-foreground bg-foreground text-card" : idle)}>{t.l}</button>; })}{g.k === "settings" ? <button type="button" onClick={() => setDark(!S.dark)} className={cn(row, idle)}>{S.dark ? "Light mode" : "Dark mode"}</button> : null}</div></section>; })}</div>;
 }
 export function Shell({ page, group, children }: { page: string; /** the group that is lit */ group: string; children: React.ReactNode }) {

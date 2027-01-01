@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { H, S, cents, go, hasOt, hrs, ids, md, mdY, money, num, otOnly, otWhy, scopeLabel, useS, wd } from "@/dunkin/core";
 import { Meter, Move, None, Oops, Ranked, SortTable, Wait, type TC } from "@/dunkin/parts";
+import { HomeReviews } from "@/dunkin/reviews/parts";
 import { BOOK, FOOD_ALL, FLOOR, KINDS, LINE, MISSING, chgOf, checkChg, checkOf, foodAt, foodRows, foodSum, headFor, holIn, laborPct, laborPct7, looks, middle, monthName, nameOf, otPremium, pc1, placeOf, signed, span, txChg, upDown, useWorth, whySales, yearChg, type Food, type FoodRow, type Head, type Look, type Side, type WStore, type Worth } from "@/dunkin/worth";
 
 const TABS = [{ k: "", l: "Overview" }, { k: "worth", l: "Worth a look" }, { k: "ranks", l: "Ranks" }, { k: "food", l: "Food cost" }];
@@ -189,6 +190,7 @@ export function Home() {
         {all && short ? <TopInsights n={4} /> : null}
         <HomeQuestions wait={!short} />
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"><Movers w={d} L={St} /><FoodCard fd={fd.d} err={fd.err} day={S.day} on={on} all={all} /></div>
+        {short ? <HomeReviews /> : null}
         <Missing w={d} missing={missing} />
       </>}
   </Page>;

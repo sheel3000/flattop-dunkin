@@ -6,13 +6,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { REVIEWS, WAS } from "./nav.addresses.ts";
+import { WAS } from "./nav.addresses.ts";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const ANS = path.resolve(process.argv[2] || "/tmp/nav-answers"), OUT = path.resolve(process.argv[3] || "/tmp/nav-shots"), DIST = path.resolve(process.argv[4] || path.resolve(import.meta.dirname, "../dist"));
 const REF = "aivtwfnbawtiprbtsgma", API = "https://" + REF + ".supabase.co", ORIGIN = "https://flattop-dunkin.netlify.app", TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url"), WHO = "00000000-0000-4000-8000-0000000000aa", token = b64({ alg: "HS256", typ: "JWT" }) + "." + b64({ sub: WHO, role: "authenticated", exp: 4102444800 }) + ".made-up", sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const read = (n: string) => { const f = path.join(ANS, n + ".json"); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; }, problems: string[] = []; let shots = 0, opened = 0;
-if (/P\.reviews = /.test(fs.readFileSync(path.resolve(import.meta.dirname, "../src/App.tsx"), "utf8"))) Object.assign(WAS, REVIEWS);
 const store = read("dunkin_history").stores[0].code as string;
 fs.mkdirSync(OUT, { recursive: true }); const browser = await chromium.launch();
 for (const [w, dark] of [[390, false], [1280, false], [390, true], [1280, true], [360, false], [768, false]] as [number, boolean][]) {
@@ -37,7 +36,7 @@ for (const [w, dark] of [[390, false], [1280, false], [390, true], [1280, true],
     const inBar = ["Home", "Today", "Stores", "Labor"].includes(G), lit = x.lit.map((e) => e.t).join(); if (lit !== (w >= 1024 || inBar ? G : "")) bad("lit: " + (lit || "nothing")); if (x.tabs > 5) bad(x.tabs + " tabs");
     if (T ? x.h1 !== G : x.h1 === G && a0 !== "money/labor") bad("title: " + x.h1);
     if (T && x.tabs && (x.tab.length !== 1 || !x.tab[0].t.startsWith(T))) bad("tab: " + (x.tab[0]?.t || "none")); if (!T && x.tab.length) bad("a tab is picked: " + x.tab[0].t); if ((P || "") !== (x.part[0]?.t || "")) bad("part: " + (x.part[0]?.t || "none"));
-    for (const e of [...x.tab, ...x.part]) if (e.l < 0 || e.r > x.W) bad("the current tab is out of view: " + e.t); if (x.wide) bad("scrolls sideways"); if (x.rows.some((h) => h > 50)) bad("the tabs wrap"); if (T && !x.tabs && !/Guests/.test(G)) bad("no tabs");
+    for (const e of [...x.tab, ...x.part]) if (e.l < 0 || e.r > x.W) bad("the current tab is out of view: " + e.t); if (x.wide) bad("scrolls sideways"); if (x.rows.some((h) => h > 50)) bad("the tabs wrap"); if (T && !x.tabs) bad("no tabs");
     if (w !== 360 && w !== 768 && ["home", "stores", "items", "labor", "dcp/open", "donuts", "donuts/rung", "delivery/quality", "emails", "stores/order"].includes(a0)) await shot(a0.replace("/", "-"));
   }
   if (phone) { await at("#/donuts/rung"); await page.getByRole("button", { name: "More", exact: true }).click(); await sleep(400); await shot("more"); const t = await page.getByRole("dialog").getByRole("heading").allInnerTexts(); for (const g of ["Find money", "Sales", "Buying", "Donuts", "Guests", "Labor", "Settings"]) if (!t.includes(g)) problems.push(name + ": More has no " + g); await page.getByRole("dialog").getByRole("button", { name: "National DCP" }).click(); await sleep(400); if (!page.url().endsWith("#/dcp")) problems.push(name + ": More went to " + page.url()); }

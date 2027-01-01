@@ -1,6 +1,6 @@
 // Where everything lives: the sidebar's groups, the tabs in each, and the parts of a tab. The one place that decides it.
 // A page keeps its own address (#/orders, #/dcp/open, #/donuts/rung): a group only gathers addresses, so a link written before the grouping still lands right.
-// To add a page: put its address under a tab here. A tab a page brings along that isn't listed shows at the end of its group's row until it is.
+// To add a page or a tab: put its address under a tab here. Until it is, nothing leads to it, and app/test/nav.test.ts says so.
 // No imports that run, so the checks (app/test/nav.test.ts) can read this file as it is.
 import type { IconName } from "@/components/ui/icons";
 
@@ -43,12 +43,7 @@ export const GROUPS: Group[] = [
 const MOVED: Record<string, At> = { sales: ["today", ""], "dcp/moves": ["prices", ""], buying: ["orders", ""], guests: ["reviews", ""] };
 export const moved = (page: string, sub: string): At => MOVED[page + (sub ? "/" + sub : "")] || (page === "sales" ? ["today", sub] : [page, sub]);
 
-/** The pages that exist. A tab whose page isn't built yet is left out */
-let pages: Set<string> | null = null;
-export const setPages = (p: string[]) => { pages = new Set(p); };
-const built = (t: Tab) => !pages || t.parts.some((p) => pages!.has(p.at[0]));
-export const tabsOf = (g: Group) => g.tabs.filter(built);
-export const first = (g: Group): At => (tabsOf(g)[0] || g.tabs[0]).parts[0].at;
+export const first = (g: Group): At => g.tabs[0].parts[0].at;
 /** #/store/<code> is a store's own page; these pages also have a screen for one thing (a store, a finding), which sits in the group with no tab picked */
 const ONE: Record<string, string> = { store: "stores", stores: "stores", money: "money", reviews: "guests" };
 export type Place = { g: Group; tab?: Tab; part?: Part };
@@ -64,7 +59,7 @@ export type Found = { l: string; in: string; i: IconName; at: At; words: string;
 export function find(q: string): Found[] {
   const t = q.trim().toLowerCase();
   if (!t) return GROUPS.map((g) => ({ l: g.l, in: "", i: g.i, at: first(g), words: "" }));
-  const all = GROUPS.flatMap((g): Found[] => [{ l: g.l, in: "", i: g.i, at: first(g), words: "" }, ...tabsOf(g).flatMap((b) => b.parts.map((p, i): Found => ({ l: b.parts.length > 1 && i ? p.l : b.l, in: g.l + (b.parts.length > 1 && i ? ", " + b.l : ""), i: g.i, at: p.at, own: p.l.toLowerCase(), words: (b.l + " " + p.l + " " + (p.words || "")).toLowerCase() })))]);
+  const all = GROUPS.flatMap((g): Found[] => [{ l: g.l, in: "", i: g.i, at: first(g), words: "" }, ...g.tabs.flatMap((b) => b.parts.map((p, i): Found => ({ l: b.parts.length > 1 && i ? p.l : b.l, in: g.l + (b.parts.length > 1 && i ? ", " + b.l : ""), i: g.i, at: p.at, own: p.l.toLowerCase(), words: (b.l + " " + p.l + " " + (p.words || "")).toLowerCase() })))]);
   const rank = (x: Found) => { const l = x.l.toLowerCase(); return l === t || x.own === t ? 0 : l.startsWith(t) ? 1 : l.includes(t) ? 2 : x.words.split(" ").some((w) => w.startsWith(t)) ? 3 : x.words.includes(t) ? 4 : 9; };
   // a group and its first tab can share a name and an address: once is enough
   return all.map((x) => ({ x, r: rank(x) })).filter((o) => o.r < 9).sort((a, b) => a.r - b.r).map((o) => o.x).filter((x, i, L) => L.findIndex((y) => y.at.join("/") === x.at.join("/")) === i);

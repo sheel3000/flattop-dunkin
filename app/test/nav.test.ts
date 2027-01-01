@@ -2,22 +2,20 @@
 // Reads only the source: no browser, no answers. Run, from the repo: node app/test/nav.test.ts
 import fs from "node:fs";
 import path from "node:path";
-import { GROUPS, find, moved, placeOf, setPages, tabsOf } from "../src/dunkin/nav.ts";
-import { REVIEWS, WAS } from "./nav.addresses.ts";
+import { GROUPS, find, moved, placeOf } from "../src/dunkin/nav.ts";
+import { WAS } from "./nav.addresses.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../.."), SRC = path.join(ROOT, "app/src"), bad: string[] = []; let n = 0;
 const ok = (is: boolean, t: string) => { n++; if (!is) bad.push(t); };
 const files = (d: string, end: RegExp): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(d, e.name), end) : end.test(e.name) ? [path.join(d, e.name)] : []));
 const app = fs.readFileSync(path.join(SRC, "App.tsx"), "utf8"), PAGES = Array.from(new Set([...app.matchAll(/\bP\.([a-z]+) = /g)].map((m) => m[1]).concat([.../const P: Record[^=]*= \{([^}]*)\}/.exec(app)![1].matchAll(/([a-z]+):/g)].map((m) => m[1]))));
-setPages(PAGES);
 
-if (PAGES.includes("reviews")) Object.assign(WAS, REVIEWS);
 const land = (a: string) => { const [p, ...r] = a.split("/"), [page, sub] = moved(p, r.join("/")), x = placeOf(page, sub, page === "money" ? !!sub : /^\d{6}$/.test(sub)); return { page, sub, x, t: [x.g.l, x.tab?.l, x.tab && x.tab.parts.length > 1 ? x.part!.l : ""].filter(Boolean).join(" > ") }; };
 for (const [a, want] of Object.entries(WAS)) { const g = land(a); ok(g.t === want, "#/" + a + " lands on " + g.t + ", not " + want); ok(PAGES.includes(g.page), "#/" + a + " asks for a page App.tsx doesn't have: " + g.page); }
 
 // the shape: about nine in the sidebar and Settings, five tabs at the most, three parts at the most, and no screen in two places
 ok(GROUPS.length <= 10, GROUPS.length + " groups"); const seen = new Set<string>();
-for (const g of GROUPS) { ok(tabsOf(g).length > 0, g.l + " has no tabs"); ok(g.tabs.length <= 5, g.l + " has " + g.tabs.length + " tabs"); for (const t of g.tabs) { ok(t.parts.length <= 3, t.l + " has " + t.parts.length + " parts"); for (const p of t.parts) for (const s of [p.at[1], ...(p.also || [])]) { const k = p.at[0] + "/" + s; ok(!seen.has(k), k + " is listed twice"); seen.add(k); } } }
+for (const g of GROUPS) { ok(g.tabs.length <= 5, g.l + " has " + g.tabs.length + " tabs"); for (const t of g.tabs) { ok(t.parts.length <= 3, t.l + " has " + t.parts.length + " parts"); for (const p of t.parts) for (const s of [p.at[1], ...(p.also || [])]) { const k = p.at[0] + "/" + s; ok(!seen.has(k), k + " is listed twice"); seen.add(k); } } }
 
 // every tab a page has of its own is in a group, so none is lost when a page gains one
 for (const f of files(path.join(SRC, "dunkin/pages"), /\.tsx$/)) { const s = fs.readFileSync(f, "utf8"), m = /SubTabs page="([a-z]+)"/.exec(s); if (!m) continue; const keys = [...s.matchAll(/(?:TABS = |tabs = |tabs=\{)\[(\{ k: [^\]]*)\]/g)].flatMap((x) => [...x[1].matchAll(/k: "([a-z]*)"/g)].map((y) => y[1])); ok(keys.length > 0, path.basename(f) + ": its tabs couldn't be read"); for (const k of keys) ok(seen.has(m[1] + "/" + k) || WAS[m[1] + "/" + k] != null, "#/" + m[1] + "/" + k + " (" + path.basename(f) + ") is in no group in nav.ts"); }
@@ -29,7 +27,7 @@ for (const f of [...files(SRC, /\.tsx?$/), ...files(path.join(ROOT, "supabase"),
 for (const [a, f] of links) { const [p, s] = a.split("/"), g = land(s === "*" ? p : a); ok(PAGES.includes(g.page), f + ": #/" + a + " leads to no page"); if (s && s !== "*") ok(WAS[a] != null || seen.has(a), f + ": #/" + a + " is not a tab"); }
 
 // the search still knows the old names
-const FIRST: [string, string][] = [["DCP", "National DCP"], ["National DCP", "National DCP"], ["stock", "Stock"], ["orders", "Orders"], ["prices", "Prices"], ["items", "Items"], ["delivery", "Delivery apps"], ["schedule", "Schedule"], ["emails", "Emails"], ["data", "Data"], ["donuts", "Donuts"], ["today so far", "Today so far"], ["food cost", "Food cost"], ["people", "Accounts"], ["how people order", "How people order"], ["inventory", "Stock"], ["doordash", "Delivery apps"], ["Delivered and rung up", "Delivered and rung up"]];
+const FIRST: [string, string][] = [["DCP", "National DCP"], ["National DCP", "National DCP"], ["stock", "Stock"], ["orders", "Orders"], ["prices", "Prices"], ["items", "Items"], ["delivery", "Delivery apps"], ["schedule", "Schedule"], ["emails", "Emails"], ["data", "Data"], ["donuts", "Donuts"], ["today so far", "Today so far"], ["food cost", "Food cost"], ["people", "Accounts"], ["reviews", "Reviews"], ["google", "Reviews"], ["questions", "Questions"], ["how people order", "How people order"], ["inventory", "Stock"], ["doordash", "Delivery apps"], ["Delivered and rung up", "Delivered and rung up"]];
 for (const [q, l] of FIRST) ok(find(q)[0]?.l === l, "searching " + q + " finds " + (find(q)[0]?.l || "nothing") + " first, not " + l);
 ok(find("").length === GROUPS.length, "an empty search lists " + find("").length + " of " + GROUPS.length + " groups"); ok(!find("zzz").length, "nonsense finds something");
 

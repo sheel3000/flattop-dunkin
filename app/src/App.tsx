@@ -2,7 +2,7 @@ import { Money } from "@/dunkin/pages/Money";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { H, R, boot, signOut, useS } from "@/dunkin/core";
-import { placeOf, setPages, tabsOf, type At } from "@/dunkin/nav";
+import { placeOf, type At } from "@/dunkin/nav";
 import { PlaceCtx, type Here } from "@/components/places";
 import { Shell } from "@/dunkin/Shell";
 import { SignIn, Splash } from "@/dunkin/SignIn";
@@ -21,7 +21,9 @@ import { Stock } from "@/dunkin/pages/Stock";
 import { Orders } from "@/dunkin/pages/Orders";
 import { Data } from "@/dunkin/pages/Data";
 import { Prices } from "@/dunkin/pages/Prices";
-import { Delivery } from "@/dunkin/pages/Delivery";
+import { Delivery, qualitySlot } from "@/dunkin/pages/Delivery";
+import { Reviews } from "@/dunkin/pages/Reviews";
+import { FoodReviews } from "@/dunkin/reviews/parts";
 
 const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, dcp: Dcp, donuts: Donuts, items: Items, labor: Labor, schedule: Schedule, stock: Stock, orders: Orders, data: Data };
 boot();
@@ -32,11 +34,11 @@ P.delivery = Delivery;
 P.home = Home;
 P.money = Money;
 P.store = Store;
-setPages(Object.keys(P));
+P.reviews = Reviews; qualitySlot.reviews = FoodReviews;
 /** The page's group, its tabs and the parts of the open one. Nothing when the address names one store or one finding: that screen has its own title and its own way back */
 function hereOf(page: string, sub: string): { k: string; here: Here | null } {
   const { g, tab, part } = placeOf(page, sub, page === "money" ? !!sub : !!H.by[sub]), is = (at: At, on: boolean) => ({ page: at[0], sub: at[1], on });
-  return { k: g.k, here: tab && part ? { title: g.l, was: g.was, tab: tab.l, tabs: tabsOf(g).map((t) => ({ ...is((t === tab ? part : t.parts[0]).at, t === tab), l: t.l, also: (t === tab ? part : t.parts[0]).also, own: t.parts.length === 1 && t.parts[0].own })), parts: tab.parts.length > 1 ? tab.parts.map((p) => ({ ...is(p.at, p === part), l: p.l, also: p.also, own: p.own })) : [] } : null };
+  return { k: g.k, here: tab && part ? { title: g.l, was: g.was, tab: tab.l, tabs: g.tabs.map((t) => ({ ...is((t === tab ? part : t.parts[0]).at, t === tab), l: t.l, also: (t === tab ? part : t.parts[0]).also })), parts: tab.parts.length > 1 ? tab.parts.map((p) => ({ ...is(p.at, p === part), l: p.l, also: p.also, own: p.own })) : [] } : null };
 }
 class Guard extends React.Component<{ children: React.ReactNode }, { e: any }> {
   state = { e: null as any };
