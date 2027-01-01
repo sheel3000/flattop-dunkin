@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { H, S, cents, go, hasOt, hrs, ids, md, mdY, money, num, otOnly, otWhy, scopeLabel, useS, wd } from "@/dunkin/core";
 import { Meter, Move, None, Oops, Ranked, SortTable, Wait, type TC } from "@/dunkin/parts";
 import { HomeReviews } from "@/dunkin/reviews/parts";
+import { DayLine, DayReasons } from "@/dunkin/weatherparts";
 import { HomeStreaks, SlipLine } from "@/dunkin/streakparts";
 import { BOOK, FOOD_ALL, FLOOR, KINDS, LINE, MISSING, chgOf, checkChg, checkOf, foodAt, foodRows, foodSum, headFor, holIn, laborPct, laborPct7, looks, middle, monthName, nameOf, otPremium, pc1, placeOf, signed, span, txChg, upDown, useWorth, whySales, yearChg, type Food, type FoodRow, type Head, type Look, type Side, type WStore, type Worth } from "@/dunkin/worth";
 
@@ -41,7 +42,7 @@ function Against({ l, s, max, none }: { l: string; s: Side; max: number; none?: 
 }
 /** The same comparison in words, for behind the "i": dates, stores on both sides, checks, and the holiday with its second reading */
 const inWords = (l: string, s: Side, second?: Side): Why => !!s && [l, span(s.wasFrom, s.wasTo) + ": " + money(s.cur) + " against " + money(s.prev) + " at the " + num(s.stores) + (s.stores === 1 ? " store" : " stores") + " on both sides." + (s.tx != null ? " Checks " + signed(s.tx) + "." : "") + (s.note ? " " + s.note : "") + (s.note && second ? " On the same " + (second.from === second.to ? "date" : "dates") + ", " + span(second.wasFrom, second.wasTo) + ": " + signed(chgOf(second)!) + " (" + num(second.stores) + " stores)." : "")];
-function Changed({ h, w }: { h: Head; w: Worth }) {
+function Changed({ h, w, ok }: { h: Head; w: Worth; /** the short list is in, so the weather may be asked for */ ok: boolean }) {
   const day = wd(h.day, "long"), hol = holIn(w), only = otOnly(), M = Math.max(10, ...[h.dayWeek, h.dayYear, h.weekBefore, h.weekYear].map((s) => Math.abs(chgOf(s) || 0)));
   return <Card title="What changed" sub="Against a week and a year ago" tags={hol.length ? <Tag icon="calendar">Holiday week</Tag> : undefined} info={[
       inWords("Against the " + day + " before", h.dayWeek), inWords("Against the same " + day + " a year ago", h.dayYear, h.dayDate), inWords("Against the 7 days before", h.weekBefore), inWords("Against the same weekdays a year ago", h.weekYear, h.weekDate),
@@ -61,6 +62,7 @@ function Changed({ h, w }: { h: Head; w: Worth }) {
       <Tile l="Labor, 7 days" v={h.labor7 == null ? "Not in yet" : pc1(h.labor7)} d={h.laborUsual == null ? null : "usual " + pc1(h.laborUsual)} />
       <Tile l="Overtime, 7 days" v={h.ot7 == null ? "Not in yet" : only === "None on file" ? only : hrs(h.ot7) + " h"} d={h.ot7 == null || only === "None on file" ? null : num(h.otStores) + (h.otStores === 1 ? " store" : " stores") + (only ? ", " + only : "")} />
       <Tile l="Average check" v={h.tx && h.net ? cents(h.net / h.tx) : "Not in yet"} d={wd(h.day)} /></Tiles>
+    <DayReasons day={h.day} ok={ok} />
   </Card>;
 }
 
@@ -188,7 +190,8 @@ export function Home() {
       sub === "worth" ? <WorthTab L={L} ready={short} w={d} missing={missing} busy={busy} /> :
       sub === "ranks" ? <RanksTab w={d} L={St} fd={fd.d} day={S.day} by={rankBy} setBy={setRankBy} /> :
       sub === "food" ? <FoodTab fd={fd.d} err={fd.err} again={fd.again} day={S.day} on={on} all={all} /> : <>
-        <Changed h={h} w={d} />
+        <DayLine ok={short} />
+        <Changed h={h} w={d} ok={short} />
         <WorthCard L={L} ready={short} err="" again={w.again} rest={restLine} top={<SlipLine />} />
         {all && short ? <TopInsights n={4} /> : null}
         <HomeQuestions wait={!short} />

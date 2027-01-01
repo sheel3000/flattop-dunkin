@@ -48,6 +48,8 @@ function answer(fn: string, body: any): unknown {
   if (fn === "dunkin_food") return body?.p_store ? read("dunkin_food_" + body.p_store) : read("dunkin_food_" + body?.p_what) || read("dunkin_food");
   // Oracle's store months: the one saved answer holds every store; a store's own question gets only its rows, as the function gives it
   if (fn === "dunkin_orc_store_months") { const a = read(fn) as any; return a && body?.p_code ? { ...a, store: body.p_code, rows: (a.rows || []).filter((r: any[]) => r[0] === body.p_code) } : a; }
+  // weather and holidays: weather_<first day>.json for every store, _<store> for one, _some for a state. No file: the pages show no weather
+  if (fn === "dunkin_weather") return read("weather_" + body?.p_from + (!body?.p_codes ? "" : body.p_codes.length === 1 ? "_" + body.p_codes[0] : "_some"));
   if (fn === "dunkin_orc_month") return read("dunkin_orc_month_" + body?.p_kind);
   // Crunchtime's months for a store's page: dunkin_years_months_<store>.json
   if (fn === "dunkin_use") return read("dunkin_use" + (body?.p_store ? "_" + body.p_store : "")) || { allowed: true, none: true };   // no saved answer: the card is left out
