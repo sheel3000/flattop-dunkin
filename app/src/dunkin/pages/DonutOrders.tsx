@@ -9,7 +9,7 @@ import { Icon } from "@/components/ui/icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BLUE } from "@/lib/palette";
 import { cn } from "@/lib/utils";
-import { H, S, addD, count, fmtD, go, md, mdY, monday, money, num, range, set, street, useAsk, useS, wd, where } from "@/dunkin/core";
+import { H, S, addD, count, fmtD, go, md, mdY, monday, money, num, range, set, street, useAsk, useS, wd, where, withWhen } from "@/dunkin/core";
 import { Meter, None, NotLoaded, Only, Ranked, SortTable, Stats, Strip, Wait, type TC } from "@/dunkin/parts";
 import { REST, SOFT, Steps, TableCard, Tags } from "@/dunkin/parts2";
 import { cost, csv, isoDow, leftOf, often, packs, parts, pcs, share, table, tsv, usual, why, type Cell, type Habit, type Hist, type LRow, type Left, type Orders, type Row, type SLine, type Sheet } from "@/dunkin/donutorders";
@@ -23,7 +23,7 @@ const CAME: [string, string] = ["Delivered", "What the kitchen billed for that d
 
 // ---- what is picked lives in the address, after a "?"
 const asked = () => new URLSearchParams(location.hash.split("?")[1] || "");
-const link = (q: Record<string, string>) => { const t = new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString(); return "#/donuts/orders" + (t ? "?" + t : ""); };
+const link = (q: Record<string, string>) => { const t = new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString(); return withWhen("#/donuts/orders" + (t ? "?" + t : "")); };
 /** A step to another week or day: the address follows, the page stays where it is */
 const turn = (q: Record<string, string>) => { history.replaceState(history.state, "", link(q)); set({}); };
 /** One store's order sheet, from anywhere in the app */
