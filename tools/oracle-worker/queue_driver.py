@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+# One worker for every Oracle reading, so there is only ever ONE request at a time. It reads queue.json before each look (first
+# unfinished task first), so the order can be changed while it runs. Stops at the first sign of trouble. Nothing is written on Oracle.
+#   {"t":"days","dates":[...]}                       one all-stores answer per business day (Speed of Service, quick service, main part)
+#   {"t":"quarters","date":"YYYY-MM-DD","locs":[..]} one answer per store for that day (Service Performance, quick service, hour part)
+import json, subprocess, sys, time, datetime, os
+HERE = os.path.dirname(os.path.abspath(__file__)); CALL = os.path.join(HERE, '..', '..', 'call.sh')
+P = lambda n: os.path.join(HERE, n)
+BASE = "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup="
+def log(*a):
+    s = datetime.datetime.utcnow().strftime('%H:%M:%S ') + ' '.join(str(x) for x in a)
+    print(s, flush=True); open(P('log.txt'), 'a').write(s + '\n')
+def call(body, out):
+    subprocess.run([CALL, json.dumps(body), P(out)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=200)
+    try: return json.load(open(P(out)))
+    except Exception as e: return {'error': 'unreadable answer: ' + str(e)[:80]}
+def login_age():
+    try: return time.time() - float(open(P('login_at.txt')).read().strip())
+    except Exception: return 1e9
+def relogin():
+    j = call({"mode": "relogin", "site": "oracle"}, 'relogin.json'); a = j.get('after') or {}
+    ok = a.get('status') == 'AUTHENTICATED' and a.get('flow_status') == 'SUCCESS' and not j.get('error')
+    log('sign-in again:', j.get('started'), a.get('status'), a.get('flow_status'), 'ok' if ok else 'NOT OK')
+    if ok: open(P('login_at.txt'), 'w').write(str(time.time()))
+    return ok
+def load(n, d):
+    try: return json.load(open(P(n)))
+    except Exception: return d
+def next_look(done, qdone, size):
+    for task in load('queue.json', []):
+        if task.get('t') == 'days':
+            todo = [d for d in task['dates'] if d not in done]
+            if todo:
+                ask = todo[:size['days']]
+                return 'days', ask, {"mode": "explore", "site": "oracle", "save": True, "keep": "orc_storeday", "urls": [BASE + "506"], "values": ["reports/generate"], "settle": 3000,
+                                     "ask_again": {"dates": ask, "only": ["MainRpt"], "type": 1, "system": "", "pause": 2500, "margin": 1.2}}
+        if task.get('t') == 'quarters':
+            todo = [l for l in task['locs'] if task['date'] + ' ' + l not in qdone]
+            if todo:
+                ask = todo[:size['quarters']]
+                return 'quarters', [task['date'] + ' ' + l for l in ask], {"mode": "explore", "site": "oracle", "save": True, "keep": "orc_quarters", "urls": [BASE + "81"], "values": ["reports/generate"], "settle": 3000,
+                                     "ask_again": {"dates": [task['date']], "only": ["HourRpt"], "type": 1, "system": "", "locations": ask, "each_location": True, "partial": True, "pause": 2000, "margin": 1.2}}
+    return None, None, None
+def main():
+    done = load('done.json', {}); qdone = load('qdone.json', {}); size = {'days': 4, 'quarters': 12}; empty = fails = 0; fresh = False
+    while True:
+        held = False
+        while os.path.exists(P('hold')):
+            if not held: log('holding'); open(P('holding'), 'w').write('1'); held = True
+            time.sleep(2)
+        if held: log('going on'); os.remove(P('holding')); time.sleep(3)
+        kind, ask, body = next_look(done, qdone, size)
+        if not kind: log('queue finished'); return 0
+        if login_age() > 690:
+            if not relogin(): log('STOP: could not sign in again'); return 2
+            fresh = True; time.sleep(4)
+        t0 = time.time(); j = call(body, 'look.json'); took = round(time.time() - t0)
+        if j.get('error'):
+            fails += 1; log('look answered an error:', str(j.get('error'))[:120], '(%ds)' % took)
+            if fails >= 2: log('STOP: two errors in a row'); return 3
+            open(P('login_at.txt'), 'w').write('0'); time.sleep(20); continue
+        if j.get('stopped'):
+            log('look stopped:', j.get('stopped'))
+            if 'password' in str(j.get('stopped')) and not fresh:
+                open(P('login_at.txt'), 'w').write('0'); fails += 1
+                if fails >= 2: log('STOP: signed out twice in a row'); return 4
+                continue
+            log('STOP: unexpected stop'); return 5
+        ag = (j.get('did') or {}).get('again') or {}; got = ag.get('done') or []; why = ag.get('stopped')
+        chars = [t.get('chars', 0) for t in j.get('texts') or []]
+        log(kind + ': asked', len(ask), 'done', len(got), 'seen', ag.get('seen'), 'chosen', ag.get('chosen'), 'stopped', why, 'texts', len(chars), 'smallest', min(chars) if chars else None, '(%ds)' % took)
+        if j.get('kept') not in ('orc_storeday', 'orc_quarters'): log('STOP: not kept:', j.get('kept')); return 6
+        now = datetime.datetime.utcnow().isoformat(timespec='seconds')
+        if kind == 'days':
+            for d in got: done[d] = now
+            json.dump(done, open(P('done.json'), 'w'))
+        else:
+            for d in got: qdone[d] = now
+            json.dump(qdone, open(P('qdone.json'), 'w'))
+        if why and 'out of time' not in str(why):
+            if ': 401' in str(why) and not fresh:
+                log('the session ended in the middle: signing in again'); open(P('login_at.txt'), 'w').write('0'); fails += 1
+                if fails >= 2: log('STOP: two failures in a row'); return 7
+                continue
+            log('STOP: Oracle answered', why); return 7
+        if not got:
+            empty += 1
+            if empty >= 2: log('STOP: two looks in a row with nothing done'); return 8
+        else: empty = 0; fails = 0
+        fresh = False
+        cap = 8 if kind == 'days' else 24
+        size[kind] = min(cap, len(ask) + (1 if kind == 'days' else 3)) if (len(got) == len(ask) and took < 100) else max(3, len(got) or 3)
+        time.sleep(6)
+sys.exit(main())
