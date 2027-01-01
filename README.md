@@ -389,6 +389,18 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - Migrations `20270101193000` and `20270101193500` are applied.
 - Checks: `cd app && node test/payouts.test.ts` and `test/delivery.draw.ts`.
 
+## Jan 1, 2027: Google reviews (branch `reviews`)
+
+- **State on Jan 1**: live. The three migrations (`20270101230000_reviews_tables`, `20270101230500_reviews_page`, `20270101231000_reviews_timer`) and the list of places (kept outside the repo) are in the database, `reviews-pull` is deployed (no JWT check, opens only with the gate), the owner's key is in, and every open store was read once. The timer `reviews-read` is ON. Every store was read on Jan 1, so none is due before Jan 4 (60 hours), 5:05 AM Central.
+- **Pages**: `#/reviews` (where the stores stand, stars by month, new reviews by week, stores to look at first, replies, topics), `#/reviews/inbox` (the list to answer from), `#/reviews/stores`, `#/reviews/topics`, and one store at `#/reviews/<store>`. Small cards: `<HomeReviews />` on Home, `<StoreReviews code={id} />` on a store's page and `<FoodReviews />` on Delivery > Food quality signs (through `qualitySlot`).
+- **Places** (`gr_places`): 103 stores matched by the store number in Google's own website link ("store-345176"), 2 by exact street address (new stores with no link yet), 2 not matched and said so. A store is never given another store's listing. Two listings are closed for good on Google and are in no number.
+- **Reading**: `supabase/functions/reviews-pull`, through Monid (`litescrape /google/reviews`, $0.00015 a store). A third of the stores a day at 5:05 AM Central, so each store every third day: about 16 cents a month. Needs the function secret `MONID_API_KEY`; without it, it writes "no key" in `gr_runs` and does nothing. A reading stops itself at two minutes, which is about 97 stores: after `select public.gr_read_now(true);` (every store) run `select public.gr_read_now(false);` to read what is left. A third of the stores fits easily. `select cron.alter_job((select jobid from cron.job where jobname = 'reviews-read'), active := false);` turns the timer off.
+- **Kept**: every review read, also after Google drops it (`gone_at`, out of every number); Google's rating a store for each day read; our own state, note and draft (`gr_work`) with a log of who changed what (`gr_work_log`).
+- **Topics are word rules**, written once in `app/src/dunkin/reviews/topics.ts`. `tools/reviews_topics_sql.ts` makes the database function from them, and the test fails when the two differ. No review text goes to an AI model.
+- **Small counts**: a store gets about 14 reviews in half a year. Averages need 5, changes need 10 on both sides, and a change is called clear only at two and a half times what luck gives.
+- **Answering**: a draft by stars and topic, edited by a person, then Copy and open on Google. `app/src/dunkin/reviews/google.ts` is the one place for posting straight to Google, and says what that takes. It is not connected.
+- **Checks**: `node app/test/reviews.test.ts`, `deno test --allow-env supabase/functions/reviews-pull/index.test.ts`, and `supabase/checks/reviews.sql` (one transaction, rolled back).
+
 ## Jan 1, 2027: Donuts > Money back (branch `moneyback`, live, both database files applied)
 
 - What is left each day by store and weekday, what bags of it sold on Too Good To Go could bring, the stores to try first, a bag count and listing words for tonight, and a record typed in by hand (starts empty). Page `app/src/dunkin/pages/MoneyBack.tsx`, arithmetic `app/src/dunkin/moneyback.ts`.
