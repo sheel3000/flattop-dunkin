@@ -5,6 +5,7 @@ create table if not exists public.orc_night_state (
   id int primary key default 1 check (id = 1),                      -- one row
   busy_until timestamptz, busy_by text,                              -- the lock: set by site-look for every Oracle request, frees itself when the time is up
   signed_in_at timestamptz,                                          -- the last REAL sign-in through Kernel
+  sign_in_asked timestamptz[] not null default '{}',                 -- every time a sign-in was handed out (success or not), last 30 minutes
   stopped boolean not null default false, stop_reason text, stopped_at timestamptz,   -- set at the first sign of trouble; only a person clears it
   last_ok_day date, last_ok_at timestamptz, updated_at timestamptz not null default now());
 insert into public.orc_night_state (id) values (1) on conflict (id) do nothing;
@@ -58,7 +59,7 @@ revoke all on function public.orc_night_plan(date) from public, anon, authentica
 -- What to do now. {do: 'nothing', why} | {do: 'wait', seconds} | {do: 'sign_in'} | {do: 'look', day, seq, name, body}
 -- p_force = a person runs it by hand outside the morning hours.
 create or replace function public.orc_night_next(p_force boolean default false) returns jsonb language plpgsql security definer set search_path to 'public' as $$
-declare s orc_night_state; st orc_night_step; age numeric; h int := extract(hour from now() at time zone 'America/Chicago');
+declare s orc_night_state; st orc_night_step; age numeric; h int := extract(hour from now() at time zone 'America/Chicago'); recent timestamptz[];
 begin
   select * into s from orc_night_state where id = 1 for update;
   if s.stopped then return jsonb_build_object('do', 'nothing', 'why', 'stopped: ' || coalesce(s.stop_reason, '')); end if;
@@ -74,7 +75,20 @@ begin
     return jsonb_build_object('do', 'nothing', 'why', 'nothing left to read');
   end if;
   age := extract(epoch from now() - s.signed_in_at);
-  if s.signed_in_at is null or age >= 960 then return jsonb_build_object('do', 'sign_in'); end if;
+  if s.signed_in_at is null or age >= 960 then
+    -- The two sign-in limits, whatever led here (a failed look never leads here: it does not touch signed_in_at):
+    -- never inside 16 minutes of the last sign-in asked, and never a third within 30 minutes. The second one stops the night.
+    recent := array(select t from unnest(s.sign_in_asked) t where t > now() - interval '30 minutes');
+    if exists (select 1 from unnest(recent) t where t > now() - interval '16 minutes') then
+      return jsonb_build_object('do', 'wait', 'seconds', 60, 'why', 'a sign-in was asked less than 16 minutes ago');
+    end if;
+    if coalesce(array_length(recent, 1), 0) >= 2 then
+      update orc_night_state set stopped = true, stop_reason = 'a third sign-in within 30 minutes was wanted', stopped_at = now(), updated_at = now() where id = 1;
+      return jsonb_build_object('do', 'nothing', 'why', 'stopped: a third sign-in within 30 minutes was wanted');
+    end if;
+    update orc_night_state set sign_in_asked = recent || now(), updated_at = now() where id = 1;
+    return jsonb_build_object('do', 'sign_in');
+  end if;
   if age > 700 then return jsonb_build_object('do', 'wait', 'seconds', ceil(960 - age)); end if;      -- the old session is about to end: no look now, no sign-in yet
   update orc_night_step set state = 'doing', tries = tries + 1, started_at = now() where day = st.day and seq = st.seq;
   return jsonb_build_object('do', 'look', 'day', st.day, 'seq', st.seq, 'name', st.name, 'body', st.body);
