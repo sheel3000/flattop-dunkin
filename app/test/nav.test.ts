@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { GROUPS, find, moved, placeOf, setPages, tabsOf } from "../src/dunkin/nav.ts";
+import { REVIEWS, WAS } from "./nav.addresses.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../.."), SRC = path.join(ROOT, "app/src"), bad: string[] = []; let n = 0;
 const ok = (is: boolean, t: string) => { n++; if (!is) bad.push(t); };
@@ -10,20 +11,7 @@ const files = (d: string, end: RegExp): string[] => fs.readdirSync(d, { withFile
 const app = fs.readFileSync(path.join(SRC, "App.tsx"), "utf8"), PAGES = Array.from(new Set([...app.matchAll(/\bP\.([a-z]+) = /g)].map((m) => m[1]).concat([.../const P: Record[^=]*= \{([^}]*)\}/.exec(app)![1].matchAll(/([a-z]+):/g)].map((m) => m[1]))));
 setPages(PAGES);
 
-/** Where each old address lands: group > tab > part. A store or a finding sits in its group with no tab picked */
-const WAS: Record<string, string> = {
-  "home": "Home > Overview", "home/worth": "Home > Worth a look", "home/ranks": "Home > Ranks", "home/food": "Buying > Food cost",
-  "money": "Find money > Findings", "money/labor": "Find money", "today": "Today > The day", "today/counter": "Today > The counter", "today/sofar": "Today > Today so far", "sales": "Today > The day",
-  "stores": "Stores > Table", "stores/table": "Stores > Table", "stores/days": "Stores > Over time", "stores/compare": "Stores > Compare", "stores/years": "Stores > Years", "stores/order": "Sales > How people order", "stores/100001": "Stores", "store/100001": "Stores",
-  "labor": "Labor > This week", "labor/week": "Labor > This week", "labor/overtime": "Labor > Overtime", "labor/hours": "Labor > Busy hours", "schedule": "Labor > Schedule", "schedule/100001_2030-01-06": "Labor > Schedule",
-  "items": "Sales > Items > Items", "items/items": "Sales > Items > Items", "items/menu": "Sales > Items > Menu items today", "items/categories": "Sales > Items > Categories", "items/paid": "Sales > How it was paid", "items/offers": "Sales > Offers",
-  "delivery": "Sales > Delivery apps > App sales", "delivery/keeps": "Sales > Delivery apps > What you keep", "delivery/quality": "Guests > Food quality signs",
-  "orders": "Buying > Orders", "stock": "Buying > Stock > Book stock", "stock/running": "Buying > Stock > Running stock", "stock/products": "Buying > Stock > Running stock", "stock/stores": "Buying > Stock > Running stock",
-  "prices": "Buying > Prices > Price changes", "dcp": "Buying > National DCP > Invoices", "dcp/open": "Buying > National DCP > Still open", "dcp/bought": "Buying > National DCP > One store", "dcp/prices": "Buying > Prices > Price list", "dcp/moves": "Buying > Prices > Price changes",
-  "donuts": "Donuts > Overview > All days", "donuts/day": "Donuts > Overview > One day", "donuts/stores": "Donuts > Overview > By store", "donuts/rung": "Donuts > Delivered and rung up", "donuts/products": "Donuts > Prices and fees > Products and fees", "donuts/prices": "Donuts > Prices and fees > Prices by month", "donuts/back": "Donuts > Money back",
-  "data": "Settings > Data", "emails": "Settings > Emails", "settings": "Settings > Accounts > People", "settings/people": "Settings > Accounts > People", "settings/account": "Settings > Accounts > Your account",
-};
-if (PAGES.includes("reviews")) Object.assign(WAS, { "reviews": "Guests > Reviews", "reviews/inbox": "Guests > To answer", "reviews/stores": "Guests > By store", "reviews/topics": "Guests > Topics", "reviews/100001": "Guests" });
+if (PAGES.includes("reviews")) Object.assign(WAS, REVIEWS);
 const land = (a: string) => { const [p, ...r] = a.split("/"), [page, sub] = moved(p, r.join("/")), x = placeOf(page, sub, page === "money" ? !!sub : /^\d{6}$/.test(sub)); return { page, sub, x, t: [x.g.l, x.tab?.l, x.tab && x.tab.parts.length > 1 ? x.part!.l : ""].filter(Boolean).join(" > ") }; };
 for (const [a, want] of Object.entries(WAS)) { const g = land(a); ok(g.t === want, "#/" + a + " lands on " + g.t + ", not " + want); ok(PAGES.includes(g.page), "#/" + a + " asks for a page App.tsx doesn't have: " + g.page); }
 

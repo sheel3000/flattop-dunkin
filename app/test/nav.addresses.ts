@@ -1,0 +1,16 @@
+// Every address the dashboard has had, and where it lands now. Read by nav.test.ts (the source) and nav.draw.ts (the built app).
+/** Where each old address lands: group > tab > part. A store or a finding sits in its group with no tab picked */
+export const WAS: Record<string, string> = {
+  "home": "Home > Overview", "home/worth": "Home > Worth a look", "home/ranks": "Home > Ranks", "home/food": "Buying > Food cost",
+  "money": "Find money > Findings", "money/labor": "Find money", "money/questions": "Find money > Questions", "today": "Today > The day", "today/counter": "Today > The counter", "today/sofar": "Today > Today so far", "sales": "Today > The day",
+  "stores": "Stores > Table", "stores/table": "Stores > Table", "stores/days": "Stores > Over time", "stores/compare": "Stores > Compare", "stores/years": "Stores > Years", "stores/order": "Sales > How people order", "stores/100001": "Stores", "store/100001": "Stores",
+  "labor": "Labor > This week", "labor/week": "Labor > This week", "labor/overtime": "Labor > Overtime", "labor/hours": "Labor > Busy hours", "schedule": "Labor > Schedule", "schedule/100001_2030-01-06": "Labor > Schedule",
+  "items": "Sales > Items > Items", "items/items": "Sales > Items > Items", "items/menu": "Sales > Items > Menu items today", "items/categories": "Sales > Items > Categories", "items/paid": "Sales > How it was paid", "items/offers": "Sales > Offers",
+  "delivery": "Sales > Delivery apps > App sales", "delivery/keeps": "Sales > Delivery apps > What you keep", "delivery/quality": "Guests > Food quality signs",
+  "orders": "Buying > Orders", "stock": "Buying > Stock > Book stock", "stock/running": "Buying > Stock > Running stock", "stock/products": "Buying > Stock > Running stock", "stock/stores": "Buying > Stock > Running stock",
+  "prices": "Buying > Prices > Price changes", "dcp": "Buying > National DCP > Invoices", "dcp/open": "Buying > National DCP > Still open", "dcp/bought": "Buying > National DCP > One store", "dcp/prices": "Buying > Prices > Price list", "dcp/moves": "Buying > Prices > Price changes",
+  "donuts": "Donuts > Overview > All days", "donuts/day": "Donuts > Overview > One day", "donuts/stores": "Donuts > Overview > By store", "donuts/rung": "Donuts > Delivered and rung up", "donuts/products": "Donuts > Prices and fees > Products and fees", "donuts/prices": "Donuts > Prices and fees > Prices by month", "donuts/back": "Donuts > Money back",
+  "data": "Settings > Data", "emails": "Settings > Emails", "settings": "Settings > Accounts > People", "settings/people": "Settings > Accounts > People", "settings/account": "Settings > Accounts > Your account",
+};
+/** Once the Google reviews page is in App.tsx */
+export const REVIEWS: Record<string, string> = { "reviews": "Guests > Reviews", "reviews/inbox": "Guests > To answer", "reviews/stores": "Guests > By store", "reviews/topics": "Guests > Topics", "reviews/100001": "Guests" };

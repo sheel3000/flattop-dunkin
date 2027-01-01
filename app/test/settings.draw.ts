@@ -151,7 +151,7 @@ async function owner(look: Look) {
   await btn("Close").click();
 
   // your own account
-  await page.locator("nav[aria-label=Sections]").getByRole("button", { name: "Account" }).click(); await o.has("Change password");
+  await page.locator("#main nav").getByRole("button", { name: "Your account" }).click(); await o.has("Change password");
   text = await o.shot("12-account-owner"); for (const t of ["person.a@example.test", "Owner: sees every store, manages people and emails", "Sign out", look.dark ? "Light mode" : "Dark mode"]) assert.ok(text.includes(t), "account: " + t);
   await page.getByText("Change password").click(); await o.has("Type it again");
   await page.locator("input[type=password]").nth(0).fill("Made-Up-Pass-123"); await page.locator("input[type=password]").nth(1).fill("Made-Up-Pass-124"); await page.locator("[role=dialog]").getByRole("button", { name: "Change password" }).click();
@@ -202,7 +202,7 @@ async function states(look: Look) {
 
   // where Settings sits: the bottom of the sidebar, and in More on a phone
   o = await open(look); await o.has("3 people with access");
-  if (look.phone) { await btn(o.page, "More").click(); await sleep(300); const tiles = await o.page.locator("[role=dialog] button").allInnerTexts(); assert.ok(tiles.some((t: string) => t.trim() === "Settings"), "Settings is in More"); await o.shot("40-more"); }
+  if (look.phone) { await btn(o.page, "More").click(); await sleep(300); const tiles = await o.page.locator("[role=dialog] button").allInnerTexts(); assert.ok(tiles.some((t: string) => t.trim() === "Accounts"), "Settings > Accounts is in More"); await o.shot("40-more"); }
   else { const side = (await o.page.locator("aside button").allInnerTexts()).map((t: string) => t.trim()), at = side.indexOf("Settings"); assert.ok(at > side.indexOf("Data") && at === side.length - 2, "Settings is the last page in the sidebar, above the account menu"); assert.equal(await o.page.locator("aside button[aria-current=page]").innerText(), "Settings"); }
   await o.ctx.close();
 }
