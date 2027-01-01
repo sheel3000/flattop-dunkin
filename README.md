@@ -536,3 +536,13 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Labor over time**: hours, cost and overtime for a group are per store a day, last year at the same stores on matching days (`same` in `dunkin_labor_time`). The shares and rates under the chart are still every store then open; the tiles' arrows are the same stores.
 - **Sales per store per day** (Month by month) is the same stores in both years. On "Same dates" it is every store then open, and its "i" gives the latest month both ways.
 - Migrations `20270102060000` to `20270102061500`, applied. Checks: `app/test/samestores.test.ts`, `app/test/samestores.draw.ts`.
+
+## Jan 1, 2027: Streaks (branch `streaks`, both database files applied)
+
+- **Where**: a card on Home, **Stores > Streaks** (`#/stores/streaks`, the fifth and last tab Stores can take), a strip of 52 week boxes on each store's page, and a line in Worth a look when stores are down 4 weeks or more. Screens: `streakparts.tsx`, `pages/Streaks.tsx`. Words and lists: `streaks.ts`.
+- **The rules are in the database file** `20270102100000_comp_streaks.sql`, and nowhere else. `comp_periods('week' | 'month', from, to, store)` is every store's change on a year ago: use it, don't copy it. Weeks go 364 days back, months by the same dates (equal to `dunkin_years` to the cent for all 12 months of 2026).
+- **Flat** is within 0.5%. It neither adds to a streak nor ends one. At 0%, 0.5% and 1% the stores slipping on Dec 27 were 22, 21 and 21; at 1%, 12 of the group's own 49 weeks would have gone blank.
+- **Holidays** go by the week. In the week in both years (Thanksgiving, July 4, Christmas and New Year's in 2026): the week counts and is marked. In only one (Easter: the weeks of Mar 30 and Apr 13, 2026): shown striped and held out, so it neither makes nor breaks a streak. The week still going is shown as an outline and never counts.
+- **Kept** in `kept_answers` (`comp_streaks`) by the timer `kept-streaks`, 7:47 AM Central all year. By hand, after a load of older sales: `select public.keep_streaks();` (about a second). A day further back than the latest is worked out when asked, in under a second.
+- The note "Sales dropped after a store opened 1.8 miles away" comes from Find money's own answer (`opened`). It says what came first, not what caused it.
+- Checks: `node app/test/streaks.test.ts` (rules, made-up stores) and `app/test/streaks.draw.ts` (pictures, 52 boxes, a tap on a week; saved answers stay outside the repo).
