@@ -11,10 +11,10 @@ import { H, R, S, STATE, go, scoped, set, setDark, signOut, states, useS, where 
 import { StorePeek } from "@/dunkin/parts";
 
 type P = { k: string; l: string; i: IconName };
-export const NAV: P[] = [{ k: "today", l: "Today", i: "home" }, { k: "stores", l: "Stores", i: "store" }, { k: "labor", l: "Labor", i: "clock" }, { k: "items", l: "Items", i: "chart-capsule" }, { k: "orders", l: "Orders", i: "truck" }, { k: "stock", l: "Stock", i: "layers" }, { k: "dcp", l: "National DCP", i: "invoice-add" }];
+export const NAV: P[] = [{ k: "today", l: "Today", i: "home" }, { k: "stores", l: "Stores", i: "store" }, { k: "labor", l: "Labor", i: "clock" }, { k: "items", l: "Items", i: "chart-capsule" }, { k: "orders", l: "Orders", i: "truck" }, { k: "stock", l: "Stock", i: "layers" }, { k: "dcp", l: "National DCP", i: "invoice-add" }, { k: "donuts", l: "Donuts", i: "chef-hat" }];
 const DATA: P = { k: "data", l: "Data", i: "folder" }, ALL = NAV.concat([DATA]), TABS = ["today", "stores", "labor", "items"];
 /** Which pages read one day. The day sits in the top bar, on a phone where the logo is on other pages */
-const byDay = (p: string) => (p === "today" && S.sub !== "sofar") || p === "stores" || p === "labor" || p === "items";
+const byDay = (p: string) => (p === "today" && S.sub !== "sofar") || p === "stores" || p === "labor" || (p === "items" && (!S.sub || S.sub === "items"));
 /** All stores, or one state. Every page then adds up only those stores */
 function ViewAs({ className }: { className?: string }) {
   useS(); const o = states(); if (o.length < 2) return null;

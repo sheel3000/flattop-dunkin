@@ -9,7 +9,9 @@ type Mix = { day: string | null; stores: number | null; payments?: Line[]; sales
 const sum = (l: Line[]) => l.reduce((t, x) => t + Number(x.amount || 0), 0), share = (v: number, t: number) => (t > 0 ? ((100 * v) / t).toFixed(1) + "%" : "Not in");
 const isApp = (n: string) => /doordash|uber|grub/i.test(n), isGift = (n: string) => /gift card/i.test(n), isCard = (n: string) => /visa|mastercard|discover|amex|credit card/i.test(n);
 const cat = (n: string) => { const m = /^Sales\s+(DD|BR)\s+(.+)$/.exec(n); return m ? { n: m[2], br: m[1] === "BR" } : { n: n.replace(/^Sales\s+/, ""), br: false }; };
-function Scope({ d }: { d: Mix }) { return <>{d.day && d.day !== S.day ? <Note>This is on file for {wd(d.day, "long")}, {md(d.day)} only, so it doesn't follow the day picker.</Note> : null}{S.scope.type === "all" ? null : <Note>All stores together: Crunchtime's account lines aren't split by state here yet.</Note>}</>; }
+function Scope({ d }: { d: Mix }) { void d; return S.scope.type === "all" ? null : <Note>All stores together: Crunchtime's account lines aren't split by state here yet.</Note>; }
+/** The one day these account lines are on file for */
+export function useMixDay(on: boolean): string | null { const { d } = useAsk<Mix>("dunkin_more", on ? { p_what: "mix" } : null); return d?.day || null; }
 export function Categories() {
   const { d, err, again } = useAsk<Mix>("dunkin_more", { p_what: "mix" }); if (!d) return <Pending err={err} again={again} />;
   const L = (d.sales || []).map((x) => ({ ...x, c: cat(x.name) })).sort((a, b) => b.amount - a.amount), T = sum(L), br = sum(L.filter((x) => x.c.br)), disc = d.discounts || [];

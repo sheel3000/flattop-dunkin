@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { k } from "@/lib/format";
+import { soft } from "@/components/ui/chart-kit";
+import { Input } from "@/components/ui/input";
 import { BLUE } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import { H, S, addD, agg, cents, chg, go, hrs, ids, md, monday, money, num, p1, range, scoped, set, useAsk, useS, versus, wd, where, type Agg } from "@/dunkin/core";
@@ -20,6 +22,17 @@ export const Stats = ({ items }: { items: [string, React.ReactNode, React.ReactN
 export const Note = ({ children }: { children: React.ReactNode }) => <p className="flex gap-2.5 rounded-xl bg-fu-track px-4 py-3 text-[15px] leading-snug text-fu-body"><Icon name="info" size={19} className="mt-px shrink-0 text-muted-foreground" /><span>{children}</span></p>;
 /** Up or down on the week before. Gray on purpose: nothing is judged until targets are set */
 export const Move = ({ v, t, className }: { v: number | null | undefined; t?: string; className?: string }) => (v == null ? null : <span className={cn("inline-flex h-6 items-center gap-1 whitespace-nowrap text-[14px] font-medium tabular-nums text-fu-body", className)}>{Math.abs(v) < 0.05 ? null : <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" className={v < 0 ? "rotate-180" : ""}><path d="M4 1.2 L7.2 6.4 H0.8 Z" fill="currentColor" /></svg>}{t || chg(v)}</span>);
+
+/** A gray tag on a card that doesn't move with the day picker, saying what it does show */
+export const Only = ({ t }: { t: string }) => <span className="inline-flex min-h-6 items-center gap-1.5 rounded-full bg-fu-track px-2.5 py-0.5 text-[13px] font-medium leading-tight text-fu-body"><Icon name="calendar" size={13} className="shrink-0 text-muted-foreground" />{t}</span>;
+/** A source that isn't in the database yet, or came back with nothing. No numbers are made up to fill it */
+export const NotLoaded = ({ title, what }: { title: string; what: string }) => <Card title={title}><div className="flex flex-col items-center gap-1.5 py-8 text-center"><p className="text-[15px] font-medium text-foreground">Not loaded yet</p><p className="max-w-[440px] text-[14px] leading-snug text-muted-foreground">{what}</p></div></Card>;
+/** What a one-color heat map's shades mean */
+export const Shade = ({ lo = "Less", hi = "More" }: { lo?: string; hi?: string }) => <span className="inline-flex items-center gap-2 text-[14px] text-muted-foreground">{lo}<span className="flex gap-[3px]" aria-hidden="true">{[0.12, 0.34, 0.56, 0.78, 1].map((a) => <i key={a} className="h-3 w-4 rounded-[3px]" style={{ background: soft(BLUE, 1 - a * 0.9) }} />)}</span>{hi}</span>;
+/** Where a value sits between the smallest and the biggest, as the heat map wants it: always the one color */
+export const shade = (v: number | null | undefined, lo: number, hi: number) => (v == null ? 0 : -(0.12 + 0.88 * (hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : 1)));
+/** "$7.5K" without the dollar sign, so it fits a small box */
+export const tiny = (v: number) => (Math.abs(v) >= 99500 ? Math.round(v / 1000) + "K" : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + "K" : String(Math.round(v)));
 
 export type RankRow = { k: string; name: string; sub?: string; t: string; v: number | null; store?: string; run?: () => void };
 /** A ranked list: name, number, and a bar underneath to compare by. Ten rows, then all of them on a tap */
@@ -82,7 +95,23 @@ export function StorePeek() {
     <Part t={"Sales, " + wd(S.day, "long") + " " + md(S.day)}>{a.days && a.stores ? <><Stat l="Net sales" v={money(a.net)} d={g == null ? undefined : <Move className="h-auto whitespace-normal" v={g} t={chg(g) + " on " + wd(S.day) + " before"} />} /><Stat l="Week to date" v={money(wk.net)} d={"since " + wd(monday(S.day)) + " " + md(monday(S.day))} />{a.tx != null ? <><Stat l="Checks" v={num(a.tx)} /><Stat l="Average check" v={cents(a.ticket)} /></> : null}<Stat l="Comps and discounts" v={money(a.comps)} /><Stat l="Voids" v={money(Math.abs(a.voids))} d={num(a.voidN) + (a.voidN === 1 ? " void" : " voids")} /></> : <Line t="No sales in Crunchtime for this day" />}</Part>
     <section><h3 className="mb-2 text-[15px] font-medium text-foreground">Last 7 days</h3><Columns height={150} name="Net sales" values={false} fmt={k} sel={6} data={ds.map((d) => ({ l: wd(d).slice(0, 2), t: wd(d) + ", " + md(d), v: (H.sales[d]?.[s.code] || [0])[0], f: H.sales[d]?.[s.code] ? money(H.sales[d][s.code][0]) : "Nothing on file" }))} /></section>
     <Part t="Labor">{a.hours != null && a.laborStores ? <><Stat l="Labor of net sales" v={p1(a.pct)} d="Shown, not judged" /><Stat l="Labor dollars" v={money(a.cost)} /><Stat l="Hours worked" v={hrs(a.hours)} d={num(a.people) + (a.people === 1 ? " person" : " people")} /><Stat l="Overtime hours" v={hrs(a.ot)} /></> : <Line t="No clock-ins on file for this day" />}</Part>
-    <Part t="Stock on hand">{stk === undefined ? <Line t={st.err || "Loading"} /> : stk ? <><Stat l="On hand" v={money(stk.value)} d="Running stock, not a count" /><Stat l="Products in stock" v={num(stk.products)} /></> : <Line t="No stock on file" />}</Part>
-    <Part t="Orders">{ord === undefined ? <Line t={od.err || "Loading"} /> : ord ? <><Stat l="Orders" v={num(ord.orders)} /><Stat l="Order dollars" v={money(ord.total)} /></> : <Line t="No orders on file" />}</Part>
+    <Part t="Stock on hand, as of the last read">{stk === undefined ? <Line t={st.err || "Loading"} /> : stk ? <><Stat l="On hand" v={money(stk.value)} d="Running stock, not a count" /><Stat l="Products in stock" v={num(stk.products)} /></> : <Line t="No stock on file" />}</Part>
+    <Part t="Orders on file, all days">{ord === undefined ? <Line t={od.err || "Loading"} /> : ord ? <><Stat l="Orders" v={num(ord.orders)} /><Stat l="Order dollars" v={money(ord.total)} /></> : <Line t="No orders on file" />}</Part>
   </Drawer>;
 }
+
+// ---- a plain table that sorts: a name on the left, numbers on the right, fewer columns on a phone
+export type TC<R> = { k: string; l: string; /** a shorter heading for a phone */ s?: string; get: (r: R) => number | null; fmt: (v: number, r: R) => React.ReactNode; /** shown on a phone too */ phone?: boolean };
+export function SortTable<R>({ rows, cols, id, name, sub, nameL = "Item", first, show = 40, onPick, word = "rows", total }: { rows: R[]; cols: TC<R>[]; id: (r: R) => string; name: (r: R) => string; sub?: (r: R) => string; nameL?: string; first: string; show?: number; onPick?: (r: R) => void; word?: string; total?: R }) {
+  const [by, setBy] = React.useState<{ k: string; d: 1 | -1 }>({ k: first, d: first === "name" ? 1 : -1 }), [n, setN] = React.useState(show), col = cols.find((c) => c.k === by.k), val = (r: R) => (by.k === "name" || !col ? name(r) : col.get(r));
+  const sorted = rows.slice().sort((a, b) => { const p = val(a), q = val(b); return p == null ? (q == null ? 0 : 1) : q == null ? -1 : (typeof p === "string" ? p.localeCompare(q as string) : p - (q as number)) * by.d; }), list = sorted.slice(0, n), cell = (c: TC<R>, r: R) => { const v = c.get(r); return v == null ? "–" : c.fmt(v, r); };
+  const Th = ({ k, l, s, c }: { k: string; l: string; s?: string; c?: string }) => { const is = by.k === k; return <th scope="col" aria-sort={is ? (by.d < 0 ? "descending" : "ascending") : undefined} className={cn("px-1.5 py-0 font-medium sm:px-2", k === "name" ? "pl-4 text-left sm:pl-5" : "text-right last:pr-4 sm:last:pr-5", c)}><button type="button" onClick={() => setBy({ k, d: is ? (-by.d as 1 | -1) : k === "name" ? 1 : -1 })} className={cn("inline-flex min-h-11 items-center gap-0.5 leading-tight hover:text-foreground", k === "name" ? "text-left" : "text-right", is && "text-foreground")}>{is ? <Icon name="chevron-down" size={13} className={cn("shrink-0", by.d > 0 && "rotate-180")} /> : null}<span className="sm:hidden">{s || l}</span><span className="max-sm:hidden">{l}</span></button></th>; };
+  const lastPhone = cols.filter((c) => c.phone).pop(), hide = (c: TC<R>) => (c.phone ? (c === lastPhone ? "max-sm:pr-4" : "") : "max-sm:hidden");
+  return <><div className="sm:overflow-x-auto"><table className="w-full text-[15px] max-[23.4rem]:text-[13px]"><thead className="border-y border-border bg-fu-sunken text-[14px] text-muted-foreground"><tr><Th k="name" l={nameL} />{cols.map((c) => <Th key={c.k} k={c.k} l={c.l} s={c.s} c={hide(c)} />)}</tr></thead>
+    <tbody>{list.map((r) => <tr key={id(r)} onClick={onPick ? () => onPick(r) : undefined} className={cn("border-b border-border text-foreground last:border-b-0", onPick && "cursor-pointer hover:bg-fu-sunken")}><td className="py-2.5 pl-4 pr-1 sm:pl-5"><span className="block font-medium leading-tight [overflow-wrap:anywhere]">{name(r)}</span>{sub ? <span className="block text-[13px] leading-tight text-muted-foreground [overflow-wrap:anywhere]">{sub(r)}</span> : null}</td>{cols.map((c) => <td key={c.k} className={cn("whitespace-nowrap px-1.5 text-right tabular-nums last:pr-4 sm:px-2 sm:last:pr-5", hide(c))}>{cell(c, r)}</td>)}</tr>)}</tbody>
+    {total ? <tfoot><tr className="border-t border-border bg-fu-sunken font-medium text-foreground"><td className="py-2.5 pl-4 pr-1 sm:pl-5">{name(total)}</td>{cols.map((c) => <td key={c.k} className={cn("whitespace-nowrap px-1.5 text-right tabular-nums last:pr-4 sm:px-2 sm:last:pr-5", hide(c))}>{cell(c, total)}</td>)}</tr></tfoot> : null}</table></div>
+    {!sorted.length ? <p className="border-t border-border px-5 py-10 text-center text-[15px] text-muted-foreground">Nothing matches that</p> : null}
+    {sorted.length > show ? <button type="button" onClick={() => setN(n >= sorted.length ? show : n + 200)} className="h-12 w-full border-t border-border px-4 text-left text-[15px] font-medium text-muted-foreground hover:text-foreground sm:px-5">{n >= sorted.length ? "Show fewer" : "Show more of " + sorted.length + " " + word}</button> : null}</>;
+}
+/** The box to type in above a list */
+export const Find = ({ v, on, t }: { v: string; on: (v: string) => void; t: string }) => <Input value={v} onChange={(e) => on(e.target.value)} placeholder={t} aria-label={t} className="h-10 max-w-[420px]" />;

@@ -6,13 +6,14 @@ import { SignIn, Splash } from "@/dunkin/SignIn";
 import { Today } from "@/dunkin/pages/Today";
 import { Stores } from "@/dunkin/pages/Stores";
 import { Dcp } from "@/dunkin/pages/Dcp";
+import { Donuts } from "@/dunkin/pages/Donuts";
 import { Items } from "@/dunkin/pages/Items";
 import { Labor } from "@/dunkin/pages/Labor";
 import { Stock } from "@/dunkin/pages/Stock";
 import { Orders } from "@/dunkin/pages/Orders";
 import { Data } from "@/dunkin/pages/Data";
 
-const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, dcp: Dcp, items: Items, labor: Labor, stock: Stock, orders: Orders, data: Data };
+const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, dcp: Dcp, donuts: Donuts, items: Items, labor: Labor, stock: Stock, orders: Orders, data: Data };
 boot();
 class Guard extends React.Component<{ children: React.ReactNode }, { e: any }> {
   state = { e: null as any };

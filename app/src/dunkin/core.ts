@@ -83,7 +83,8 @@ let got: Record<string, any> = {}, bad: Record<string, string> = {}, sent: Recor
 /** One read per question, the first time it is on screen. The answer is kept for the visit */
 function fetchOnce(key: string, fn: string, args: Record<string, any>) {
   if (sent[key] || !R.over?.allowed) return; sent[key] = true; R.busy++; delete bad[key]; notify();
-  const fail = () => { bad[key] = "Couldn't load this. Try again in a minute."; };
+  // a read that failed may be asked again after a while, so a source that lands later fills in without a reload
+  const fail = () => { bad[key] = "Couldn't load this. Try again in a minute."; setTimeout(() => { if (bad[key]) sent[key] = false; }, 45000); };
   db.rpc(fn, args).then(({ data, error }) => { if (error || !data || (data as any).allowed === false) fail(); else got[key] = data; }, fail).then(() => { R.busy--; notify(); });
 }
 /** Ask the database a question from a page. No args means nothing to ask yet */

@@ -1,11 +1,13 @@
 // Today so far, from single readings of the registers (Oracle MICROS): sales by store, how today was paid (cash included), what sold by major group, and speed of service as Oracle reports it.
 import * as React from "react";
-import { Card } from "@/components/kit";
+import { Trend } from "@/components/charts";
+import { Card, Seg } from "@/components/kit";
+import { k } from "@/lib/format";
 import { Icon } from "@/components/ui/icons";
 import { GREEN } from "@/lib/palette";
 import { cn } from "@/lib/utils";
-import { H, S, cents, count, ids, md, money, num, set, useAsk, wd } from "@/dunkin/core";
-import { None, Note, Oops, Ranked, Stats, Wait } from "@/dunkin/parts";
+import { H, S, cents, count, hrs, ids, md, money, num, set, useAsk, wd } from "@/dunkin/core";
+import { None, NotLoaded, Note, Only, Oops, Ranked, Stats, Wait } from "@/dunkin/parts";
 
 type Live = { day: string | null; read_at: string | null; net: number | null; checks: number | null; by_store?: { code: string; name: string; city: string | null; state: string | null; net: number; checks: number; avg: number | null }[] };
 type Tender = { read_at: string | null; total?: { amount: number; count: number }; tenders?: { name: string; amount: number; count: number }[] };
@@ -47,6 +49,27 @@ function SpeedTable() {
       <tbody>{list.map((r) => <tr key={r.code} onClick={() => { if (H.by[r.code]) set({ peek: r.code }); }} className="cursor-pointer border-b border-border text-foreground last:border-b-0 hover:bg-fu-sunken"><td className="py-2.5 pl-4 pr-1 sm:pl-5"><span className="block font-medium leading-tight [overflow-wrap:anywhere]">{r.short}</span><span className="block truncate text-[13px] leading-tight text-muted-foreground">{[r.city, r.state].filter(Boolean).join(", ")}</span></td><td className="px-2 text-right tabular-nums max-sm:hidden">{money(r.net)}</td><td className="px-1 text-right tabular-nums sm:px-2">{num(r.checks)}</td><td className="px-1 text-right tabular-nums sm:px-2">{n(r.speed)}</td><td className="px-1 pr-4 text-right tabular-nums sm:px-2 sm:pr-5">{n(r.prep)}</td></tr>)}</tbody></table>
       {sorted.length > 12 ? <button type="button" onClick={() => setOpen(!open)} className="h-12 w-full border-t border-border px-4 text-left text-[15px] font-medium text-muted-foreground hover:text-foreground sm:px-5">{open ? "Show fewer" : "Show all " + sorted.length + " stores"}</button> : null}</> : <p className="border-t border-border px-5 py-10 text-center text-[15px] text-muted-foreground">Oracle's speed of service hasn't been read yet today.</p>}</Card>;
 }
+type Orc = { day: string | null; read_at: string | null; types?: { name: string; net: number; checks: number; avg_check: number | null }[]; quarters?: { minutes: number; daypart: string; net: number; checks: number }[]; dayparts?: { name: string; net: number; checks: number }[]; jobs?: { name: string; hours: number; overtime: number }[]; labor?: { hours: number | null; overtime: number | null; pay: number | null; share: number | null } | null };
+const oclock = (m: number, long = true) => { const h = Math.floor(m / 60) % 24, q = m % 60, t = (h % 12 || 12) + (q ? ":" + String(q).padStart(2, "0") : ""); return long ? t + (h < 12 ? " AM" : " PM") : (h % 12 || 12) + (h < 12 ? "a" : "p"); };
+/** Order types, the day by quarter-hour and hours by job: all stores together, from Oracle's daily operations report. Shows "Not loaded yet" until that reading is in the database */
+function DailyOps() {
+  const q = useAsk<Orc>("dunkin_orc", { p_what: "today" }), [m, setM] = React.useState("Sales"), d = q.d;
+  if (!d && !q.err) return <Wait h={300} />;
+  const types = (d?.types || []).filter((x) => Number(x.net) || Number(x.checks)), jobs = (d?.jobs || []).filter((x) => Number(x.hours)), Q0 = (d?.quarters || []).slice().sort((a, b) => a.minutes - b.minutes);
+  if (!d || !d.day || (!types.length && !Q0.length && !jobs.length)) return <NotLoaded title="Order types, the day by quarter-hour, and hours by job" what="These come from Oracle's daily operations report: drive-thru, mobile, eat in and delivery apps; sales and checks every 15 minutes; and hours worked by job. They will show here by themselves once that reading is in the database." />;
+  let a = 0, z = Q0.length - 1; while (a < z && !Number(Q0[a].net) && !Number(Q0[a].checks)) a++; while (z > a && !Number(Q0[z].net) && !Number(Q0[z].checks)) z--;
+  const Q = Q0.slice(a, z + 1), T = types.reduce((t, x) => t + Number(x.net || 0), 0), step = innerWidth < 640 ? 180 : innerWidth < 1100 ? 120 : 60, names = Q.map((x, i) => (x.minutes % step === 0 ? i : -1)).filter((i) => i >= 0), parts = (d.dayparts || []).filter((x) => Number(x.net) || Number(x.checks)), L = d.labor, tag = <Only t={"Only has " + wd(d.day) + ", " + md(d.day)} />, read = "Read from Oracle at " + clock(d.read_at);
+  return <>
+    {types.length ? <Card title="How orders came in today" right={tag} sub={"Net sales by order type, all stores together. " + read} info={["Oracle calls these order types: drive-thru, mobile, eat in, the delivery apps and so on, as each store's registers ring them.", "Share is of the net sales across these types. Average check is net sales for each check.", "All stores together: this reading isn't split by store."]}><Ranked wide first={8} word="order types" rows={types.map((x) => ({ k: x.name, name: x.name.replace(/:\s*/, ": "), sub: [share(x.net, T) + " of net sales", count(x.checks, "check"), x.avg_check != null ? cents(x.avg_check) + " average check" : ""].filter(Boolean).join(", "), t: money(x.net), v: x.net }))} /></Card> : null}
+    {Q.length > 2 ? <Card title="Through the day" right={<><Seg o={["Sales", "Checks"]} v={m} on={setM} />{tag}</>} sub={"Every 15 minutes, all stores together. " + read}>
+      <Trend height={innerWidth < 640 ? 220 : 260} fmt={m === "Sales" ? k : (v) => num(v)} exact={m === "Sales" ? money : (v) => num(v)} names={names} labels={Q.map((x) => oclock(x.minutes, false))} titles={Q.map((x) => oclock(x.minutes) + " to " + oclock(x.minutes + 15) + (x.daypart ? ", " + x.daypart : ""))} series={[{ n: m === "Sales" ? "Net sales" : "Checks", v: Q.map((x) => Number(m === "Sales" ? x.net : x.checks) || 0), area: true }]} />
+      {parts.length ? <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 md:grid-cols-4">{parts.map((x) => <div key={x.name} className="min-w-0 rounded-[12px] bg-fu-track px-3 py-2.5"><p className="truncate text-[14px] text-muted-foreground">{x.name}</p><p className="text-[17px] font-medium leading-tight tracking-[-0.02em] tabular-nums text-foreground">{money(x.net)}</p><p className="text-[14px] text-muted-foreground">{count(x.checks, "check")}</p></div>)}</div> : null}</Card> : null}
+    {jobs.length || L ? <Card title="Hours by job today" right={tag} sub={"Hours clocked so far by job, all stores together. Totals only: no names. " + read}>
+      {L ? <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">{([["Hours so far", L.hours == null ? "Not in" : num(L.hours)], ["Overtime hours", L.overtime == null ? "Not in" : hrs(L.overtime)], ["Labor pay so far", L.pay == null ? "Not in" : money(L.pay)], ["Labor of net sales", L.share == null ? "Not in" : L.share + "%"]] as [string, string][]).map(([l, v]) => <div key={l} className="min-w-0 rounded-[12px] bg-fu-track px-3 py-2.5"><p className="text-[14px] text-muted-foreground">{l}</p><p className="text-[21px] font-medium leading-tight tracking-[-0.025em] tabular-nums text-foreground">{v}</p></div>)}</div> : null}
+      <Ranked wide first={8} color="var(--fu-normal)" word="jobs" empty="No hours by job in this reading." rows={jobs.map((x) => ({ k: x.name, name: x.name, sub: Number(x.overtime) ? hrs(x.overtime) + " of them overtime" : "no overtime", t: num(x.hours) + " hrs", v: x.hours }))} />
+      <p className="pt-2 text-[14px] text-muted-foreground">Shown, not judged: no labor targets are set. Oracle gives pay for all jobs together, not by job.</p></Card> : null}
+  </>;
+}
 /** The whole "Today so far" tab */
 export function SoFarPage() {
   const { d, err, again } = useAsk<Live>("dunkin_more", { p_what: "live" }), on = new Set(ids()), all = S.scope.type === "all";
@@ -57,6 +80,7 @@ export function SoFarPage() {
     <Stats items={[["Net sales so far", money(net), wd(d.day, "long") + ", " + md(d.day)], ["Checks", num(tx)], ["Average check", tx ? cents(net / tx) : "Not in"], ["Stores with sales", rows.length + " of " + on.size]]} />
     <Note>Each part of this page is one reading of the registers (Oracle MICROS), with its time shown. It is not a running count: it stays as it is until the next read. Sales by store were read at {clock(d.read_at)}.</Note>
     <AllOnly />
+    <DailyOps />
     <Paid />
     <Sold />
     <Card title="Sales so far by store" sub={"Read from Oracle at " + clock(d.read_at)}><Ranked wide first={10} word="stores" rows={rows.map((r) => ({ k: r.code, name: H.by[r.code] ? H.by[r.code].short : r.name, sub: [[r.city, r.state].filter(Boolean).join(", "), count(r.checks, "check"), r.avg != null ? cents(r.avg) + " average" : ""].filter(Boolean).join(", "), t: money(r.net), v: r.net, store: H.by[r.code] ? r.code : undefined }))} /></Card>
