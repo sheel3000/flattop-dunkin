@@ -15,12 +15,18 @@ import { open } from "@/dunkin/pages/Today";
 import { Years } from "@/dunkin/pages/Years";
 import { OrderTab } from "@/dunkin/pages/Order";
 import { MonthsView } from "@/dunkin/pages/Months";
+import { WideTable } from "@/dunkin/pages/StoresWide";
 
 const TABS = [{ k: "table", l: "Table" }, { k: "days", l: "Over time" }, { k: "compare", l: "Compare" }, { k: "order", l: "How people order" }, { k: "years", l: "Years" }];
 export function Stores() {
   useS(); const sub = S.sub; if (H.by[sub]) return <StoreView id={sub} />;
   const cur = sub === "compare" || sub === "days" || sub === "years" || sub === "order" ? sub : "table";
-  return <Page title="Stores" sub={cur === "order" ? "How each store's checks were rung, by month. Read from Oracle" : cur === "years" ? "Each month next to the same month a year before. Oracle's monthly totals first, then Crunchtime's days on file" : (cur === "table" ? wd(S.day, "long") + ", " + mdY(S.day) : cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked" : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day)) + ". Read from Crunchtime"} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "order" ? <OrderTab /> : cur === "years" ? <YearsTab /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <StoreTable start="Day" />}</Page>;
+  return <Page title="Stores" sub={cur === "order" ? "How checks were rung: the whole group month by month, then store by store. Read from Oracle" : cur === "years" ? "Each month next to the same month a year before. Oracle's monthly totals first, then Crunchtime's days on file" : cur === "table" ? "Every store side by side, ending " + wd(S.day, "long") + ", " + mdY(S.day) : (cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked" : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day)) + ". Read from Crunchtime"} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "order" ? <OrderTab /> : cur === "years" ? <YearsTab /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <TableTab />}</Page>;
+}
+/** The table: the wide one first (more than sales and labor, 28 days and the month), or the day and week table that reads what is already loaded */
+function TableTab() {
+  const [v, setV] = React.useState("More columns");
+  return <><div className="flex flex-wrap items-center gap-x-3 gap-y-1"><Seg o={["More columns", "Day or week"]} v={v} on={setV} /><span className="text-[14px] text-muted-foreground">{v === "More columns" ? "Sales, labor, food cost, donuts, cash and how people order" : "Sales and labor for a day, a week or two weeks"}</span></div>{v === "More columns" ? <WideTable /> : <StoreTable start="Day" />}</>;
 }
 /** Years: Oracle's 24 whole months first (the seasonal question), or Crunchtime's days on file held against the same dates a year before */
 function YearsTab() {

@@ -9,8 +9,9 @@ import { cn } from "@/lib/utils";
 import { H, S, STATE, addD, agg, before, cents, chg, codesArg, count, go, hour, hrs, ids, md, mdY, monday, money, num, p1, range, scopeLabel, scoped, set, states, useAsk, useS, versus, wd, type Agg } from "@/dunkin/core";
 import { Move, None, Only, Ranked, StoreTable } from "@/dunkin/parts";
 import { SoFarPage } from "@/dunkin/pages/SoFar";
+import { CounterPage } from "@/dunkin/pages/Counter";
 
-const TABS = [{ k: "", l: "Overview" }, { k: "sofar", l: "Today so far" }];
+const TABS = [{ k: "", l: "Overview" }, { k: "counter", l: "The counter" }, { k: "sofar", l: "Today so far" }];
 
 type M = "Sales" | "Checks" | "Average check" | "Week to date" | "Labor" | "Comps";
 type Hours = { rows?: [string, string, number, number, number][] };
@@ -87,7 +88,8 @@ function SoFar() {
 }
 export function Today() {
   useS(); const all = S.scope.type === "all", many = all && states().length > 1, today = wd(S.day, "long") + ", " + mdY(S.day);
-  const tabs = <SubTabs page="today" tabs={TABS} cur={S.sub === "sofar" ? "sofar" : ""} />;
+  const tabs = <SubTabs page="today" tabs={TABS} cur={S.sub === "sofar" ? "sofar" : S.sub === "counter" ? "counter" : ""} />;
+  if (S.sub === "counter") return <Page title="Today" sub="The counter for one business day: how orders came in, through the day, hours, payments and what sold. Read from Oracle, all stores together" tabs={tabs}><CounterPage /></Page>;
   if (S.sub === "sofar") return <Page title="Today" sub={"Today so far" + (all ? "" : ", " + scopeLabel()) + ". Read from Oracle, one reading at a time"} tabs={tabs}><SoFarPage /></Page>;
   if (!H.LATEST) return <Page title="Today" sub="Read from Crunchtime"><Card><None t="No sales days are on file yet." /></Card></Page>;
   const latest = S.day === H.LATEST;
