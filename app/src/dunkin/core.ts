@@ -146,7 +146,7 @@ export function useAsk<T = any>(fn: string, args: Record<string, any> | null): {
   return { d: (key && (got[key] as T)) || null, err: (key && bad[key]) || "", again: () => { sent[key] = false; if (args) fetchOnce(key, fn, args); } };
 }
 export function boot() {
-  db.auth.getSession().then(({ data }) => { const u = data.session?.user; if (u) { R.user = { email: u.email || "" }; load(); } R.ready = true; notify(); }, () => { R.ready = true; notify(); });
+  db.auth.getSession().then(({ data }) => { const u = data.session?.user; if (u && !R.user) { R.user = { email: u.email || "" }; load(); } R.ready = true; notify(); }, () => { R.ready = true; notify(); });
   // a sign-in from the confirmation link in the email arrives here
   db.auth.onAuthStateChange((e, s) => { if (e === "SIGNED_OUT") { R.user = null; forget(); notify(); } else if (e === "SIGNED_IN" && s?.user && !R.user) { R.user = { email: s.user.email || "" }; notify(); setTimeout(load, 0); } });
 }
