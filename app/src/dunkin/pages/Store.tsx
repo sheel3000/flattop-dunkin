@@ -14,7 +14,8 @@ import { StoreDonutOrders } from "@/dunkin/pages/DonutOrders";
 import { LaborTime } from "@/dunkin/LaborTime";
 import { ClockTag } from "@/dunkin/clock";
 import { StoreReviews } from "@/dunkin/reviews/parts";
-import { StoreWeather, fact, useWeather } from "@/dunkin/weatherparts";
+import { fact, useWeather } from "@/dunkin/weatherparts";
+import { StoreAhead, SurpriseLine } from "@/dunkin/forecastparts";
 import { StoreSlip, StoreStreak } from "@/dunkin/streakparts";
 import { FoodBar, LookRow } from "@/dunkin/pages/Home";
 import { StoreOrder } from "@/dunkin/pages/Order";
@@ -73,10 +74,10 @@ export function Store() {
     <Card title="Day by day" sub={"28 days to " + md(day)} info={["The days on file in " + upTo + ". The darker bar is the day picked; tap a bar to move to it."]} right={<Seg o={["Sales", "Checks"]} v={m} on={setM} />}>
       {shown.length ? <Columns height={200} name={m} fmt={fm} sel={shown.indexOf(day)} onSel={(i) => { if (shown[i]) set({ day: shown[i] }); }} data={shown.map((q) => ({ l: wd(q).slice(0, 1), l2: Number(q.slice(8)) % 7 === 1 || q === shown[0] ? String(Number(q.slice(8))) : "", t: wd(q) + ", " + md(q) + fact(sky, q), v: val(q)!, f: m === "Sales" ? money(val(q)) : num(val(q)) + " checks" }))} /> : <None t={m + " isn't on file for these days"} />}</Card>
 
-    {latest ? <StoreWeather code={id} ok={worthIn} /> : null}
+    {latest ? <StoreAhead key={"ah" + id} code={id} ok={worthIn} /> : null}
 
     <Part t="Worth a look here" sub="Against its own history" to={{ l: "All stores", run: () => go("home", "worth") }} info={["For " + wd(day, "long") + ", " + mdY(day) + ". The store against its own last four weeks, and what the vendors' bills show. Most dollars a week first."]}>
-      {L.length || (ps && ps.totals.rises_month_cost > 0) ? <><StoreSlip code={id} /><ol>{L.map((r) => <LookRow key={r.id} r={r} showStore={false} />)}{ps && ps.totals.rises_month_cost > 0 ? <li className="border-t border-border first:border-t-0"><Insight icon="trending-up" t={num(ps.totals.rises) + " vendor " + (ps.totals.rises === 1 ? "price" : "prices") + " stepped up"} sub="The list is further down" v={money(ps.totals.rises_month_cost)} vsub="a month" tag="Estimate" /></li> : null}</ol></> : <StoreSlip code={id} none={<None icon="check" t="Nothing stands out" s="Against this store's own last four weeks." />} />}</Part>
+      {L.length || (ps && ps.totals.rises_month_cost > 0) ? <><SurpriseLine code={id} wait={!worthIn} /><StoreSlip code={id} /><ol>{L.map((r) => <LookRow key={r.id} r={r} showStore={false} />)}{ps && ps.totals.rises_month_cost > 0 ? <li className="border-t border-border first:border-t-0"><Insight icon="trending-up" t={num(ps.totals.rises) + " vendor " + (ps.totals.rises === 1 ? "price" : "prices") + " stepped up"} sub="The list is further down" v={money(ps.totals.rises_month_cost)} vsub="a month" tag="Estimate" /></li> : null}</ol></> : <StoreSlip code={id} none={<None icon="check" t="Nothing stands out" s="Against this store's own last four weeks." />} />}</Part>
 
     <Part t="Checks and average check" sub="28 days, and on a year ago" info={["Checks here are the registers' own daily count, the same on both sides of every comparison. A year ago is the same weekdays."]}>
       {x && x.tx ? <Four>

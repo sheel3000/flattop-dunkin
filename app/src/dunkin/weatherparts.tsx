@@ -55,6 +55,13 @@ export function StoreWeather({ code, ok = true }: { code: string; ok?: boolean }
       <span className="min-w-0 text-[13px] leading-snug text-fu-body max-sm:ml-auto max-sm:text-right">{[q.holiday || q.brand, word].filter(Boolean).join(". ")}</span></li>; })}</ol></Card>;
 }
 
+/** The same for one day, small: for a card that has its own number on each day */
+export function WeatherOf({ d: q, name }: { d: WDay | undefined; /** the holiday, said even with no weather on file */ name?: string }) {
+  if (!q) return name ? <span className="mt-1 block text-[13px] leading-snug text-fu-body">{name}</span> : null;
+  const s = sky(q), word = s ? s.t : q.ahead && (q.chance ?? 0) >= 20 ? q.chance + "% chance" : "", t = [q.holiday || q.brand || name, word].filter(Boolean).join(". ");
+  return <span data-weather-of className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-fu-body">{q.hi == null ? null : <><Icon name={ICON[s ? s.i : (q.chance ?? 0) >= 20 ? "rain" : "sun"]} size={15} className="shrink-0" /><span className="tabular-nums">{degrees(q.hi)}{q.lo == null ? "" : " " + degrees(q.lo)}</span></>}{t ? <span className="min-w-0 sm:basis-full">{t}</span> : null}</span>;
+}
+
 type Bar = { k: string; l: string; s: string; v: number; lo: number; hi: number; n: string; faint?: boolean; before?: string | null };
 const pct = (v: number) => (Math.abs(v) < 0.05 ? "0.0%" : (v > 0 ? "+" : "\u2212") + Math.abs(v).toFixed(1) + "%");
 /** Bars either side of a middle line, each with its range as a thin line. One blue for up, gray for down: shown, not judged */

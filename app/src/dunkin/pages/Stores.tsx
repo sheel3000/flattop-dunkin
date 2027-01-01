@@ -16,6 +16,7 @@ import { oclock } from "@/dunkin/oracle";
 import { open } from "@/dunkin/pages/Today";
 import { Years } from "@/dunkin/pages/Years";
 import { StreaksTab } from "@/dunkin/pages/Streaks";
+import { StoresAheadCard } from "@/dunkin/forecastparts";
 import { OrderTab } from "@/dunkin/pages/Order";
 import { MonthsView } from "@/dunkin/pages/Months";
 import { SameStores } from "@/dunkin/pages/SameStores";
@@ -32,7 +33,7 @@ export function Stores() {
 /** The table: the wide one first (more than sales and labor, 28 days and the month), or the day and week table that reads what is already loaded */
 function TableTab() {
   const [v, setV] = React.useState("More columns");
-  return <><Seg o={["More columns", "Day or week"]} v={v} on={setV} />{v === "More columns" ? <WideTable /> : <StoreTable start="Day" />}</>;
+  return <><Seg o={["More columns", "Day or week", "Next 7 days"]} v={v} on={setV} />{v === "More columns" ? <WideTable /> : v === "Next 7 days" ? <StoresAheadCard /> : <StoreTable start="Day" />}</>;
 }
 /** Years: Oracle's 24 whole months first (the seasonal question), or Crunchtime's days on file held against the same dates a year before */
 function YearsTab() {
