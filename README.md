@@ -323,7 +323,13 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 
 - **Stores > Years > Same dates** (`Years.tsx`, `dunkin_years('months')` and its new fields): a line of sales per store per day by month from Crunchtime's days on file, with the year before beside it where there is one. Months that are not whole are marked "Not whole" in the table and named under the chart with their days on file; a month with no days is named too. Each month's row also shows its sales a store a day. The three reads (`months`, `stores`, `heat`) now go one after another.
 - **The daily email** carries "Yesterday at the counter" (Oracle's closing read for the report's own day): `email_counter_data` was applied through the approval card and `email-reports` is at version 3 with verify_jwt on, its five files byte-equal to this repo. A day with no closed read gets no block and its email is byte-for-byte what version 2 drew. Sending is off, nobody is switched on, and nothing was sent. Not proven: the live function called by a signed-in member (no sign-in was available to the job that rolled it out); it was proven by running the same bytes on the real answers for Dec 31 and Dec 30.
-- Overtime by store and job, and voids by store, are not built: Oracle's months hold only order types and payments so far.
+- Overtime by store and job is not built: Oracle's months by store hold order types and payments (November 2026, part of the stores) and the adjustments (December 2026) so far.
+
+## Jan 1, 2027, 10:15 AM Central: voids by store, and Oracle's 2025 months confirmed (branch `sites`)
+
+- December 2026 voids, manager voids, returns, cancels and error corrects are on file for every store that traded (`orc_store_month`, kind `adjust`; 107 requests). The group total agrees with Crunchtime's own voids for the month within 1%, most stores to the dollar.
+- `dunkin_stores_table` takes the voids columns from the latest month of adjustments on file, not from the month of the order types (`20270101170000_dunkin_stores_table_voids_month.sql`, applied); `periods` gains `voids_month` and `voids_stores`, and the column heading and foot on Stores name that month.
+- With Crunchtime's 2025 complete, all 24 Oracle months are compared: 22 tie. August and September 2025 do not (Oracle's own figures are inflated Aug 31 to Sep 3, 2025), so those two stay marked.
 
 - Later the same day, so that the app's calls stay light (each explained at the top of its migration):
   - `dunkin_food` reads two small tables, `ct_food_month` and `ct_count_totals`, filled by `food_month_refresh(month)`. Before, it read every bill line on each call.

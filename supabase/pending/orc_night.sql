@@ -70,6 +70,8 @@ begin
   if s.busy_until is not null and s.busy_until > now() then return jsonb_build_object('do', 'nothing', 'why', 'Oracle is busy: ' || coalesce(s.busy_by, '')); end if;
   if s.quiet_until is not null and s.quiet_until > now() then return jsonb_build_object('do', 'nothing', 'why', 'quiet for five minutes after a look that was cut'); end if;
   update orc_night_step set state = 'failed', finished_at = now(), note = coalesce(note, '') || ' | no answer came back' where state = 'doing' and started_at < now() - interval '6 minutes';
+  -- one step at a time: while a look handed out has not come back, nothing else is handed out (the timer ticks every minute)
+  if exists (select 1 from orc_night_step where state = 'doing') then return jsonb_build_object('do', 'nothing', 'why', 'a look is under way'); end if;
   select * into st from orc_night_step where state = 'todo' and day >= (now() at time zone 'America/Chicago')::date - 3 order by day, seq limit 1;
   if not found then
     if exists (select 1 from orc_night_step where state = 'failed' and tries >= 2 and day >= (now() at time zone 'America/Chicago')::date - 1) then
@@ -143,6 +145,17 @@ revoke all on function public.orc_night_done(date, int, boolean, text, text) fro
 create or replace function public.orc_night_clear() returns void language sql security definer set search_path to 'public' as $$
   update orc_night_state set stopped = false, stop_reason = null, stopped_at = null, signed_in_at = null, updated_at = now() where id = 1 $$;
 revoke all on function public.orc_night_clear() from public, anon, authenticated;
+
+-- The timer's tick, every minute in the morning. It calls the one-step function only when there is something to do, so an idle morning
+-- costs one small query a minute and no function call. p_force = a person runs the night by hand, whatever the hour.
+create or replace function public.orc_night_tick(p_force boolean default false) returns bigint language plpgsql security definer set search_path to 'public' as $$
+begin
+  if not p_force and extract(hour from now() at time zone 'America/Chicago') not in (6, 7) then return null; end if;
+  if exists (select 1 from orc_night_state s where s.id = 1 and (s.stopped or s.busy_until > now() or s.quiet_until > now())) then return null; end if;
+  if not exists (select 1 from orc_night_step where (state in ('todo', 'doing') and day >= (now() at time zone 'America/Chicago')::date - 3) or (state = 'failed' and tries >= 2 and day >= (now() at time zone 'America/Chicago')::date - 1)) then return null; end if;
+  return public.night_call('oracle-night', jsonb_build_object('force', p_force), 170000);
+end $$;
+revoke all on function public.orc_night_tick(boolean) from public, anon, authenticated;
 
 -- What the app reads (signed-in members only): is the nightly read healthy, and what did it do last.
 create or replace function public.dunkin_orc_status() returns jsonb language sql stable security definer set search_path to 'public' as $$

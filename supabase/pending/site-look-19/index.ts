@@ -61,7 +61,17 @@
 // (orc_lock_take) and it is given back afterwards (orc_lock_release). If it is taken, or the database cannot be asked, the answer is
 // { busy: true } and nothing is opened. A lock left behind frees itself when its time is up. The other sites are not concerned.
 import Kernel from "npm:@onkernel/sdk@0.160.0";
-const KEY = "ct-test-8f3a1c7e52d94b06";   // a one-off word while this is being tried, not a credential
+// The gate. The caller shows a word in the header x-night-gate; the database says whether it is the right one (night_gate_ok,
+// service only). The word lives in the vault: it is not in this file and is never compared here. Anything but a plain "true"
+// from the database, an error included, means no.
+async function gateOk(req: Request): Promise<boolean> {
+  const w = req.headers.get("x-night-gate") ?? ""; if (w.length < 40 || w.length > 200) return false;
+  try {
+    const key = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim(), url = (Deno.env.get("SUPABASE_URL") ?? "").trim();
+    const r = await fetch(url + "/rest/v1/rpc/night_gate_ok", { method: "POST", headers: { apikey: key, authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ p_word: w }), signal: AbortSignal.timeout(10000) });
+    return r.ok && (await r.json()) === true;
+  } catch { return false; }
+}
 const env = (k: string) => (Deno.env.get(k) ?? "").trim();
 const client = () => { const k = env("KERNEL_API_KEY"); if (!k) throw new Error("KERNEL_API_KEY is not set in this project's secrets"); return new Kernel({ apiKey: k }); };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
@@ -347,7 +357,7 @@ async function run(S: Site, site: string, code: string, timeout = 120, save = fa
   } finally { if (by) await lockFree(by); }
 }
 Deno.serve(async (req) => {
-  if (req.headers.get("x-test") !== KEY) return new Response("no", { status: 401 });
+  if (!(await gateOk(req))) return new Response("no", { status: 401 });
   const body = await req.json().catch(() => ({})), site = String(body.site || "oracle").replace(/[^a-z0-9_]/g, ""), S = await siteOf(site), save = body.save === true;
   if (!S) return json({ error: "unknown site" }, 400);
   const HOST = new RegExp(S.hosts, "i");
