@@ -1,5 +1,5 @@
--- Weather, part 3: the timers, and one fix. Applied Jan 1, 2027, before part 2 (20270102041000), which is not applied yet.
--- Until part 2 is in, the Monday timer finds no wx_effects_refresh() and fails with a line in cron.job_run_details. It touches nothing.
+-- Weather, part 3: the timers, and one fix. Applied Jan 1, 2027, before part 2 (20270102050000).
+-- Without part 2, the Monday timer finds no wx_effects_refresh() and fails with a line in cron.job_run_details. It touches nothing.
 -- The fix: pg_net sends in turns, and a turn can take minutes while another load is long. An ask still waiting in its queue is not lost, so wx_step() must not send it again.
 do $do$
 declare v_def text := pg_get_functiondef('public.wx_step()'::regprocedure); v_old constant text := 'if a.sent_at < now() - interval ''5 minutes'' then'; v_new constant text := 'if a.sent_at < now() - interval ''5 minutes'' and not exists (select 1 from net.http_request_queue q where q.id = a.request) then';

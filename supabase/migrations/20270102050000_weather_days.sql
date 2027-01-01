@@ -1,6 +1,6 @@
 -- Weather and holidays next to sales, part 2: what a day was like, what such days move with, and the functions the pages read. Additive.
--- NOT APPLIED. Sent once on Jan 1, 2027; the confirmation could not be shown and was cancelled, nothing ran. It waits for the owner's yes. Tried on a local copy of the sales and weather only.
--- Needs 20270102040000_weather.sql. Nothing here changes a forecast, an insight or sched_holiday(): see docs/weather.md for what is proposed.
+-- It first had the number 20270102041000 and was sent once on Jan 1, 2027; that confirmation could not be shown and nothing ran. This is the same work with no temporary table, so nothing in it drops anything, and with one more group: lows of 10 to 19.
+-- Needs 20270102040000_weather.sql. Nothing here changes a forecast, an insight or sched_holiday(), which 16 functions leave days out by: see "Weather and holidays" in the README for what is proposed.
 
 -- ---- holidays ----
 -- Every named day, worked out from the date (Easter and the movable ones too). part: 'day' the holiday, 'near' a day beside it, 'brand' a national day Dunkin' marks each year.
@@ -27,7 +27,7 @@ create or replace function public.holiday_on(d date) returns table (name text, p
     (m = 11 and w = 3 and n between 21 and 27, 'Day before Thanksgiving', 'near'), (m = 11 and w = 4 and n between 22 and 28, 'Thanksgiving', 'day'), (m = 11 and w = 5 and n between 23 and 29, 'Black Friday', 'near'), (m = 11 and w = 6 and n between 24 and 30, 'Saturday after Thanksgiving', 'near'),
     (m = 12 and n = 23, 'Dec 23', 'near'), (m = 12 and n = 24, 'Christmas Eve', 'day'), (m = 12 and n = 25, 'Christmas Day', 'day'), (m = 12 and n = 26, 'Day after Christmas', 'near'), (m = 12 and n = 31, 'New Year''s Eve', 'day')
   ) v(is_it, name, part) where v.is_it
-  order by case v.part when 'day' then 1 when 'brand' then 2 else 3 end limit 1
+  order by case v.part when 'day' then 1 when 'brand' then 2 else 3 end, v.name limit 1
 $$;
 
 -- Free-item days and menu starts Dunkin' itself announced. Each row has the page it was read from. Add a row when a new one is announced; nothing fills this by itself.
@@ -83,7 +83,7 @@ $$;
 
 -- Which kind of weather day it was. One kind a day, the first that fits, so the groups never overlap.
 create or replace function public.wx_kind(snow numeric, snow_before numeric, rain numeric, hi numeric, lo numeric) returns text language sql immutable set search_path to '' as $$
-  select case when snow >= 3 then 'snow3' when snow >= 1 then 'snow1' when snow_before >= 3 then 'after' when lo < 0 then 'cold0' when lo < 10 then 'cold10' when snow >= 0.1 then 'snow0' when rain >= 0.5 then 'rain' when hi >= 90 then 'hot' when hi is not null then 'plain' end
+  select case when snow >= 3 then 'snow3' when snow >= 1 then 'snow1' when snow_before >= 3 then 'after' when lo < 0 then 'cold0' when lo < 10 then 'cold10' when snow >= 0.1 then 'snow0' when rain >= 0.5 then 'rain' when lo < 20 then 'cold20' when hi >= 90 then 'hot' when hi is not null then 'plain' end
 $$;
 
 -- ---- what such days move with ----
@@ -121,40 +121,38 @@ create or replace function public.wx_effects_refresh() returns jsonb language pl
 declare t timestamptz := clock_timestamp(); n1 integer; n2 integer; v_a date; v_z date;
 begin
   select min(day), max(day) into v_a, v_z from ct_sales_day where net >= 100;
-  create temp table wxe on commit drop as
-    with h as (select g::date as day, x.name, x.part, (x.name is null and not exists (select 1 from brand_days b where g::date between b.day and b.until)
+  -- one statement: the sums below are kept in memory, no scratch table
+  with h as (select g::date as day, x.name, x.part, (x.name is null and not exists (select 1 from brand_days b where g::date between b.day and b.until)
         and not (extract(month from g) = 12 and extract(day from g) >= 22) and not (extract(month from g) = 1 and extract(day from g) <= 3)) as plain from generate_series(v_a, v_z, interval '1 day') g left join lateral holiday_on(g::date) x on true),
-    s as (select s.location_code as code, s.day, s.net, s.checks, h.name, h.part, h.plain from ct_sales_day s join h on h.day = s.day where s.net >= 100 and s.checks > 0),
-    k as (select v.k * 7 as k from generate_series(-5, 5) v(k) where v.k <> 0),
-    u as (select a.code, a.day, count(*) as n, percentile_cont(0.5) within group (order by b.checks) as checks, percentile_cont(0.5) within group (order by b.net) as net from s a cross join k join s b on b.code = a.code and b.day = a.day + k.k and b.plain group by 1, 2)
-    select s.code, s.day, s.name, s.part, s.plain, (s.checks / u.checks)::numeric as v, (s.net / u.net)::numeric as m from s join u using (code, day) where u.n >= case when s.plain then 5 else 3 end and u.checks > 0 and u.net > 0;   -- a holiday near the newest day has fewer weeks around it: three will do until the others are in
-  with w as (select d.*, lag(d.snow) over (partition by d.code order by d.day) as snow_before from wx_days(v_a, v_z) d where d.kind <> 'ahead'),
+  s as (select s.location_code as code, s.day, s.net, s.checks, h.name, h.part, h.plain from ct_sales_day s join h on h.day = s.day where s.net >= 100 and s.checks > 0),
+  k as (select v.k * 7 as k from generate_series(-5, 5) v(k) where v.k <> 0),
+  u as (select a.code, a.day, count(*) as n, percentile_cont(0.5) within group (order by b.checks) as checks, percentile_cont(0.5) within group (order by b.net) as net from s a cross join k join s b on b.code = a.code and b.day = a.day + k.k and b.plain group by 1, 2),
+  wxe as materialized (select s.code, s.day, s.name, s.part, s.plain, (s.checks / u.checks)::numeric as v, (s.net / u.net)::numeric as m from s join u using (code, day) where u.n >= case when s.plain then 5 else 3 end and u.checks > 0 and u.net > 0),   -- a holiday near the newest day has fewer weeks around it: three will do until the others are in
+  w as (select d.*, lag(d.snow) over (partition by d.code order by d.day) as snow_before from wx_days(v_a, v_z) d where d.kind <> 'ahead'),
   e as (select wxe.day, wxe.v, wxe.m, wx_kind(w.snow, w.snow_before, w.rain, w.hi, w.lo) as k from wxe join w using (code, day) where wxe.plain and wxe.v >= 0.35),
   a as (select k, count(*) as n, count(distinct day) as days, avg(v) as v, avg(m) as m from e where k is not null group by k),
   q as (select a.k, sum(q.dv * q.dv) / (a.n::numeric * a.n) as vv, sum(q.dm * q.dm) / (a.n::numeric * a.n) as vm from a join lateral (select sum(e.v - a.v) as dv, sum(e.m - a.m) as dm from e where e.k = a.k group by e.day) q on true group by a.k, a.n),
-  r as (select a.k, a.n, a.days, a.v / p.v - 1 as v, a.m / p.m - 1 as m, 1.96 * sqrt(q.vv + pq.vv) / p.v as ev, 1.96 * sqrt(q.vm + pq.vm) / p.m as em from a join q using (k) cross join (select * from a where k = 'plain') p cross join (select * from q where k = 'plain') pq)
-  insert into wx_effects as x (k, ord, name, visits, v_lo, v_hi, sales, s_lo, s_hi, store_days, days, clear, from_day, to_day)
+  r as (select a.k, a.n, a.days, a.v / p.v - 1 as v, a.m / p.m - 1 as m, 1.96 * sqrt(q.vv + pq.vv) / p.v as ev, 1.96 * sqrt(q.vm + pq.vm) / p.m as em from a join q using (k) cross join (select * from a where k = 'plain') p cross join (select * from q where k = 'plain') pq),
+  i1 as (insert into wx_effects as x (k, ord, name, visits, v_lo, v_hi, sales, s_lo, s_hi, store_days, days, clear, from_day, to_day)
   select r.k, z.ord, z.name, round(100 * r.v, 1), round(100 * (r.v - r.ev), 1), round(100 * (r.v + r.ev), 1), round(100 * r.m, 1), round(100 * (r.m - r.em), 1), round(100 * (r.m + r.em), 1), r.n, r.days, r.k <> 'plain' and r.days >= 10 and abs(r.v) > r.ev, v_a, v_z
-  from r join (values ('snow3', 1, 'Snow, 3 in. or more'), ('after', 2, 'The day after 3 in. or more'), ('snow1', 3, 'Snow, 1 to 3 in.'), ('snow0', 4, 'Snow under 1 in.'), ('cold0', 5, 'Low below zero'), ('cold10', 6, 'Low of 0 to 9'), ('rain', 7, 'Rain, half an inch or more'), ('hot', 8, 'High of 90 or more'), ('plain', 9, 'Every other day')) z(k, ord, name) using (k)
-  on conflict (k) do update set ord = excluded.ord, name = excluded.name, visits = excluded.visits, v_lo = excluded.v_lo, v_hi = excluded.v_hi, sales = excluded.sales, s_lo = excluded.s_lo, s_hi = excluded.s_hi, store_days = excluded.store_days, days = excluded.days, clear = excluded.clear, from_day = excluded.from_day, to_day = excluded.to_day, made_at = now();
-  get diagnostics n1 = row_count;
-  insert into holiday_store_moves as x (code, day, visits, sales) select code, day, round(100 * (v - 1), 1), round(100 * (m - 1), 1) from wxe where name is not null and v >= 0.1
-    on conflict (code, day) do update set visits = excluded.visits, sales = excluded.sales where (x.visits, x.sales) is distinct from (excluded.visits, excluded.sales);
-  insert into holiday_moves as x (day, name, part, visits, v_lo, v_hi, sales, stores, shut)
+  from r join (values ('snow3', 1, 'Snow, 3 in. or more'), ('after', 2, 'The day after 3 in. or more'), ('snow1', 3, 'Snow, 1 to 3 in.'), ('snow0', 4, 'Snow under 1 in.'), ('cold0', 5, 'Low below zero'), ('cold10', 6, 'Low of 0 to 9'), ('cold20', 7, 'Low of 10 to 19'), ('rain', 8, 'Rain, half an inch or more'), ('hot', 9, 'High of 90 or more'), ('plain', 10, 'Every other day')) z(k, ord, name) using (k)
+  on conflict (k) do update set ord = excluded.ord, name = excluded.name, visits = excluded.visits, v_lo = excluded.v_lo, v_hi = excluded.v_hi, sales = excluded.sales, s_lo = excluded.s_lo, s_hi = excluded.s_hi, store_days = excluded.store_days, days = excluded.days, clear = excluded.clear, from_day = excluded.from_day, to_day = excluded.to_day, made_at = now() returning 1),
+  i2 as (insert into holiday_store_moves as x (code, day, visits, sales) select code, day, round(100 * (v - 1), 1), round(100 * (m - 1), 1) from wxe where name is not null and v >= 0.1
+    on conflict (code, day) do update set visits = excluded.visits, sales = excluded.sales where (x.visits, x.sales) is distinct from (excluded.visits, excluded.sales) returning 1),
+  i3 as (insert into holiday_moves as x (day, name, part, visits, v_lo, v_hi, sales, stores, shut)
   select day, name, part, round((100 * (percentile_cont(0.5) within group (order by v) - 1))::numeric, 1), round((100 * (percentile_cont(0.25) within group (order by v) - 1))::numeric, 1), round((100 * (percentile_cont(0.75) within group (order by v) - 1))::numeric, 1),
     round((100 * (percentile_cont(0.5) within group (order by m) - 1))::numeric, 1), count(*),
     -- usually open (sales on at least three of the same weekdays in the five weeks before) and not that day
     (select count(*) from (select b.location_code from ct_sales_day b where b.day in (q.day - 7, q.day - 14, q.day - 21, q.day - 28, q.day - 35) and b.net >= 100 group by 1 having count(*) >= 3) o where not exists (select 1 from wxe z where z.code = o.location_code and z.day = q.day and z.v >= 0.1))
   from (select * from wxe where name is not null and v >= 0.1) q group by day, name, part having count(*) >= 10
-  on conflict (day) do update set name = excluded.name, part = excluded.part, visits = excluded.visits, v_lo = excluded.v_lo, v_hi = excluded.v_hi, sales = excluded.sales, stores = excluded.stores, shut = excluded.shut, made_at = now();
-  get diagnostics n2 = row_count;
-  drop table wxe;
+  on conflict (day) do update set name = excluded.name, part = excluded.part, visits = excluded.visits, v_lo = excluded.v_lo, v_hi = excluded.v_hi, sales = excluded.sales, stores = excluded.stores, shut = excluded.shut, made_at = now() returning 1)
+  select (select count(*) from i1), (select count(*) from i3) into n1, n2;
   return jsonb_build_object('ok', true, 'weather', n1, 'holidays', n2, 'ms', round(extract(epoch from clock_timestamp() - t) * 1000));
 end $$;
 
 -- ---- what other functions can build on: one row a store and day, any stretch, days to come included ----
 -- holiday, brand, the weather, wkind (see wx_kind) and two moves in percent of usual visits. They are never added: a holiday's comes first.
---   holiday_move: the store's own change on the same holiday a year earlier, halfway to the middle store's; null when there is none
+--   holiday_move: the store's own change on the same holiday a year earlier, halfway to the middle store's; null when there is none, or when that holiday moved the middle store by less than 5% (held against 2026, those did better with no change)
 --   weather_move: what days of that kind moved with at every store; null on a plain day, when it is not clear, or when a forecast gives no amount yet
 create or replace function public.day_contexts(p_from date, p_to date, p_store text default null)
 returns table (code text, day date, holiday text, part text, brand text, hi numeric, lo numeric, rain numeric, snow numeric, depth numeric, chance integer, sky text, kind text, wkind text, holiday_move numeric, weather_move numeric)
@@ -166,7 +164,7 @@ language sql stable security definer set search_path to 'public' set jit to 'off
       (select m.day from holiday_moves m where m.name = x.name and m.day < g.day and m.day >= g.day - 400 order by m.day desc limit 1) as last_day from g left join lateral holiday_on(g.day) x on true),
   j as (select s.code, h.*, w.hi, w.lo, w.rain, w.snow, w.depth, w.chance, w.sky, w.kind, wx_kind(w.snow, case when w.day_before = h.day - 1 then w.snow_before end, w.rain, w.hi, w.lo) as wkind from s cross join h left join w on w.code = s.code and w.day = h.day)
   select j.code, j.day, j.name, j.part, j.brand, j.hi, j.lo, j.rain, j.snow, j.depth, j.chance, j.sky, j.kind, j.wkind,
-    round(coalesce((hm.visits + sm.visits) / 2, hm.visits), 1), case when e.clear then e.visits end
+    case when abs(hm.visits) >= 5 then round(coalesce((hm.visits + sm.visits) / 2, hm.visits), 1) end, case when e.clear then e.visits end
   from j left join holiday_moves hm on hm.day = j.last_day left join holiday_store_moves sm on sm.day = j.last_day and sm.code = j.code left join wx_effects e on e.k = j.wkind
 $$;
 
