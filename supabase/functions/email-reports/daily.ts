@@ -3,8 +3,8 @@
 // Every comparison says what it is compared with, and counts only stores with a number on both days.
 // Store totals only: nothing here is about one employee. No targets, so nothing is called good or bad.
 // "Yesterday at the counter" is Oracle's closing read for the same day (email_counter_data), all stores together: it is drawn only
-// when the database hands over a closed read for that day (otherwise the email is exactly as before), and its labor share is never
-// blended with Crunchtime's.
+// when the database hands over a closed read for that day (otherwise the email is exactly as before). Its labor share is
+// Crunchtime's, the same one as at the top: Oracle's own is not used, because people who never clock out there swell its hours and pay.
 import { addDays, card, change, esc, FOOT, has, holiday, hrs, INK, int, isDay, list, long, type Mail, md, missing, moved, NO_FILE, note, NOT_IN, num, otNote, p1, page, para, pct, place, plainText, rows, s_, share, short, small, stack, states, T, td, tiles, usd, usd2, weekday, year } from "./look.ts";
 
 /** The donut note, word for word as on the Donuts page */
@@ -115,7 +115,7 @@ export function dailyEmail(d: D): Mail {
   const oTitle = isDay(d.today) && addDays(d.today, -1) === day ? "Yesterday at the counter" : "At the counter";
   let counter = "";
   if (oIn) {
-    const oNet = num(O.net), oTx = num(O.checks), oCheck = oNet != null && oTx ? oNet / oTx : null, OL = O.labor ?? {}, gave = has(O.discounts) ? Math.abs(Number(O.discounts)) : null, before = oNet != null && gave != null ? oNet + gave : null;
+    const oNet = num(O.net), oTx = num(O.checks), oCheck = oNet != null && oTx ? oNet / oTx : null, gave = has(O.discounts) ? Math.abs(Number(O.discounts)) : null, before = oNet != null && gave != null ? oNet + gave : null;
     // deno-lint-ignore no-explicit-any
     const ty: any[] = (O.types ?? []).filter((x: any) => has(x.net) && Number(x.net) !== 0), tyNet = ty.reduce((t, x) => t + Number(x.net), 0), first = ty.slice(0, 6), rest = ty.slice(6);
     const tyRows = first.map((x) => [`<b style="font-weight:600">${esc(String(x.name ?? "").replace(/:\s*/, ": "))}</b>`, usd(x.net), p1(share(x.net, tyNet)), int(x.checks)]);
@@ -123,9 +123,9 @@ export function dailyEmail(d: D): Mail {
     // deno-lint-ignore no-explicit-any
     const best: any[] = (O.top ?? []).filter((x: any) => has(x.net));
     const oTop = tiles([{ label: "Net sales", value: usd(oNet) }, { label: "Checks", value: int(oTx) }, { label: "Average check", value: usd2(oCheck) }]);
-    const oMore = tiles([{ label: "Labor share of sales", value: p1(OL.share), under: has(OL.pay) ? `${usd(OL.pay)} in pay` : "" }, { label: "Given away in discounts", value: usd(gave), under: share(gave, before) != null ? `${p1(share(gave, before))} of sales before discounts` : "" }]);
+    const oMore = tiles([{ label: "Labor share of sales", value: p1(lShare), under: lShare == null ? "" : "From Crunchtime, as above" }, { label: "Given away in discounts", value: usd(gave), under: share(gave, before) != null ? `${p1(share(gave, before))} of sales before discounts` : "" }]);
     const said: string[] = [`From Oracle's closing read for the day${stamp(O.read_at) ? ", taken " + stamp(O.read_at) : ""}. All stores together: it is not split by store.`,
-      "Oracle keeps labor a little differently from Crunchtime, so this labor share and the one at the top of this email will not match to the dollar. Neither is changed to fit the other.",
+      "The labor share is Crunchtime's, the same as at the top of this email. Oracle's own is not used: some people never clock out there, so its hours run high.",
       "Discounts are the dollars given away at the register: meal deals, loyalty rewards and coupons."];
     counter = card(oTitle, `The registers' own day for ${esc(short(day))}: sales and checks, labor, how orders came in, discounts and the top sellers.`,
       oTop + oMore
