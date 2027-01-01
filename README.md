@@ -107,3 +107,9 @@ Running, each in its own clone and branch; none of them deploys, the coordinator
 Owner's targets on file: food cost 28% of sales (not confirmed whether it includes paper: show both).
 
 Queued for the end, in this order: speed of service over time, the insights pass (gaps, savings, upside), then last of all an assessment of how reliable the daily pulls are.
+
+## Dec 31, 8:55 PM: Schedule page merged
+
+- Branch `schedule` merged. Migration `20261231203000_schedules.sql` is applied: table `schedules` and `dunkin_schedule_get / _list / _save`.
+- The app now writes one thing: a store's week, through `dunkin_schedule_save` into `schedules` (an upsert of that store and week, nothing else). Everything else is still read-only.
+- Names typed on a schedule stay in the database and the browser: they are never sent to a model, logged, or put in the repo.
