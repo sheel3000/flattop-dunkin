@@ -13,12 +13,13 @@ import { each, fee, type StoreD } from "@/dunkin/pages/Donuts";
 import { oclock } from "@/dunkin/pages/SoFar";
 import { open } from "@/dunkin/pages/Today";
 import { Years } from "@/dunkin/pages/Years";
+import { OrderTab } from "@/dunkin/pages/Order";
 
-const TABS = [{ k: "table", l: "Table" }, { k: "days", l: "Over time" }, { k: "compare", l: "Compare" }, { k: "years", l: "Years" }];
+const TABS = [{ k: "table", l: "Table" }, { k: "days", l: "Over time" }, { k: "compare", l: "Compare" }, { k: "order", l: "How people order" }, { k: "years", l: "Years" }];
 export function Stores() {
   useS(); const sub = S.sub; if (H.by[sub]) return <StoreView id={sub} />;
-  const cur = sub === "compare" || sub === "days" || sub === "years" ? sub : "table";
-  return <Page title="Stores" sub={(cur === "years" ? "Each month's sales next to the same month a year before" : cur === "table" ? wd(S.day, "long") + ", " + mdY(S.day) : cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked" : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day)) + ". Read from Crunchtime"} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "years" ? <Years /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <StoreTable start="Day" />}</Page>;
+  const cur = sub === "compare" || sub === "days" || sub === "years" || sub === "order" ? sub : "table";
+  return <Page title="Stores" sub={cur === "order" ? "How each store's checks were rung, by month. Read from Oracle" : (cur === "years" ? "Each month's sales next to the same month a year before" : cur === "table" ? wd(S.day, "long") + ", " + mdY(S.day) : cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked" : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day)) + ". Read from Crunchtime"} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "order" ? <OrderTab /> : cur === "years" ? <Years /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <StoreTable start="Day" />}</Page>;
 }
 type HM = "Sales" | "Labor" | "Checks";
 /** The two weeks on file: a line for the stores in view, then every store against every day */

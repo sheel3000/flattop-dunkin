@@ -10,6 +10,7 @@ import { k } from "@/lib/format";
 import { H, S, addD, cents, go, hrs, md, mdY, money, num, range, scoped, set, useAsk, useS, wd, where } from "@/dunkin/core";
 import { None, Note, Wait } from "@/dunkin/parts";
 import { LookRow } from "@/dunkin/pages/Home";
+import { StoreOrder } from "@/dunkin/pages/Order";
 import { LINE, checkChg, checkOf, compPct, foodAt, holIn, laborPct, laborPct7, looks, middle, monthName, otPremium, pc1, rankIn, signed, span, txChg, priceOf, useStoreWorth, voidPct, whySales, yearChg, type Look, type WStore } from "@/dunkin/worth";
 
 type Kitchen = { columns?: string[]; rows?: any[][]; from?: string | null; to?: string | null; under_seconds?: number };
@@ -111,6 +112,7 @@ export function Store() {
         <Tile l="Days on file" v={num(Number(kr[ci("days")]) || 0)} d="of 28" /></Four>
         <Say>{READS[String(kr[ci("reading")] || "")] || ""} How long orders stay on the screens before someone clears them; it is only a service time where each order is cleared when it is handed out.</Say></> : <None t="Not in yet. No kitchen screen times on file for this store in these 4 weeks" />}</Part>
 
+    <StoreOrder id={id} ok={!!kq.d || !!kq.err} />
     <Card><div className="flex flex-wrap items-center justify-between gap-3"><p className="min-w-0 flex-1 basis-[240px] text-[15px] leading-snug text-fu-body"><b className="font-medium text-foreground">Schedule.</b> Plan this store's week from its own sales and checks by hour.</p><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => go("schedule")}>Open Schedule</Button><Button size="sm" variant="ghost" onClick={() => go("stores", id)}>Day view, hours and items</Button></div></div></Card>
     <Note>Read from Crunchtime, the vendors' bills and Oracle. Store totals only: nothing here is about any one person. Only food cost has a target; every other number is this store against its own history or the middle store.</Note>
   </Page>;

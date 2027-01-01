@@ -98,7 +98,7 @@ async function run(look: Look) {
   if (o.asked.indexOf("dunkin_worth") < 0 || (FOOD_ALL && o.asked.indexOf("dunkin_worth") > o.asked.indexOf("dunkin_food:months"))) problems.push("home " + look.name + ": the short list was not read first: " + o.asked.join(", "));
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("home " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   if (o.most() > 1) problems.push("home " + look.name + ": " + o.most() + " reads at once");
-  want(t, "home " + look.name, ["Home", "What changed", "Worth a look", "Stores that moved most", "on both sides", "Against the same weekdays a year ago", FOOD_ALL ? /Bought, not used/ : PREP, "not in this short list"]);
+  want(t, "home " + look.name, ["Home", "What changed", "Worth a look", "Stores that moved most", "on both sides", "Against the same weekdays a year ago", FOOD_ALL ? /Bought, not used|Used, food and paper/ : PREP, "not in this short list"]);
   // a row opens to its math
   const first = o.page.locator("ol > li > button[aria-expanded]").first(); if (await first.count()) { await first.click(); await o.has("How this is worked out"); t = await o.shot("02-home-row-open"); want(t, "row " + look.name, ["How this is worked out"]); }
   await o.ctx.close();
@@ -111,7 +111,7 @@ async function run(look: Look) {
   for (const b of ["Labor share", "Overtime hours", "Food bought"]) { await o.page.getByRole("button", { name: b, exact: true }).first().click(); await sleep(b === "Food bought" ? 900 : 250); const rt = await o.shot("05-ranks-" + b.toLowerCase().replace(/ /g, "-")); if (b === "Food bought" && !FOOD_ALL) want(rt, "food rank " + look.name, [PREP]); }
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("ranks " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   await o.ctx.close();
-  o = await open(look, "#/home/food"); await o.has(FOOD_ALL ? /By store, |Not in yet/ : PREP); await sleep(600); t = await o.shot("06-food"); want(t, "food " + look.name, FOOD_ALL ? ["28%", /Bought, not used|bought, not used/] : [PREP]);
+  o = await open(look, "#/home/food"); await o.has(FOOD_ALL ? /By store, |Not in yet/ : PREP); await sleep(600); t = await o.shot("06-food"); want(t, "food " + look.name, FOOD_ALL ? ["28%", /Used, food and paper|Bought, not used|bought, not used/] : [PREP]);
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("food " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   await o.ctx.close();
   // one state, and a day further back: the same pages on fewer stores and on another day's answer

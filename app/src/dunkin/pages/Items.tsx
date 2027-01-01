@@ -8,12 +8,14 @@ import { None, Note, Only, Pending, Ranked, Stats } from "@/dunkin/parts";
 import { byHour, open } from "@/dunkin/pages/Today";
 import { Categories, Paid, useMixDay } from "@/dunkin/pages/Mix";
 import { MenuToday } from "@/dunkin/pages/Menu";
+import { OffersTab } from "@/dunkin/pages/Offers";
 
-const TABS = [{ k: "", l: "Items" }, { k: "menu", l: "Menu items today" }, { k: "categories", l: "Categories" }, { k: "paid", l: "How it was paid" }];
+const TABS = [{ k: "", l: "Items" }, { k: "menu", l: "Menu items today" }, { k: "categories", l: "Categories" }, { k: "paid", l: "How it was paid" }, { k: "offers", l: "Offers" }];
 
 type D = { days?: string[]; stores: number | null; all?: { amount: number; qty: number; items: number }; items?: { item: string; qty: number; amount: number; stores: number; by?: number[] }[]; parts?: { item: string; qty: number; amount: number }[] };
 export function Items() {
   useS(); const sub = S.sub === "categories" || S.sub === "paid" || S.sub === "menu" ? S.sub : "", tabs = <SubTabs page="items" tabs={TABS} cur={sub} />, mixDay = useMixDay(sub === "categories" || sub === "paid");
+  if (S.sub === "offers") return <Page title="Items" sub={"Offers given away at the register" + (S.scope.type === "all" ? "" : ". All stores together: this isn't split by state") + ". Read from Oracle, one business day at a time"} tabs={<SubTabs page="items" tabs={TABS} cur="offers" />}><OffersTab /></Page>;
   if (sub === "menu") return <Page title="Items" sub="Menu items sold today so far, all stores together. Read from Oracle, one reading at a time" tabs={tabs}><MenuToday /></Page>;
   if (sub) return <Page title="Items" sub={sub === "paid" ? "How the day was paid. Read from Crunchtime" : "Sales by menu category. Read from Crunchtime"} right={mixDay ? <Only t={"Only has " + wd(mixDay) + ", " + md(mixDay)} /> : null} tabs={tabs}>{sub === "paid" ? <Paid /> : <Categories />}</Page>;
   return <List tabs={tabs} />;

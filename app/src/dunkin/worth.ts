@@ -39,7 +39,7 @@ export const FLOOR = 100;
  * so no page asks for it and each place it would show says "Food cost is being prepared" instead. One store's own food cost (a store's page)
  * is a small read and is not affected. Turn this on again when the summary table the function will read is in.
  */
-export const FOOD_ALL = false;
+export const FOOD_ALL = true;
 /** What was last read this visit, so a part that is not asked for on this screen still shows once it has been opened */
 const KEPT: { stores: Food | null; prices: Prices | null } = { stores: null, prices: null };
 const settled = (q: { d: unknown; err: string }) => !!q.d || !!q.err;
@@ -215,10 +215,15 @@ export function looks(w: Worth | null, dn: DonutsMore | null, pr: Prices | null,
           ...P.slice(0, 4).map((x) => (x.product || "Item " + x.item) + packOf(x.pack) + ": " + x.lists.map((q) => price(q.price) + " at " + num(q.stores) + " " + statesOf(q.states) + " stores").join(", ") + ". About " + usd0(x.month_gap) + " a month.")], to: { page: "prices", l: "See prices" } }); }
   }
   const f = foodAt(fd, w.day);
-  if (f) for (const r of foodRows(fd, f.i, on)) if (r.food != null && r.food > LINE) { const over = ((r.food - LINE) / 100) * r.net, d = monthDays(f.m.month);
+  const U = f?.m.used || null;
+  if (f) for (const r of foodRows(fd, f.i, on)) if (r.used != null) { if (r.used > LINE) { const over = ((r.used - LINE) / 100) * r.net, d = monthDays(f.m.month);
+    out.push({ id: "foodused" + r.code + f.m.month, kind: "food", code: r.code, where: r.name, usd: over, usdWeek: (over * 7) / d, title: "Food and paper used was over 28% of sales", val: usd0(over) + " over the line in " + monthName(f.m.month, false), tag: "Used",
+      line: "Food and paper used " + pc1(r.used) + " of sales" + (r.both != null ? "; bought " + pc1(r.both) : "") + ". The line is 28%",
+      math: ["Used is what was bought, less what the stock on the shelf rose between the two counts" + (U ? ", " + md(U.open_day) + " and " + md(U.close_day) : "") + ", over net sales of " + usd0(r.net) + ".", "Food and paper together: the counts give one figure a store, not food and paper apart.", "Used was " + pc1(r.used) + ". " + (r.used - LINE).toFixed(1) + " points over 28% is " + usd0(over) + "." + (r.food != null ? " Bought in the month: food " + pc1(r.food) + (r.both != null ? ", " + pc1(r.both) + " with paper." : ".") : ""), "The owner has not said whether 28% means food alone or food and paper. This figure has paper in it, so it is the harder of the two to pass, and it is not judged until he does."], to: { page: "home", sub: "food", l: "See food cost" } }); } }
+  else if (r.food != null && r.food > LINE) { const over = ((r.food - LINE) / 100) * r.net, d = monthDays(f.m.month);
     out.push({ id: "food" + r.code + f.m.month, kind: "food", code: r.code, where: r.name, usd: over, usdWeek: (over * 7) / d, title: "Food bought was over 28% of sales", val: usd0(over) + " over the line in " + monthName(f.m.month, false), tag: "Bought, not used",
       line: "Food " + pc1(r.food) + " of sales" + (r.both != null ? ", " + pc1(r.both) + " with paper" : "") + ". The line is 28%",
-      math: ["Bills dated in " + monthName(f.m.month) + " from every vendor, sorted by Crunchtime's category, over that month's net sales of " + usd0(r.net) + ".", "Food alone was " + pc1(r.food) + ". " + (r.food - LINE).toFixed(1) + " points over 28% is " + usd0(over) + ".", "Bought, not used: a month with one more delivery reads high, and the stock counts that would adjust it are not in yet.", "The owner has not said whether 28% means food alone or food and paper. Both are shown, and neither is judged until he does."], to: { page: "home", sub: "food", l: "See food cost" } }); }
+      math: ["Bills dated in " + monthName(f.m.month) + " from every vendor, sorted by Crunchtime's category, over that month's net sales of " + usd0(r.net) + ".", "Food alone was " + pc1(r.food) + ". " + (r.food - LINE).toFixed(1) + " points over 28% is " + usd0(over) + ".", "Bought, not used: a month with one more delivery reads high, and this store doesn't have the two stock counts that would adjust it.", "The owner has not said whether 28% means food alone or food and paper. Both are shown, and neither is judged until he does."], to: { page: "home", sub: "food", l: "See food cost" } }); }
   return out.sort((a, b) => b.usdWeek - a.usdWeek);
 }
 /** What the row's store page section is */
