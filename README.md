@@ -380,7 +380,7 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - Reviewed before it was applied; five weak spots fixed (listed in the doc). Both passes were run by hand for Dec 31, 2026: every store answered on every feed, no row lost, hours add up to sales in every store, never more than two calls at once, the food and price tables worked out again.
 - **For the Data page**: `dunkin_ct_status()` (members only) gives the last passes, their state (good, partly, stopped, running), what is missing by feed, whether the timers are on, whether this morning's read is late, and how yesterday stands. Shape in the doc. No page reads it yet.
 - **Can be retired** (still deployed, nothing deleted): `oracle-look` (replaced by `site-look`), `crunchtime-test` (field names, first day only), `crunchtime-gl` (one run, filled `ct_gl`; would be needed again only for new accounts), `crunchtime-try` (no caller can reach it: `night_call` does not list it). The first three still open with the old one-off word, which is in this repo, so they are better gone.
-- Open: the store list is not part of the morning read, so a store that opens or closes is not noticed; items, mix detail and stock are not read either.
+- Open when written: the store list and items (both read every morning since branch `items-night`, last section); mix detail and stock are still not read.
 ## Jan 1, 2027: less text, more pictures (branch `design1`)
 
 - **The rule for every page**: a number or a picture first, then at most one short line. Nothing on the page runs over two lines. Source, dates, method and caveats sit behind the small "i" next to a title (`info` on `Page`, `Card`, `CardHead`: plain lines, or `[heading, line]` pairs; empty ones are dropped). What changes how a number is read stays in sight as a `Tag` ("Oracle only", "Holiday week", "What was bought").
@@ -504,3 +504,13 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Never add it** to Money back's "order less", to the estimates on Delivered and rung up, or to the Munchkins finding. Munchkins are left out of its dollars and shown apart.
 - **It rests on few days** (26 when written, three or four of each weekday). More register days change it most.
 - **Migration** `20270102010000_donut_insight.sql`, applied. `insight_assume`, `insight_rows_of` and `insights_refresh` were changed in place by that file: anyone who replaces one of them has to start from the function in the database, not from an older file. Worked out at 7:40 AM with the other findings and again at 7:45 after the morning's register days.
+
+## Jan 1, 2027: register items every morning, the store list, and what runs by itself (branch `items-night`)
+
+- **Everything on a timer is on one page**: `docs/what_runs_by_itself.md` (when, what, how to switch it off, what a failure looks like).
+- **Register items are read every morning from Jan 2, 2027** for every open store, in the same read that brought the hours, so Crunchtime gets no request more. Delivered and rung up, Money back, the donut order finding and Items then move on by themselves. A store whose item lines are more than 1% off its net sales is marked and asked again at 7:00. Migration `20270102020000_night_items.sql` (applied); cost, size and a proposal for how long to keep the lines: `docs/crunchtime_load.md`.
+- **The store list is read every morning** (one request; `crunchtime-pull` version 10). New, closed and reopened stores show on Data > Daily read.
+- **Data > Daily read** has Items sold next to Sales, Labor and Sales by hour (the hours were labeled Items before), says how many stores don't add up, and lists changes in the store list.
+- **Code 000000** (the company's own line in Crunchtime) was still counted in `dunkin_overview`, which no page reads, and four save functions would have taken it. It has no rows anywhere else. Migration `20270102020500_small_repairs.sql` (applied), which also takes the typed-in number out of the question on who changes donut orders.
+- **`home.draw.ts`** fails only when two heavy reads overlap (they are named in the file, with their times). Answers kept ready may load next to one.
+- **Waiting for the owner's yes** (nothing done): retire the functions `oracle-look`, `crunchtime-test`, `crunchtime-gl` and `crunchtime-try`; turn off public sign-ups; turn on leaked-password protection.
