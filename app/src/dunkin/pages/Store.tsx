@@ -2,7 +2,6 @@
 // labor, food cost, donuts, prices, cash and the kitchen screen. Each part says what it is held against and links to its page.
 // Store totals only. Nothing is judged except next to the owner's food cost line, and that is not colored yet.
 import * as React from "react";
-import { StoreDonutOrders } from "@/dunkin/pages/DonutOrders";
 import { BLUE, Columns, Mark, Trend } from "@/components/charts";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -10,6 +9,7 @@ import { Card, Empty, Insight, Legend, Page, Pager, See, Seg, Tag, Tile, Tiles, 
 import { k } from "@/lib/format";
 import { H, S, addD, cents, go, hasOt, hrs, md, mdY, money, num, otOnly, otWhy, range, scoped, set, useAsk, useS, wd, where } from "@/dunkin/core";
 import { Meter, Move, None, Oops, Wait } from "@/dunkin/parts";
+import { StoreDonutOrders } from "@/dunkin/pages/DonutOrders";
 import { LaborTime } from "@/dunkin/LaborTime";
 import { StoreReviews } from "@/dunkin/reviews/parts";
 import { LookRow } from "@/dunkin/pages/Home";
