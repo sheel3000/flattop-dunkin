@@ -101,7 +101,9 @@ def main():
             if fails >= 2: log('STOP: two errors in a row'); return 3
             # A look that failed or ran out of time is NOT a sign-out: the sign-in clock is kept, and no sign-in follows. (Until
             # Jan 1, 07:31 UTC this line reset the clock, so every timed-out look was followed by a sign-in: four in 14 minutes.)
-            time.sleep(20); continue
+            # Oracle may still be working on the question of the look that was cut. Asking again at once once brought back a wrong
+            # answer (August 2025 payments, about 1.8 times too high), so nothing is asked for five minutes.
+            log('nothing for 5 minutes, so that Oracle is never asked again while it still works on the cut question'); time.sleep(300); continue
         if j.get('stopped') and kind != 'look':
             log('look stopped:', j.get('stopped'))
             if 'password' in str(j.get('stopped')):
