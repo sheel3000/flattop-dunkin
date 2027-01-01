@@ -168,6 +168,66 @@ from ct_history_log group by what order by what;
 - MIX DETAIL history: one store's December 2025 (a timing test). It follows SALES, in the same order of months.
 - LABOR and HOURS: loaded by a second job with this script. Dec 30 and 31, 2025 were whole for LABOR when this was written.
 
+## The nightly read (written Jan 1, 2027; NOT applied, NOT switched on)
+
+Files, all on this branch and none of them applied:
+
+- `supabase/nightly/01_night_read.sql`: pg_cron and pg_net, two tables (`ct_night_runs`, `ct_night_queue`) and six functions.
+  Its long comment at the top says what it does, how, and every stop rule. Read that first.
+- `supabase/nightly/functions/crunchtime-pull|crunchtime-more|crunchtime-try/index.ts`: the three functions with the gate
+  changed and nothing else. They read the header `x-night-gate` and ask the database (`night_gate_ok`) whether the word is right.
+  No word in the source.
+- `supabase/nightly/02_switch_on.sql`: the two timers. The only thing that makes it run by itself.
+
+Already in (migration `20270101130000_night_gate.sql`): the vault word `night_gate`, made inside the database and never read out,
+and `night_gate_ok(p_word)`. Nothing uses them yet.
+
+What a morning looks like (Central time):
+
+| When | Pass | What is asked |
+|---|---|---|
+| 6:00 | `six` | Yesterday's SALES, LABOR and HOURS for every open store, asked again whatever was there. The bills with lines for yesterday's month (and the month before, in a month's first seven days). On Sunday morning, Saturday's count. |
+| 7:00 | `seven` | Yesterday for every store with no loaded answer. Saturday's count for stores still without one (to Tuesday morning). Then the two days before yesterday, whole, once more. |
+
+Each pass is queued as calls for half of the stores each, and a ten-second tick sends them: two in flight at most, each call
+one request to Crunchtime at a time as always. The tick exists only while there is work. A pass ends with one line in `ct_pulls`
+(`night:six`, `night:seven`), and `food_month_refresh` and `prices_refresh` are run if bills or counts came in.
+
+How long, from the seconds measured above with two in flight: the six o'clock pass about 11 minutes, about 16 on a Sunday
+morning (the count), about 19 at worst (a Sunday in a month's first week). The seven o'clock pass about 17 to 19 minutes, so it
+ends near 7:20; what it re-asks for YESTERDAY is done in its first two minutes, the rest is the two older days.
+
+To switch over, in this order, when the history loads are finished (they use the old gate word):
+
+1. Apply `01_night_read.sql` through the owner's card. Nothing runs yet.
+2. Deploy the three functions from `supabase/nightly/functions/` (copy them over `supabase/functions/` in the same commit),
+   `verify_jwt` off as now. From this moment the old word opens nothing and `tools/ct_history.sh` no longer works.
+3. Run one pass by hand and watch it: `select public.ct_nightly('six', true);` then `select public.ct_night_status();` every
+   half minute. Look at the last `night:six` line in `ct_pulls` and at the day in `ct_history_log`.
+4. Only then run `02_switch_on.sql`.
+
+Loads by hand after the switch go through the same queue and need no word:
+
+```sql
+select public.ct_load('sales', '2026-07-31', '2026-07-01');            -- a day a call, newest first
+select public.ct_load('lines', '2026-12-01', '2026-11-01');            -- a month a call
+select public.ct_load('counts', '2026-11-28', '2026-10-03');           -- every seventh day
+select public.ct_load('labor', '2026-12-30', null, '{"again":true}');  -- ask again (the store list is filled in)
+select public.ct_night_status();                                        -- where the queue stands
+```
+
+They wait behind the nightly's calls, and the cap of two in flight holds for everything together. After a load of bills or
+counts by hand the small tables are worked out again by themselves when the load's run closes.
+
+Stop rules, all in `ct_night_tick`: a 429, the function's own "four errors in a row", Crunchtime's "Not accepting requests"
+(`c_trip`, 1 as written: see the note in the file before switching on), or a refused gate stop every open run for good; after a
+429 nothing new can be queued for six hours. A call with no proper answer is sent three times at most. Nothing loops.
+
+Tested Jan 1, 2027 on a scratch Postgres with made-up stores and a pretend edge function (not on the real database): a whole six
+o'clock pass with calls that run out of time and go on where they stopped, the seven o'clock pass, a stop on "Not accepting
+requests" and the seven o'clock pass picking up what was left, a 429, a refused gate, calls that die, time out or never answer,
+and loads by hand waiting behind the nightly. Never more than two in flight in any of them.
+
 ## Stop rules
 
 1. A 429 from Crunchtime: the function stops at once and says `limited` above 0, the script ends with code 3. Do not start it
