@@ -1,3 +1,4 @@
+-- Applied Dec 31, 2026, 9:21 PM Central (migration email_reports), after the approval card was answered. Everything below this line is what was applied, and the two functions have the same md5 as the database.
 -- Email reports for Flattop for Dunkin': who gets the daily and weekly emails, the master switch, a log of what was sent,
 -- and the two reads the emails are drawn from. Additive only: nothing existing is changed or dropped.
 -- Only the email-reports edge function (service role) touches any of it: row security is on with no policies, and the two
