@@ -1,4 +1,4 @@
--- Offers, payments, ways of ordering, the delivery apps' offers and the food quality signs for any stretch of days.
+-- (applied Jan 1, 2027) -- Offers, payments, ways of ordering, the delivery apps' offers and the food quality signs for any stretch of days.
 -- Nothing stored is changed: these are new functions beside the ones the pages had.
 
 -- Two days match when they are as far into their own stretch (the page sends 7 days, 364 days, or the 1st of the other month), as in dunkin_period. A change counts matching
@@ -34,11 +34,11 @@ end $$;
 -- other stretch when both are by day. rows: [name, group, amount, count, compared amount, compared count, amount before, count before].
 create or replace function public.dunkin_orc_span(p_kind text, p_from date, p_to date, p_cmp_from date default null, p_cmp_to date default null) returns jsonb
 language plpgsql stable security definer set search_path to 'public' set jit to 'off' as $$
-declare k text := case p_kind when 'tender' then 'tender' else 'type' end; n int := p_to - p_from + 1; byday boolean; cmpday boolean := false; ms text[]; fell boolean := false; r jsonb; v_all text[]; bad text[]; v_off integer := p_from - p_cmp_from; v_days date[];
+declare k text := case p_kind when 'tender' then 'tender' else 'type' end; v_n int := p_to - p_from + 1; byday boolean; cmpday boolean := false; ms text[]; fell boolean := false; r jsonb; v_all text[]; bad text[]; v_off integer := p_from - p_cmp_from; v_days date[];
 begin
   if auth.uid() is null or not exists (select 1 from members x where x.user_id = auth.uid()) then return jsonb_build_object('allowed', false); end if;
-  if p_kind not in ('order_type', 'tender') or n is null or n < 1 or n > 800 then return jsonb_build_object('allowed', true, 'error', 'question'); end if;
-  byday := n <= 62 and (select count(distinct o.day) from orc_rows o where o.kind = k and o.closed and o.day >= p_from and o.day <= p_to and coalesce(o.n1, 0) <> 0) = n;
+  if p_kind not in ('order_type', 'tender') or v_n is null or v_n < 1 or v_n > 800 then return jsonb_build_object('allowed', true, 'error', 'question'); end if;
+  byday := v_n <= 62 and (select count(distinct o.day) from orc_rows o where o.kind = k and o.closed and o.day >= p_from and o.day <= p_to and coalesce(o.n1, 0) <> 0) = v_n;
   if byday and p_cmp_from is not null then
     select array_agg(distinct o.day) into v_days from orc_rows o where o.kind = k and o.closed and o.day >= p_from and o.day <= p_to and o.day - v_off <= p_cmp_to
       and exists (select 1 from orc_rows x where x.kind = k and x.closed and x.day = o.day - v_off and coalesce(x.n1, 0) <> 0);
@@ -50,7 +50,7 @@ begin
     sd as (select count(*) filter (where s.day = any (v_days)) now, count(*) filter (where s.day + v_off = any (v_days)) was from ct_sales_day s where s.location_code <> '000000' and s.net >= 100 and ((s.day >= p_from and s.day <= p_to) or (s.day >= p_cmp_from and s.day <= p_cmp_to)))
     select jsonb_build_object('basis', 'days', 'from', p_from, 'to', p_to, 'months', '[]'::jsonb, 'fell_back', false,
       'cmp', case when cmpday then jsonb_build_object('from', p_cmp_from, 'to', p_cmp_to, 'days', cardinality(v_days), 'store_days', (select now from sd), 'was_store_days', (select was from sd)) end,
-      'rows', (select coalesce(jsonb_agg(jsonb_build_array(c.name, orc_type_group(c.name), round(c.a, 2), c.c, round(c.ca, 2), c.cc, case when cmpday then coalesce(round(p.a, 2), 0) end, case when cmpday then coalesce(p.c, 0) end) order by c.a desc nulls last), '[]') from c left join p using (name) where coalesce(c.a, 0) <> 0 or coalesce(c.c, 0) <> 0)) into r;
+      'rows', (select coalesce(jsonb_agg(jsonb_build_array(name, orc_type_group(name), coalesce(round(c.a, 2), 0), coalesce(c.c, 0), case when cmpday then coalesce(round(c.ca, 2), 0) end, case when cmpday then coalesce(c.cc, 0) end, case when cmpday then coalesce(round(p.a, 2), 0) end, case when cmpday then coalesce(p.c, 0) end) order by c.a desc nulls last), '[]') from c full join p using (name) where coalesce(c.a, 0) <> 0 or coalesce(c.c, 0) <> 0 or coalesce(p.a, 0) <> 0)) into r;
   else
     with l as (select m.* from orc_group_month m where m.kind in ('order_type', 'tender') and m.read_at = (select max(x.read_at) from orc_group_month x where x.kind = m.kind and x.period = m.period)),
     t as (select period, sum(n1) filter (where kind = 'tender') ta, sum(n2) filter (where kind = 'tender') tc, sum(n1) filter (where kind = 'order_type') oa, sum(n2) filter (where kind = 'order_type') oc from l group by 1)
@@ -66,7 +66,7 @@ begin
       'touched', (select coalesce(jsonb_agg(to_char(g, 'YYYY-MM') order by g), '[]') from generate_series(date_trunc('month', p_from), date_trunc('month', p_to), interval '1 month') g),
       'months', (select coalesce(jsonb_agg(jsonb_build_array(mm.p, (select pr.y from pr where pr.p = mm.p), sd.st) order by mm.p), '[]') from mm left join sd on sd.p = mm.p),
       'cmp', (select case when count(*) > 0 then jsonb_build_object('months', jsonb_agg(pr.p order by pr.p), 'was', jsonb_agg(pr.y order by pr.p), 'store_days', (select sum(n) from sd where p in (select p from pr)), 'was_store_days', (select sum(n) from sd where p in (select y from pr))) end from pr),
-      'rows', (select coalesce(jsonb_agg(jsonb_build_array(c.name, orc_type_group(c.name), round(c.a, 2), c.c, round(c.ca, 2), c.cc, case when c.ca is not null then coalesce(round(p.a, 2), 0) end, case when c.ca is not null then coalesce(p.c, 0) end) order by c.a desc nulls last), '[]') from c left join p using (name) where coalesce(c.a, 0) <> 0 or coalesce(c.c, 0) <> 0)) into r;
+      'rows', (select coalesce(jsonb_agg(jsonb_build_array(name, orc_type_group(name), coalesce(round(c.a, 2), 0), coalesce(c.c, 0), case when q.n > 0 then coalesce(round(c.ca, 2), 0) end, case when q.n > 0 then coalesce(c.cc, 0) end, case when q.n > 0 then coalesce(round(p.a, 2), 0) end, case when q.n > 0 then coalesce(p.c, 0) end) order by c.a desc nulls last), '[]') from c full join p using (name) cross join (select count(*) n from pr) q where coalesce(c.a, 0) <> 0 or coalesce(c.c, 0) <> 0 or coalesce(p.a, 0) <> 0)) into r;
   end if;
   return r || jsonb_build_object('allowed', true, 'kind', p_kind, 'row_columns', '["name","group","amount","count","compared_amount","compared_count","amount_before","count_before"]'::jsonb);
 end $$;
