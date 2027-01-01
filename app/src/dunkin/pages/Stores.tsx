@@ -20,6 +20,7 @@ import { MonthsView } from "@/dunkin/pages/Months";
 import { WideTable } from "@/dunkin/pages/StoresWide";
 import { PeriodGrid, PeriodLine, usePicked } from "@/dunkin/PeriodCards";
 import { PeriodCompare, PeriodYear, StorePeriod } from "@/dunkin/PeriodStores";
+import { WeatherEffects } from "@/dunkin/weatherparts";
 
 const TABS = [{ k: "table", l: "Table" }, { k: "days", l: "Over time" }, { k: "compare", l: "Compare" }, { k: "order", l: "How people order" }, { k: "years", l: "Years" }, { k: "streaks", l: "Streaks" }];
 export function Stores() {
@@ -48,7 +49,7 @@ function TableTab() {
 function YearsTab({ v: per }: { v?: View }) {
   const [v, setV] = React.useState("Month by month");
   /* a day is what a first visit has: the months come first then, and the day sits under them */
-  return <>{per && per.k !== "day" ? <PeriodYear v={per} /> : null}<Seg o={["Month by month", "Same dates"]} v={v} on={setV} />{v === "Month by month" ? <MonthsView /> : <Years />}{per && per.k === "day" ? <PeriodYear v={per} /> : null}</>;
+  return <>{per && per.k !== "day" ? <PeriodYear v={per} /> : null}<Seg o={["Month by month", "Same dates"]} v={v} on={setV} />{v === "Month by month" ? <MonthsView /> : <Years />}{per && per.k === "day" ? <PeriodYear v={per} /> : null}<WeatherEffects /></>;
 }
 type HM = "Sales" | "Labor" | "Checks";
 /** The two weeks on file: a line for the stores in view, then every store against every day */

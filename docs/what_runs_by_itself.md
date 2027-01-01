@@ -10,6 +10,7 @@ at the Chicago clock itself, or does no harm the second time.
 
 | When | Job (`cron.job.jobname`) | What it does | Needs |
 |---|---|---|---|
+| 4:30 | `weather-night`, every minute to 4:59 | Weather: the last 12 days of NOAA's record, yesterday's Weather Service report, the week's forecast. About 32 small requests, four a minute at most, done in about ten minutes. It sends only weather station numbers and places | Nothing |
 | 5:05 | `reviews-read` | Google reviews for a third of the stores, so each store every third day. About 16 cents a month | The function secret `MONID_API_KEY` |
 | 6:00 | `ct-night-six` (again 6:10, 6:20 if the first could not start) | Crunchtime: yesterday's sales, labor, items sold with sales by hour, the month's bills, then the store list. About 10 minutes | The gate word in the vault |
 | 6:00 | `orc-night-plan`, then `orc-night-tick` every minute from 6:01 to 7:59 | Oracle: yesterday's net, checks, discounts, kitchen times, counter, what sold, offers, voids | The saved Oracle sign-in at Kernel |
@@ -19,6 +20,7 @@ at the Chicago clock itself, or does no harm the second time.
 | 7:45 | `kept-donuts` | Works out the Donuts pages and the donut order finding | Nothing |
 | 7:47 | `kept-streaks` | Works out Streaks (Home, Stores > Streaks, each store's page) | Nothing |
 | 7:50 | `kept-moneyback` | Works out Donuts > Money back | Nothing |
+| Mondays 8:10 (9:10 in summer) | `weather-effects` | Works out again what weather and holidays moved with. About 8 seconds | Nothing |
 
 - In winter the other three kept answers (not `kept-streaks`, which runs once, at 7:47 all year) also run an hour earlier, at 6:40, 6:45 and 6:50; in summer an hour later. The second run replaces the first.
 - `ct-night-tick` (every 10 seconds) is not on the clock. It exists only while Crunchtime has calls waiting, in the morning or for a load by
