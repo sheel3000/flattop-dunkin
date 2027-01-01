@@ -19,7 +19,12 @@
 # What it leans on: the function crunchtime-pull notes every store and day it has asked in the table ct_history_log,
 # so nothing is asked twice, here or from any other computer. This script also keeps a small progress file of the days
 # it has finished (CT_PROGRESS, default ~/.flattop-dunkin-history.tsv) so that finished days are skipped without a request.
-# It stops by itself, at once, if Crunchtime says "too many requests" (429) or errors repeat. Never run two copies at once.
+# It stops by itself, at once, if Crunchtime says "too many requests" (429) or errors repeat.
+#
+# How many at once: one copy sends one request at a time. Two copies may run side by side only when they are told apart,
+# either by feed (one for labor, one for hours) or by CT_LANE for the same feed on different days, for example
+#   CT_LANE=a tools/ct_history.sh sales 2025-07-01 2026-03-31   and   CT_LANE=b tools/ct_history.sh sales 2026-12-16 2026-04-01
+# A second copy with the same feed and lane is refused. Keep to the number of copies the owner has agreed (two a job, Jan 1, 2027).
 set -u
 WHAT="${1:-}"; A="${2:-}"; B="${3:-}"; MINUTES="${4:-0}"
 URL="${CT_URL:-https://aivtwfnbawtiprbtsgma.supabase.co/functions/v1/crunchtime-pull}"
@@ -29,7 +34,8 @@ EXTRA="${CT_EXTRA:-}"                          # more JSON fields, for example: 
 case "$WHAT" in sales|labor|items) FEED="$WHAT"; ONLY="";; hours) FEED="items"; ONLY=',"only":"hours"';; *) echo "what must be sales, labor, hours or items"; exit 2;; esac
 day_ok() { [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -u -d "$1" +%F >/dev/null 2>&1; }
 day_ok "$A" && day_ok "$B" || { echo "days must look like 2025-07-01"; exit 2; }
-exec 9>"/tmp/ct_history.lock"; flock -n 9 || { echo "another copy is running: only one at a time"; exit 2; }
+LANE="${CT_LANE:-1}"; [[ "$LANE" =~ ^[A-Za-z0-9]{1,8}$ ]] || { echo "CT_LANE must be a short name like a or b"; exit 2; }
+exec 9>"/tmp/ct_history.$WHAT.$LANE.lock"; flock -n 9 || { echo "another copy is already running for $WHAT, lane $LANE"; exit 2; }
 touch "$PROGRESS"
 start=$(date +%s); step=1; [[ "$B" < "$A" ]] && step=-1
 d="$A"; days=0; calls=0; got=0; empty=0; failed=0

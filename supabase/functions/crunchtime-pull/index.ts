@@ -10,6 +10,8 @@
 //   This way is gentle on purpose: ONE request to Crunchtime at a time with a pause before each, it stops at once if Crunchtime
 //   says 429, and stops after four errors in a row. Each store and day asked is noted in ct_history_log, so the same request can
 //   simply be sent again until the answer says left: 0. "back" still works exactly as before when no day is given.
+//   In ct_history_log the feed is noted as sales, labor, items, or hours (items asked with only: "hours"). A day noted as items
+//   also counts as done for hours; a day noted as hours is still asked again for items, because its item lines were not kept.
 const KEY = "ct-test-8f3a1c7e52d94b06";   // a one-off word while this is being tried, not a credential
 const HOST = "https://webservices.net-chef.com";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -127,9 +129,10 @@ Deno.serve(async (req: Request) => {
     const list = ours.filter((s) => want ? want.has(s.code) : (s.active || body.closed === true)).map((s) => s.code);   // only ever our own stores
     const f0 = Math.max(Number(body.from) || 0, 0), slice = list.slice(f0, f0 + Math.min(Math.max(Number(body.count) || 200, 1), 200));
     const seen = new Set<string>(); let logOk = true;
+    const noted = what === "items" && body.only === "hours" ? "hours" : what, covers = noted === "hours" ? "in.(hours,items)" : "eq." + noted;
     const lo = days.reduce((x, y) => x < y ? x : y), hi = days.reduce((x, y) => x > y ? x : y);
     for (let off = 0; off < 20000; off += 1000) {
-      const r = await fetch(`${rest}ct_history_log?select=day,location_code&what=eq.${what}&day=gte.${lo}&day=lte.${hi}&status=in.(200,404)&order=day,location_code&limit=1000&offset=${off}`, { headers: auth });
+      const r = await fetch(`${rest}ct_history_log?select=day,location_code&what=${covers}&day=gte.${lo}&day=lte.${hi}&status=in.(200,404)&order=day,location_code&limit=1000&offset=${off}`, { headers: auth });
       if (!r.ok) { logOk = false; break; } const rows: any[] = await r.json(); if (body.again !== true) for (const x of rows) seen.add(x.day + "|" + x.location_code); if (rows.length < 1000) break;
     }
     const pairs: [string, string][] = []; for (const d of days) for (const c of slice) if (!seen.has(d + "|" + c)) pairs.push([d, c]);
@@ -147,13 +150,13 @@ Deno.serve(async (req: Request) => {
       if (Date.now() - t0 > budget) { stopped = "time"; break; }
       const st = await one(c, dmy(new Date(d + "T00:00:00Z")), d, gentle, keepItems); asked++;
       if (limited) { stopped = "Crunchtime asked for fewer requests"; break; }
-      log.push({ what, day: d, location_code: c, status: st, asked_at: stamp });
+      log.push({ what: noted, day: d, location_code: c, status: st, asked_at: stamp });
       if (st === 200 || st === 404) { settled++; run = 0; } else if (++run >= 4) { stopped = "four errors in a row"; break; }
       if (asked % 20 === 0) await flush();
     }
     await flush();
     if (asked) await db("ct_pulls", { what, day: days[0], asked, got, empty, failed, note: "history " + days[0] + (days.length > 1 ? " to " + days[days.length - 1] : "") + (stopped && stopped !== "time" ? "; stopped: " + stopped : "") }, "return=minimal");
-    return Response.json({ ok: true, what, mode: "day", day: days[0], to: days[days.length - 1], stores: slice.length, asked, got, empty, failed, skipped, left: pairs.length - settled, limited, stopped: stopped || null, noted: logOk, calls, statuses, said, ms: Date.now() - t0 });
+    return Response.json({ ok: true, what, mode: "day", noted_as: noted, day: days[0], to: days[days.length - 1], stores: slice.length, asked, got, empty, failed, skipped, left: pairs.length - settled, limited, stopped: stopped || null, noted: logOk, calls, statuses, said, ms: Date.now() - t0 });
   }
 
   const wide = what === "items" ? 3 : 5;
