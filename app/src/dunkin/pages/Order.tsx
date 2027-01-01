@@ -5,7 +5,7 @@ import * as React from "react";
 import { Heat } from "@/components/charts";
 import { Card, CardHead, Seg, Tag, Tile, Tiles } from "@/components/kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { H, S, cents, fmtD, ids, money, num, set, useAsk, useS } from "@/dunkin/core";
+import { H, S, cents, fmtD, ids, money, num, set, useAsk, useS, where } from "@/dunkin/core";
 import { Meter, None, Shade, SortTable, shade, type TC } from "@/dunkin/parts";
 import { GroupMonths, type GM } from "@/dunkin/pages/OrderMonths";
 
@@ -19,7 +19,7 @@ type G = { net: number; checks: number; avg: number | null; sn: number; sc: numb
 type Row = { code: string; name: string; sub: string; g: Record<string, G>; net: number };
 /** The answer's groups rows, by store: [store, group, net, checks, avg_check, share_net, share_checks] */
 export function byStore(d: OrcMonth | null): Row[] {
-  const o = new Map<string, Row>(); for (const r of d?.groups || []) { const code = String(r[0]), st = H.by[code]; let x = o.get(code); if (!x) o.set(code, (x = { code, name: st ? st.short : code, sub: st ? st.city || "" : "", g: {}, net: 0 })); x.g[String(r[1])] = { net: Number(r[2]) || 0, checks: Number(r[3]) || 0, avg: r[4] == null ? null : Number(r[4]), sn: Number(r[5]) || 0, sc: Number(r[6]) || 0 }; x.net += Number(r[2]) || 0; }
+  const o = new Map<string, Row>(); for (const r of d?.groups || []) { const code = String(r[0]), st = H.by[code]; let x = o.get(code); if (!x) o.set(code, (x = { code, name: st ? st.short : code, sub: st ? (innerWidth < 640 ? st.city || "" : where(st)) : "", g: {}, net: 0 })); x.g[String(r[1])] = { net: Number(r[2]) || 0, checks: Number(r[3]) || 0, avg: r[4] == null ? null : Number(r[4]), sn: Number(r[5]) || 0, sc: Number(r[6]) || 0 }; x.net += Number(r[2]) || 0; }
   return [...o.values()];
 }
 /** The middle store for each group: [group, share_net, share_checks, avg_check] */

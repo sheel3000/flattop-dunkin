@@ -357,3 +357,10 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - A point with nothing on either side of it in a dashed or thin line now gets a dot (`Trend`), so a lone month is not invisible.
 - For the coordinator: the by-store table can only move a month to Crunchtime when `dunkin_years('heat')` holds both years of it; today it reaches back 18 months.
 - `app/test/home.draw.ts` answers a store's Crunchtime months from `dunkin_years_months_<store>.json` and, with `SAY=1`, prints what each store page says under "Month by month". Figures are kept out of this file.
+
+## Jan 1, 2027: less text, more pictures (branch `design1`)
+
+- **The rule for every page**: a number or a picture first, then at most one short line. Nothing on the page runs over two lines. Source, dates, method and caveats sit behind the small "i" next to a title (`info` on `Page`, `Card`, `CardHead`: plain lines, or `[heading, line]` pairs; empty ones are dropped). What changes how a number is read stays in sight as a `Tag` ("Oracle only", "Holiday week", "What was bought").
+- **Shared pieces** are in `app/src/components/kit.tsx` (`Tag`, `See`, `Tile`, `Tiles`, `Big`, `Insight`, `Fold`, `Legend`) and `app/src/dunkin/parts.tsx` (`Ranked`, `Meter`, `Strip`, `Stats`, `SortTable` with `bar` and `trend` columns, `Note` with `more`, `None`, `Oops`, `NotLoaded`). The cards Today so far and The counter share are in `app/src/dunkin/oracle.tsx`.
+- **One read at a time still holds**: a store's page asks its own answers, then labor over time (`LaborTime` calls `onSettled`), then the kitchen screen, the months and how people order.
+- **Checks**: `home.draw.ts` opens the "i" of the cards it checks and looks for the long text there. It also takes `dunkin_labor_time.json` in the answers folder.

@@ -28,7 +28,7 @@ function Paid() {
 function Sold() {
   const { d, err, again } = useAsk<Groups>("dunkin_extra", { p_what: "groups" }); if (!d) return err ? <Oops t={err} again={again} /> : <Wait h={300} />;
   const G = fold(d.groups || [], ["qty", "gross", "discounts", "net"]).filter((x) => Number(x.gross) !== 0).sort((a, b) => b.net - a.net);
-  return G.length ? <SoldCard groups={G} title="What sold today" tags={<At t={d.read_at} />} read={readAt(d.read_at)} /> : <Card title="What sold today"><None icon="clock" t="Oracle's sales by group haven't been read yet today" /></Card>;
+  return G.length ? <SoldCard sum groups={G} title="What sold today" tags={<At t={d.read_at} />} read={readAt(d.read_at)} /> : <Card title="What sold today"><None icon="clock" t="Oracle's sales by group haven't been read yet today" /></Card>;
 }
 type SK = "name" | "net" | "checks" | "speed" | "prep";
 /** Oracle's "speed of service" and "prep time": how long an order stays on the expediter screen and on the prep screen before someone clears it (Oracle's own manual).
