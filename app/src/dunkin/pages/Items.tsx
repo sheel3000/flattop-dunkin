@@ -4,16 +4,18 @@ import { Columns } from "@/components/charts";
 import { Card, Page, Seg, SubTabs } from "@/components/kit";
 import { k } from "@/lib/format";
 import { H, S, addD, agg, cents, codesArg, count, hour, ids, md, money, num, scopeLabel, useAsk, useS, wd } from "@/dunkin/core";
-import { None, Note, Pending, Ranked, Stats } from "@/dunkin/parts";
+import { None, Note, Only, Pending, Ranked, Stats } from "@/dunkin/parts";
 import { byHour, open } from "@/dunkin/pages/Today";
-import { Categories, Paid } from "@/dunkin/pages/Mix";
+import { Categories, Paid, useMixDay } from "@/dunkin/pages/Mix";
+import { MenuToday } from "@/dunkin/pages/Menu";
 
-const TABS = [{ k: "", l: "Items" }, { k: "categories", l: "Categories" }, { k: "paid", l: "How it was paid" }];
+const TABS = [{ k: "", l: "Items" }, { k: "menu", l: "Menu items today" }, { k: "categories", l: "Categories" }, { k: "paid", l: "How it was paid" }];
 
 type D = { days?: string[]; stores: number | null; all?: { amount: number; qty: number; items: number }; items?: { item: string; qty: number; amount: number; stores: number; by?: number[] }[]; parts?: { item: string; qty: number; amount: number }[] };
 export function Items() {
-  useS(); const sub = S.sub === "categories" || S.sub === "paid" ? S.sub : "", tabs = <SubTabs page="items" tabs={TABS} cur={sub} />;
-  if (sub) return <Page title="Items" sub={sub === "paid" ? "How the day was paid. Read from Crunchtime" : "Sales by menu category. Read from Crunchtime"} tabs={tabs}>{sub === "paid" ? <Paid /> : <Categories />}</Page>;
+  useS(); const sub = S.sub === "categories" || S.sub === "paid" || S.sub === "menu" ? S.sub : "", tabs = <SubTabs page="items" tabs={TABS} cur={sub} />, mixDay = useMixDay(sub === "categories" || sub === "paid");
+  if (sub === "menu") return <Page title="Items" sub="Menu items sold today so far, all stores together. Read from Oracle, one reading at a time" tabs={tabs}><MenuToday /></Page>;
+  if (sub) return <Page title="Items" sub={sub === "paid" ? "How the day was paid. Read from Crunchtime" : "Sales by menu category. Read from Crunchtime"} right={mixDay ? <Only t={"Only has " + wd(mixDay) + ", " + md(mixDay)} /> : null} tabs={tabs}>{sub === "paid" ? <Paid /> : <Categories />}</Page>;
   return <List tabs={tabs} />;
 }
 function List({ tabs }: { tabs: React.ReactNode }) {
