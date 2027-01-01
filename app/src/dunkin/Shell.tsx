@@ -14,7 +14,7 @@ type P = { k: string; l: string; i: IconName };
 export const NAV: P[] = [{ k: "home", l: "Home", i: "home" }, { k: "today", l: "Today", i: "calendar" }, { k: "stores", l: "Stores", i: "store" }, { k: "labor", l: "Labor", i: "clock" }, { k: "schedule", l: "Schedule", i: "calendar-check" }, { k: "items", l: "Items", i: "chart-capsule" }, { k: "orders", l: "Orders", i: "truck" }, { k: "stock", l: "Stock", i: "layers" }, { k: "prices", l: "Prices", i: "trending-up" }, { k: "dcp", l: "National DCP", i: "invoice-add" }, { k: "donuts", l: "Donuts", i: "chef-hat" }];
 const DATA: P = { k: "data", l: "Data", i: "folder" }, ALL = NAV.concat([DATA]), TABS = ["home", "today", "stores", "labor"];
 /** Which pages read one day. The day sits in the top bar, on a phone where the logo is on other pages. On Today so far two cards follow it: sales by store and the kitchen screen times */
-const byDay = (p: string) => p === "home" || p === "store" || p === "today" || (p === "stores" && S.sub !== "years") || p === "labor" || (p === "items" && (!S.sub || S.sub === "items")) || (p === "donuts" && S.sub === "day");
+const byDay = (p: string) => p === "home" || p === "store" || p === "today" || (p === "stores" && S.sub !== "years" && S.sub !== "order") || p === "labor" || (p === "items" && (!S.sub || S.sub === "items" || S.sub === "offers")) || (p === "donuts" && S.sub === "day");
 /** Emails sits with Data and Settings at the bottom of the sidebar, and in More on a phone */
 const EMAILS: P = { k: "emails", l: "Emails", i: "mail" }; ALL.push(EMAILS);
 /** Settings sits under Data at the bottom of the sidebar, and in More on a phone */

@@ -5,7 +5,8 @@
 //
 // The folder holds: dunkin_history.json, dunkin_me.json, dunkin_worth.json, donuts.json (dunkin_worth_more),
 // dunkin_food_months.json, dunkin_food_stores.json and dunkin_food_<store>.json, dunkin_prices.json and
-// dunkin_prices_<store>.json, kitchen.json (dunkin_orc_kitchen). A missing file reads as "did not load".
+// dunkin_prices_<store>.json, kitchen.json (dunkin_orc_kitchen), dunkin_orc_store_months.json (every store; a store's page gets
+// its own rows) and dunkin_orc_month_order_type.json. A missing file reads as "did not load".
 // It also checks the order of the reads: the short list first, and the bills only on the screens that show them.
 //
 // Run, from the repo: (cd app && npm run build) && NODE_PATH=$(npm root -g) npx tsx app/test/home.draw.ts <answers folder> <pictures folder> [store code ...]
@@ -38,6 +39,9 @@ function answer(fn: string, body: any): unknown {
   if (fn === "dunkin_prices") return body?.p_store ? read("dunkin_prices_" + body.p_store) : read("dunkin_prices");
   if (fn === "dunkin_orc_kitchen") return read("kitchen");
   if (fn === "dunkin_food") return body?.p_store ? read("dunkin_food_" + body.p_store) : read("dunkin_food_" + body?.p_what) || read("dunkin_food");
+  // Oracle's store months: the one saved answer holds every store; a store's own question gets only its rows, as the function gives it
+  if (fn === "dunkin_orc_store_months") { const a = read(fn) as any; return a && body?.p_code ? { ...a, store: body.p_code, rows: (a.rows || []).filter((r: any[]) => r[0] === body.p_code) } : a; }
+  if (fn === "dunkin_orc_month") return read("dunkin_orc_month_" + body?.p_kind);
   return read(fn);
 }
 async function open(look: Look, hash: string) {
@@ -98,18 +102,20 @@ async function run(look: Look) {
   if (o.asked.indexOf("dunkin_worth") < 0 || (FOOD_ALL && o.asked.indexOf("dunkin_worth") > o.asked.indexOf("dunkin_food:months"))) problems.push("home " + look.name + ": the short list was not read first: " + o.asked.join(", "));
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("home " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   if (o.most() > 1) problems.push("home " + look.name + ": " + o.most() + " reads at once");
-  want(t, "home " + look.name, ["Home", "What changed", "Worth a look", "Stores that moved most", "on both sides", "Against the same weekdays a year ago", FOOD_ALL ? /Bought, not used/ : PREP, "not in this short list"]);
+  want(t, "home " + look.name, ["Home", "What changed", "Worth a look", "Stores that moved most", "on both sides", "Against the same weekdays a year ago", FOOD_ALL ? /Bought, not used|Used, food and paper/ : PREP, "not in this short list"]);
   // a row opens to its math
   const first = o.page.locator("ol > li > button[aria-expanded]").first(); if (await first.count()) { await first.click(); await o.has("How this is worked out"); t = await o.shot("02-home-row-open"); want(t, "row " + look.name, ["How this is worked out"]); }
   await o.ctx.close();
   o = await open(look, "#/home/worth"); await o.has(/worth a look|Worth a look/); await o.has("Vendor prices stepped up"); await sleep(600); t = await o.shot("03-worth");
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("worth " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
+  // vendor prices are asked a part at a time, as the Prices page asks: never the heavy "all", and in this order
+  { const pa = o.asked.filter((a) => a.startsWith("dunkin_prices")); if (pa.includes("dunkin_prices:all") || pa.join(",") !== "dunkin_prices:steps,dunkin_prices:basket,dunkin_prices:lists") problems.push("worth " + look.name + ": vendor prices were not asked as steps, basket, lists: " + pa.join(", ")); }
   if (o.most() > 1) problems.push("worth " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); want(t, "worth " + look.name, [/Most dollars|most dollars|a week across the rows|Nothing over/]); await o.ctx.close();
   o = await open(look, "#/home/ranks"); await o.has("Every store, ranked"); await sleep(800); t = await o.shot("04-ranks"); want(t, "ranks " + look.name, ["Every store, ranked", "Middle store"]);
   for (const b of ["Labor share", "Overtime hours", "Food bought"]) { await o.page.getByRole("button", { name: b, exact: true }).first().click(); await sleep(b === "Food bought" ? 900 : 250); const rt = await o.shot("05-ranks-" + b.toLowerCase().replace(/ /g, "-")); if (b === "Food bought" && !FOOD_ALL) want(rt, "food rank " + look.name, [PREP]); }
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("ranks " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   await o.ctx.close();
-  o = await open(look, "#/home/food"); await o.has(FOOD_ALL ? /By store, |Not in yet/ : PREP); await sleep(600); t = await o.shot("06-food"); want(t, "food " + look.name, FOOD_ALL ? ["28%", /Bought, not used|bought, not used/] : [PREP]);
+  o = await open(look, "#/home/food"); await o.has(FOOD_ALL ? /By store, |Not in yet/ : PREP); await sleep(600); t = await o.shot("06-food"); want(t, "food " + look.name, FOOD_ALL ? ["28%", /Used, food and paper|Bought, not used|bought, not used/] : [PREP]);
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("food " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   await o.ctx.close();
   // one state, and a day further back: the same pages on fewer stores and on another day's answer
@@ -118,7 +124,7 @@ async function run(look: Look) {
   const back = o.page.getByRole("button", { name: /Previous day|day before/i }).first(); if (await back.count()) { await back.click(); await sleep(1500); await o.shot("06c-home-day-before"); }
   await o.ctx.close();
   let n = 7;
-  for (const code of STORES) { o = await open(look, "#/store/" + code); await o.has("Worth a look here"); await o.has(/Time on the kitchen screen/); await sleep(2200); if (o.most() > 1) problems.push("store " + code + " " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); t = await o.shot(String(n++).padStart(2, "0") + "-store-" + code); want(t, "store " + code + " " + look.name, ["Sales", "Checks and average check", "Labor", "Food cost", "Vendor prices that stepped", "Cash, voids and comps", "Store totals only"]); await o.ctx.close(); }
+  for (const code of STORES) { o = await open(look, "#/store/" + code); await o.has("Worth a look here"); await o.has(/Time on the kitchen screen/); await o.has("How people order"); await sleep(2600); if (o.most() > 1) problems.push("store " + code + " " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); t = await o.shot(String(n++).padStart(2, "0") + "-store-" + code); want(t, "store " + code + " " + look.name, ["Sales", "Checks and average check", "Labor", "Food cost", "Vendor prices that stepped", "Cash, voids and comps", "Store totals only", "Month by month", "How people order"]); await o.ctx.close(); }
 }
 
 fs.mkdirSync(OUT, { recursive: true });

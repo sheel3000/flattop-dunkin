@@ -5,17 +5,20 @@ import * as React from "react";
 import { Trend } from "@/components/charts";
 import { Card, Drawer, Page, Seg, Stat } from "@/components/kit";
 import { H, S, STATE, fmtD, md, money, num, useAsk, useS, wd } from "@/dunkin/core";
+import { clock } from "@/dunkin/pages/SoFar";
 import { Find, None, Note, SortTable, Stats, Wait, type TC } from "@/dunkin/parts";
 import { priceOf } from "@/dunkin/worth";
 
 type Win = { from: string; to: string; earlier_from: string; earlier_to: string; recent_from: string; recent_to: string };
 type BRow = { vendor: string; day: string; stores: number; lines: number; index_pct: number };   // a day with no index is left out when the rows are read
 type Step = { vendor: string; item: string; product: string | null; pack: string | null; step_day: string | null; step_from: string | null; step_to: string | null; was: number; now: number; pct: number; stores: number; stores_buying: number; month_cost: number; month_cost_if_all: number };
-type Steps = { rises?: Step[]; falls?: Step[]; totals?: { rises: number; falls: number; rises_month_cost: number; falls_month_cost: number } };
+/** A vendor's whole count and dollars, from every step and not only the ones listed: the all-vendor totals are the sum of these rows */
+type ByV = { vendor: string; name?: string | null; rises: number; falls: number; rises_month_cost: number; falls_month_cost: number; rises_month_cost_if_all?: number | null; falls_month_cost_if_all?: number | null };
+type Steps = { rises?: Step[]; falls?: Step[]; totals?: { rises: number; falls: number; rises_month_cost: number; falls_month_cost: number; rises_month_cost_if_all?: number | null; falls_month_cost_if_all?: number | null; by_vendor?: ByV[] | null } };
 type List = { price: number; stores: number; states: string | null; qty: number };
 type Listed = { vendor: string; item: string; product: string | null; pack: string | null; lists?: List[]; gap_pct: number; stores: number; month_gap: number };
 type IDay = { day: string; stores: number; price: number; low: number; high: number; qty: number };
-type Ans = { window?: Win; basket?: BRow[]; steps?: Steps; lists?: { products?: Listed[]; totals?: { products: number; month_gap: number } }; days?: IDay[]; product?: string | null; pack?: string | null; first_day?: string | null; last_day?: string | null };
+type Ans = { /** when a kept answer was worked out */ as_of?: string | null; window?: Win; basket?: BRow[]; steps?: Steps; lists?: { products?: Listed[]; totals?: { products: number; month_gap: number } }; days?: IDay[]; product?: string | null; pack?: string | null; first_day?: string | null; last_day?: string | null };
 
 /** The vendors by the names people use for them */
 const VENDOR: Record<string, string> = { NDCP: "The distributor (National DCP)", SUP: "The donut kitchen", DEAN1: "Dean Foods" };
@@ -88,11 +91,13 @@ export function Prices() {
   // one after another: the basket, then the steps (one read for every vendor, the same one Home makes, so the two pages say the same), then the price lists
   const b = useAsk<Ans>("dunkin_prices", ask("basket")), rows = (b.d?.basket || []).filter((r) => r.index_pct != null).sort((x, y) => x.day.localeCompare(y.day)), flatV = (v: string) => rows.filter((r) => r.vendor === v).every((r) => Math.abs(r.index_pct) < 0.05), vendors = Array.from(new Set(rows.map((r) => r.vendor))).sort((x, y) => Number(flatV(x)) - Number(flatV(y)) || (x === "NDCP" ? -1 : y === "NDCP" ? 1 : x.localeCompare(y))), bDone = !!b.d || !!b.err;
   const sq = useAsk<Ans>("dunkin_prices", bDone ? ask("steps") : null), sDone = !!sq.d || !!sq.err, l = useAsk<Ans>("dunkin_prices", bDone && sDone ? ask("lists") : null), win = b.d?.window || sq.d?.window || l.d?.window, st = sq.d?.steps || null;
-  const estOf = (v: string) => { if (!st) return null; const up = (st.rises || []).filter((x) => x.vendor === v), dn = (st.falls || []).filter((x) => x.vendor === v); return { up: up.reduce((t, x) => t + Number(x.month_cost || 0), 0), nUp: up.length, down: dn.reduce((t, x) => t + Number(x.month_cost || 0), 0), nDown: dn.length, whole: (st.rises || []).length >= (st.totals?.rises ?? 0) }; };
+  // a vendor's own figure comes from the same all-vendor read (its by_vendor rows count every step, so the cards add up to Home's total to the dollar); an answer without them falls back to the rows listed and says so
+  const estOf = (v: string) => { if (!st) return null; const bv = (st.totals?.by_vendor || []).find((x) => x.vendor === v); if (bv) return { up: Number(bv.rises_month_cost || 0), nUp: Number(bv.rises || 0), down: Number(bv.falls_month_cost || 0), nDown: Number(bv.falls || 0), whole: true }; if (st.totals?.by_vendor) return null; const up = (st.rises || []).filter((x) => x.vendor === v), dn = (st.falls || []).filter((x) => x.vendor === v); return { up: up.reduce((t, x) => t + Number(x.month_cost || 0), 0), nUp: up.length, down: dn.reduce((t, x) => t + Number(x.month_cost || 0), 0), nDown: dn.length, whole: (st.rises || []).length >= (st.totals?.rises ?? 0) }; };
+  const asOf = sq.d?.as_of || b.d?.as_of || null;
   const head = "What the vendors' prices did, from the lines of every store's bills" + (S.scope.type === "all" ? "" : ". All stores together: this isn't split by state");
   return <Page title="Prices" sub={head}>
     {!b.d ? (b.err ? <NotIn t="Prices from the bills" what="The price numbers couldn't be read just now. They come from the lines of every store's vendor bills and fill in by themselves once that reading answers." err={b.err} again={b.again} /> : <><Wait h={90} /><Wait h={300} /></>) : !rows.length || !win ? <NotIn t="Prices from the bills" what="No bill lines are on file for the last 90 days yet. This page fills in by itself once they are." /> : <>
-      <Note>From every store's vendor bills, {md(win.from)} to {dY(win.to)} (the last 90 days with bills on file). Each store is held against its own middle price in the first 21 days, {md(win.earlier_from)} to {md(win.earlier_to)}, so a vendor that bills stores on different price lists doesn't blur it. Nothing is judged: a rise and a fall are shown the same way, and every dollar figure here is an estimate that holds only if prices and volume hold.</Note>
+      <Note>From every store's vendor bills, {md(win.from)} to {dY(win.to)} (the last 90 days with bills on file). Each store is held against its own middle price in the first 21 days, {md(win.earlier_from)} to {md(win.earlier_to)}, so a vendor that bills stores on different price lists doesn't blur it. Nothing is judged: a rise and a fall are shown the same way, and every dollar figure here is an estimate that holds only if prices and volume hold.{asOf ? " Worked out " + clock(asOf) + "." : ""}</Note>
       {vendors.map((v) => <Basket key={v} v={v} rows={rows.filter((r) => r.vendor === v)} win={win} est={estOf(v)} />)}
       {st ? <StepsCard st={st} win={sq.d?.window || win} onPick={setOpen} /> : sq.err ? <NotIn t="Prices that stepped and stayed" what="The list of prices that moved couldn't be read just now." err={sq.err} again={sq.again} /> : <Wait h={320} />}
       {l.d?.lists ? <Lists d={l.d.lists} win={l.d.window || win} onPick={setOpen} /> : l.err ? <NotIn t="Two price lists" what="The price lists couldn't be read just now." err={l.err} again={l.again} /> : <Wait h={240} />}
