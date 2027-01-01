@@ -57,6 +57,8 @@ function actualFor(week: string) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i)).filter((d) => d < NOW.slice(0, 10)).map((day, i) => ({ day, clocked_hours: [66.5, 71.25, 69, 70.75, 73.5, 78, 72][i], overtime_hours: [0, 0, 1.5, 0, 2.25, 6, 0][i], cost: [948, 1015, 990, 1008, 1060, 1142, 1026][i], net: [4810.2, 5180.4, 5302, 5365.75, 5240.1, 5822.6, 5460][i], checks: i === 2 ? null : [570, 612, 0, 640, 618, 690, 648][i] }));
   return { allowed: true, store: STORE, week, days };
 }
+/** With KEEP_SENT=<file>, every roster save the page makes is also written there, one to a line, so its exact shape can be replayed against the database inside a rolled-back transaction. Made-up people only, and the file stays outside the repo */
+const keepSent = (fn: string, body: unknown) => { if (process.env.KEEP_SENT) fs.appendFileSync(process.env.KEEP_SENT, JSON.stringify({ fn, body }) + "\n"); };
 const real = (name: string) => { if (!REAL) return null; const f = path.join(REAL, name); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
 
 type Look = { name: string; w: number; h: number; phone: boolean; dark: boolean };
@@ -92,7 +94,7 @@ async function open(look: Look, how: How = {}) {
     if (fn === "dunkin_schedule_demand") return json(200, a.p_store === STORE ? real("demand_" + a.p_week + ".json") || demandFor(a.p_week, how.hols, how.thin) : { allowed: true, store: a.p_store, week: a.p_week, days: [], last_year: [], rate: null, usual: null });
     if (fn === "dunkin_schedule_actual") return json(200, a.p_store === STORE ? real("actual_" + a.p_week + ".json") || actualFor(a.p_week) : { allowed: true, store: a.p_store, week: a.p_week, days: [] });
     if (fn === "dunkin_roster_get") return json(200, { allowed: true, store: a.p_store, ...(a.p_store === STORE ? roster : { people: [], settings: {}, updated_at: null }) });
-    if (fn === "dunkin_roster_save") { state.sent.push({ fn, body: a });
+    if (fn === "dunkin_roster_save") { state.sent.push({ fn, body: a }); keepSent(fn, a);
       // the same refusals the database makes: only the seven fields on a person, only the three settings
       const okP = Array.isArray(a.p_people) && a.p_people.every((p: any) => Object.keys(p).every((k) => ["id", "name", "role", "max_hours", "minor", "avail", "note"].includes(k)) && typeof p.id === "string" && p.id && !/\s/.test(p.id) && typeof p.name === "string" && p.name.trim() && p.name.length < 80 && (p.avail == null || (Array.isArray(p.avail) && p.avail.length === 7 && p.avail.every((w: any) => w == null || (/^([01]\d|2[0-3]):[0-5]\d$/.test(w.from) && (/^([01]\d|2[0-3]):[0-5]\d$/.test(w.to) || w.to === "24:00")))))) && new Set(a.p_people.map((p: any) => p.id)).size === a.p_people.length;
       if (!okP) return json(200, { allowed: true, saved: false, why: "people" });
