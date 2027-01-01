@@ -1,0 +1,57 @@
+#!/bin/bash
+# Loads Crunchtime history into the dunkin database, gently: one request to Crunchtime at a time, over a second apart.
+# It can be stopped at any moment (Ctrl-C) and started again with the same line: it carries on where it stopped.
+#
+#   tools/ct_history.sh <what> <first-day> <last-day> [minutes]
+#
+#   what        sales   daily sales and check counts by store        (one request a store a day)
+#               labor   hours and pay by store, totals only          (one request a store a day)
+#               hours   sales and checks by hour                     (several requests a store a day)
+#               items   items sold, plus the hours above             (the same requests as hours)
+#   first-day   where to start, like 2025-07-01
+#   last-day    where to end; may be earlier than first-day to walk backward (2026-12-16 2025-07-01)
+#   minutes     stop after this many minutes (default: run to the end)
+#
+# Examples
+#   tools/ct_history.sh sales 2025-07-01 2026-12-16        # 18 months of daily sales, oldest first
+#   tools/ct_history.sh labor 2026-12-16 2025-07-01 60     # labor, newest first, for one hour
+#
+# What it leans on: the function crunchtime-pull notes every store and day it has asked in the table ct_history_log,
+# so nothing is asked twice, here or from any other computer. This script also keeps a small progress file of the days
+# it has finished (CT_PROGRESS, default ~/.flattop-dunkin-history.tsv) so that finished days are skipped without a request.
+# It stops by itself, at once, if Crunchtime says "too many requests" (429) or errors repeat. Never run two copies at once.
+set -u
+WHAT="${1:-}"; A="${2:-}"; B="${3:-}"; MINUTES="${4:-0}"
+URL="${CT_URL:-https://aivtwfnbawtiprbtsgma.supabase.co/functions/v1/crunchtime-pull}"
+GATE="${CT_GATE:-ct-test-8f3a1c7e52d94b06}"   # the same one-off word the function has in this repo; not a credential
+PROGRESS="${CT_PROGRESS:-$HOME/.flattop-dunkin-history.tsv}"
+EXTRA="${CT_EXTRA:-}"                          # more JSON fields, for example: "closed":true   or   "stores":["123456"]
+case "$WHAT" in sales|labor|items) FEED="$WHAT"; ONLY="";; hours) FEED="items"; ONLY=',"only":"hours"';; *) echo "what must be sales, labor, hours or items"; exit 2;; esac
+day_ok() { [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -u -d "$1" +%F >/dev/null 2>&1; }
+day_ok "$A" && day_ok "$B" || { echo "days must look like 2025-07-01"; exit 2; }
+exec 9>"/tmp/ct_history.lock"; flock -n 9 || { echo "another copy is running: only one at a time"; exit 2; }
+touch "$PROGRESS"
+start=$(date +%s); step=1; [[ "$B" < "$A" ]] && step=-1
+d="$A"; days=0; calls=0; got=0; empty=0; failed=0
+while :; do
+  if ! grep -q -x -F "$WHAT	$d	done" "$PROGRESS"; then
+    tries=0; prev=-2; stuck=0
+    while :; do
+      if [ "$MINUTES" != "0" ] && [ $(( $(date +%s) - start )) -ge $(( MINUTES * 60 )) ]; then echo "time is up after $days days, $calls requests to Crunchtime ($got loaded, $empty with nothing there, $failed failed). Start again with the same line to carry on from $d."; exit 0; fi
+      r=$(curl -sS -m 170 -X POST "$URL" -H "x-test: $GATE" -H "content-type: application/json" --data "{\"what\":\"$FEED\",\"day\":\"$d\"$ONLY${EXTRA:+,$EXTRA}}")
+      ok=$(echo "$r" | jq -r '.ok // false' 2>/dev/null); left=$(echo "$r" | jq -r '.left // -1' 2>/dev/null); lim=$(echo "$r" | jq -r '.limited // 0' 2>/dev/null); stop=$(echo "$r" | jq -r '.stopped // ""' 2>/dev/null)
+      if [ "$ok" != "true" ]; then tries=$((tries + 1)); echo "$d: no proper answer ($(echo "$r" | head -c 160))"; if [ $tries -ge 3 ]; then echo "stopping after three tries. Start again later with the same line."; exit 1; fi; sleep 20; continue; fi
+      calls=$((calls + $(echo "$r" | jq -r '.calls // 0'))); got=$((got + $(echo "$r" | jq -r '.got // 0'))); empty=$((empty + $(echo "$r" | jq -r '.empty // 0'))); failed=$((failed + $(echo "$r" | jq -r '.failed // 0')))
+      if [ "$lim" != "0" ]; then echo "$d: Crunchtime said too many requests. Stopped. Wait a good while before starting again."; exit 3; fi
+      if [ -n "$stop" ] && [ "$stop" != "time" ]; then echo "$d: stopped ($stop): $(echo "$r" | jq -c '{statuses, said}')"; exit 4; fi
+      if [ "$left" = "$prev" ]; then stuck=$((stuck + 1)); else stuck=0; fi; prev="$left"
+      if [ $stuck -ge 2 ]; then echo "$d: $left stores keep failing for this day; moving on (they are asked again the next time this day is run)"; break; fi
+      if [ "$left" = "0" ]; then printf '%s\t%s\tdone\n' "$WHAT" "$d" >> "$PROGRESS"; days=$((days + 1)); echo "$(date -u +%H:%M:%S) $WHAT $d done ($(echo "$r" | jq -r '"\(.stores) stores"'); so far $calls requests, $got loaded, $empty with nothing there, $failed failed)"; break; fi
+      sleep 1.1
+    done
+    sleep 1.1
+  fi
+  [ "$d" = "$B" ] && break
+  d=$(date -u -d "$d $step day" +%F)
+done
+echo "finished $WHAT $A to $B: $days days, $calls requests to Crunchtime ($got loaded, $empty with nothing there, $failed failed)."

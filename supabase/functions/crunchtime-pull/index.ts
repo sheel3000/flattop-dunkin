@@ -1,6 +1,15 @@
 // Reads from Crunchtime into the dunkin database. GET only: nothing is ever sent to Crunchtime but the question.
 // Body: { what: "sales" | "items" | "labor" | "stock" | "orders" | "vendors", back: days back (default 1), from: first store, count: how many stores, size: page size }.
 // Person fields (server ids, user names, employee numbers) are never kept: labor is stored as store totals only.
+//
+// A chosen day or run of days (for loading history), for what: "sales" | "labor" | "items":
+//   { what, day: "2025-07-01", to: "2025-07-31" (optional; may be earlier than day to walk backward; at most 31 days a request),
+//     stores: ["code", ..] (optional; only stores in ct_locations are ever asked), closed: true (also stores that are no longer open),
+//     again: true (ask again what was already asked), only: "hours" (items: keep the hour totals, not the item lines),
+//     pause: ms between requests (1000 or more; default 1050), seconds: how long one request may work (default 100, at most 120) }
+//   This way is gentle on purpose: ONE request to Crunchtime at a time with a pause before each, it stops at once if Crunchtime
+//   says 429, and stops after four errors in a row. Each store and day asked is noted in ct_history_log, so the same request can
+//   simply be sent again until the answer says left: 0. "back" still works exactly as before when no day is given.
 const KEY = "ct-test-8f3a1c7e52d94b06";   // a one-off word while this is being tried, not a credential
 const HOST = "https://webservices.net-chef.com";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -34,7 +43,7 @@ Deno.serve(async (req: Request) => {
   let calls = 0, limited = 0, said = ""; const statuses: Record<string, number> = {};
   const get = async (path: string) => { calls++; try { const r = await fetch(HOST + path, { method: "GET", headers, signal: AbortSignal.timeout(90000) }); const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch { /* not JSON */ } if (r.status === 429) limited++; statuses[r.status] = (statuses[r.status] || 0) + 1; if (r.status >= 400 && r.status !== 404 && !said) said = t.replace(/\d{5,}/g, "#").slice(0, 240); return { status: r.status, j }; } catch (e) { statuses[0] = (statuses[0] || 0) + 1; if (!said) said = String((e as Error).name); return { status: 0, j: null }; } };
   // every page of a paged feed, up to a cap
-  const pages = async (path: string, size: number, cap: number) => { const out: any[] = []; let status = 0; for (let p = 1; p <= cap; p++) { const r = await get(`${path}&pageSize=${size}&pageNumber=${p}`); status = r.status; if (r.status !== 200) break; out.push(...rowsOf(r.j)); if (!r.j?.hasNext) break; } return { status, rows: out }; };
+  const pages = async (path: string, size: number, cap: number, g = get) => { const out: any[] = []; let status = 0; for (let p = 1; p <= cap; p++) { const r = await g(`${path}&pageSize=${size}&pageNumber=${p}`); status = r.status; if (r.status !== 200) break; out.push(...rowsOf(r.j)); if (!r.j?.hasNext) break; } return { status, rows: out }; };
   const body = await req.json().catch(() => ({})) as any, what = String(body.what || "sales"), back = Math.min(Math.max(Number(body.back) || 1, 1), 14), size = Math.min(Math.max(Number(body.size) || 100, 1), 2000), cap = Math.min(Math.max(Number(body.cap) || 40, 1), 200);
   const now = new Date(Date.now() - 6 * 3600000), day = new Date(now.getTime() - 86400000 * back), D = dmy(day), iso = day.toISOString().slice(0, 10), stamp = new Date().toISOString();
   const note = async (asked: number, got: number, empty: number, failed: number) => { await db("ct_pulls", { what, day: iso, asked, got, empty, failed, note: limited ? "stopped: Crunchtime asked for fewer requests" : null }, "return=minimal"); return Response.json({ ok: true, what, day: iso, asked, got, empty, failed, limited, calls, statuses, said }); };
@@ -53,8 +62,10 @@ Deno.serve(async (req: Request) => {
     return note(1, rows.length, r.status === 404 ? 1 : 0, r.status === 200 || r.status === 404 ? 0 : 1);
   }
 
-  let stores: { code: string }[];
-  if (what === "sales") {
+  const byDay = body.day !== undefined && body.day !== null;
+  let stores: { code: string }[] = [];
+  if (byDay) { /* a chosen day: the store list is read from ct_locations further down, with no request to Crunchtime */ }
+  else if (what === "sales") {
     const loc = await get("/location/v1/getAllLocations"); if (loc.status !== 200) return Response.json({ ok: false, why: "the store list answered " + loc.status });
     const all = rowsOf(loc.j).map((l: any) => { const a = l?.locationNameAddressDetails?.[0] ?? {}; return { code: String(l.locationCode), name: a.locationName ?? null, city: a.city ?? null, state: a.stateProvince ?? null, active: /^(y|true|1)$/i.test(String(a.activeFlag)), loaded_at: stamp }; });
     await db("ct_locations?on_conflict=code", all); stores = all.filter((s) => s.active);
@@ -64,16 +75,17 @@ Deno.serve(async (req: Request) => {
   }
   const from = Math.max(Number(body.from) || 0, 0), todo = stores.slice(from, from + Math.min(Math.max(Number(body.count) || 200, 1), 200));
   let got = 0, empty = 0, failed = 0; const sales: any[] = [], items: any[] = [], hours: any[] = [], labor: any[] = [], stock: any[] = [];
-  const one = async (code: string) => {
+  const one = async (code: string, D: string, iso: string, g = get, keepItems = true): Promise<number> => {
     const L = encodeURIComponent(code);
     if (what === "sales") {
-      const r = await get(`/salesmix/v1/getSalesMixByPage?locationCode=${L}&transactionDate=${D}&pageSize=50`);
-      if (r.status === 404) { empty++; return; } if (r.status !== 200) { failed++; return; }
+      const r = await g(`/salesmix/v1/getSalesMixByPage?locationCode=${L}&transactionDate=${D}&pageSize=50`);
+      if (r.status === 404) { empty++; return 404; } if (r.status !== 200) { failed++; return r.status; }
       const h = rowsOf(r.j).map((x: any) => x?.salesMixHeaderDetails ?? x).filter(Boolean), sum = (k: string) => h.reduce((t: number, x: any) => t + num(x[k]), 0);
-      sales.push({ location_code: code, day: iso, net: sum("totalNetSales"), gross: sum("grossSales"), tax: sum("salesTax"), voids: sum("totalVoidedAmount"), void_count: sum("numberOfVoids"), comps: sum("complimentary"), paid_outs: sum("paidOuts"), deposits: sum("bankDeposits"), over_short: sum("overShort"), registers: h.length, loaded_at: stamp }); got++;
+      sales.push({ location_code: code, day: iso, net: sum("totalNetSales"), gross: sum("grossSales"), tax: sum("salesTax"), voids: sum("totalVoidedAmount"), void_count: sum("numberOfVoids"), comps: sum("complimentary"), paid_outs: sum("paidOuts"), deposits: sum("bankDeposits"), over_short: sum("overShort"), registers: h.length, checks: Math.round(sum("endingCount")), loaded_at: stamp }); got++; return 200;
     } else if (what === "items") {
-      const r = await pages(`/checkmenumix/v1/getCheckMenuMixByPage?locationCode=${L}&businessDate=${D}&includeDetails=true`, size, cap);
-      if (r.status === 404 && !r.rows.length) { empty++; return; } if (r.status !== 200 && !r.rows.length) { failed++; return; }
+      const r = await pages(`/checkmenumix/v1/getCheckMenuMixByPage?locationCode=${L}&businessDate=${D}&includeDetails=true`, size, cap, g);
+      if (r.status === 404 && !r.rows.length) { empty++; return 404; } if (r.status !== 200 && !r.rows.length) { failed++; return r.status; }
+      if (byDay && r.status !== 200) { failed++; return r.status; }   // a chosen day is only kept whole: a page that failed means ask again later
       const im = new Map<string, { qty: number; amount: number }>(), hm = new Map<number, { checks: number; guests: number; amount: number }>();
       const hr = (h: number) => { let x = hm.get(h); if (!x) hm.set(h, x = { checks: 0, guests: 0, amount: 0 }); return x; };
       for (const d of r.rows) for (const g of (d?.checkMenuMixGroupDetails ?? [])) {
@@ -84,24 +96,68 @@ Deno.serve(async (req: Request) => {
           const h = hourOf(it.timeOfSale); if (h !== null) hr(h).amount += num(it.posValue);
         }
       }
-      for (const [k, x] of im) items.push({ location_code: code, day: iso, item: k.slice(1), part: k[0] === "1", qty: r2(x.qty), amount: r2(x.amount) });
+      if (keepItems) for (const [k, x] of im) items.push({ location_code: code, day: iso, item: k.slice(1), part: k[0] === "1", qty: r2(x.qty), amount: r2(x.amount) });
       for (const [h, x] of hm) hours.push({ location_code: code, day: iso, hour: h, checks: x.checks, guests: x.guests, amount: r2(x.amount) });
-      got++;
+      got++; return 200;
     } else if (what === "labor") {
-      const r = await get(`/timeclock/v1/getAllTimeClockEnhanced?locationCode=${L}&laborDate=${D}`);
-      if (r.status === 404) { empty++; return; } if (r.status !== 200) { failed++; return; }
+      const r = await g(`/timeclock/v1/getAllTimeClockEnhanced?locationCode=${L}&laborDate=${D}`);
+      if (r.status === 404) { empty++; return 404; } if (r.status !== 200) { failed++; return r.status; }
       const p = rowsOf(r.j).flatMap((x: any) => x?.timeClockEnhancedDetailDetails ?? []), who = new Set(p.map((x: any) => String(x.employeeNumber)));
-      labor.push({ location_code: code, day: iso, reg_hours: r2(p.reduce((t: number, x: any) => t + num(x.hoursRegAdjusted), 0)), ot_hours: r2(p.reduce((t: number, x: any) => t + num(x.hoursOtAdjusted), 0)), cost: r2(p.reduce((t: number, x: any) => t + num(x.valueAdjusted), 0)), people: who.size, punches: p.length, open_punches: p.filter((x: any) => !x.clockOut).length }); got++;
+      labor.push({ location_code: code, day: iso, reg_hours: r2(p.reduce((t: number, x: any) => t + num(x.hoursRegAdjusted), 0)), ot_hours: r2(p.reduce((t: number, x: any) => t + num(x.hoursOtAdjusted), 0)), cost: r2(p.reduce((t: number, x: any) => t + num(x.valueAdjusted), 0)), people: who.size, punches: p.length, open_punches: p.filter((x: any) => !x.clockOut).length }); got++; return 200;
     } else if (what === "stock") {
       const r = await pages(`/inventory/currentinventory/v1/getCurrentInventoryByPage?locationCode=${L}`, size, cap);
-      if (r.status === 404 && !r.rows.length) { empty++; return; } if (r.status !== 200 && !r.rows.length) { failed++; return; }
+      if (r.status === 404 && !r.rows.length) { empty++; return 404; } if (r.status !== 200 && !r.rows.length) { failed++; return r.status; }
       const seen = new Map<string, any>();
       for (const d of r.rows) for (const x of (d?.currentInventoryDetailDetails ?? (d?.productNumber ? [d] : []))) { const pn = String(x.productNumber ?? ""); if (!pn) continue; const e = seen.get(pn); if (e) { e.on_hand = r2(e.on_hand + num(x.onHandQuantity)); e.on_hand_value = r2(e.on_hand_value + num(x.onHandValue)); e.on_order = r2(e.on_order + num(x.vendorOrderQuantity)); } else seen.set(pn, { location_code: code, product_number: pn, product: x.productName ?? null, category: x.categoryName ?? null, unit: x.inventoryUnit ?? null, unit_price: num(x.unitPrice), on_hand: num(x.onHandQuantity), on_hand_value: num(x.onHandValue), on_order: num(x.vendorOrderQuantity), loaded_at: stamp }); }
-      stock.push(...seen.values()); got++;
-    } else failed++;
+      stock.push(...seen.values()); got++; return 200;
+    } else { failed++; return 0; }
   };
+
+  if (byDay) {   // a chosen day or run of days: gentle, one request at a time, noted as it goes so it can be continued
+    const isDay = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z"));
+    if (!isDay(body.day) || (body.to !== undefined && body.to !== null && !isDay(body.to))) return Response.json({ ok: false, why: "day and to must look like 2025-07-01" });
+    if (!["sales", "labor", "items"].includes(what)) return Response.json({ ok: false, why: "a chosen day works for sales, labor and items" });
+    const t0 = Date.now(), pause = Math.max(Number(body.pause) || 1050, 1000), budget = Math.min(Math.max(Number(body.seconds) || 100, 10), 120) * 1000;
+    const a = Date.parse(body.day + "T00:00:00Z"), b = Date.parse(String(body.to ?? body.day) + "T00:00:00Z"), step = b >= a ? 86400000 : -86400000, days: string[] = [];
+    for (let t = a; step > 0 ? t <= b : t >= b; t += step) { days.push(new Date(t).toISOString().slice(0, 10)); if (days.length >= 31) break; }
+    const today = now.toISOString().slice(0, 10); if (days.some((d) => d >= today || d < "2015-01-01")) return Response.json({ ok: false, why: "days must be before today" });
+    const rest = env("SUPABASE_URL") + "/rest/v1/", auth = { apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: "Bearer " + env("SUPABASE_SERVICE_ROLE_KEY") };
+    const lr = await fetch(rest + "ct_locations?select=code,active&code=neq.000000&order=code", { headers: auth }); if (!lr.ok) return Response.json({ ok: false, why: "the store list could not be read" });
+    const ours: { code: string; active: boolean }[] = await lr.json(), want = Array.isArray(body.stores) ? new Set(body.stores.map(String)) : null;
+    const list = ours.filter((s) => want ? want.has(s.code) : (s.active || body.closed === true)).map((s) => s.code);   // only ever our own stores
+    const f0 = Math.max(Number(body.from) || 0, 0), slice = list.slice(f0, f0 + Math.min(Math.max(Number(body.count) || 200, 1), 200));
+    const seen = new Set<string>(); let logOk = true;
+    const lo = days.reduce((x, y) => x < y ? x : y), hi = days.reduce((x, y) => x > y ? x : y);
+    for (let off = 0; off < 20000; off += 1000) {
+      const r = await fetch(`${rest}ct_history_log?select=day,location_code&what=eq.${what}&day=gte.${lo}&day=lte.${hi}&status=in.(200,404)&order=day,location_code&limit=1000&offset=${off}`, { headers: auth });
+      if (!r.ok) { logOk = false; break; } const rows: any[] = await r.json(); if (body.again !== true) for (const x of rows) seen.add(x.day + "|" + x.location_code); if (rows.length < 1000) break;
+    }
+    const pairs: [string, string][] = []; for (const d of days) for (const c of slice) if (!seen.has(d + "|" + c)) pairs.push([d, c]);
+    const skipped = days.length * slice.length - pairs.length, log: any[] = [], keepItems = body.only !== "hours";
+    const gentle = async (path: string) => { if (calls > 0) await new Promise((ok) => setTimeout(ok, pause)); return get(path); };
+    const flush = async () => {
+      if (sales.length) await db("ct_sales_day?on_conflict=location_code,day", sales.splice(0));
+      if (items.length) await db("ct_items_day?on_conflict=location_code,day,item,part", items.splice(0));
+      if (hours.length) await db("ct_hours_day?on_conflict=location_code,day,hour", hours.splice(0));
+      if (labor.length) await db("ct_labor_day?on_conflict=location_code,day", labor.splice(0));
+      if (log.length && logOk) await db("ct_history_log?on_conflict=what,day,location_code", log.splice(0));
+    };
+    let asked = 0, settled = 0, run = 0, stopped = "";
+    for (const [d, c] of pairs) {
+      if (Date.now() - t0 > budget) { stopped = "time"; break; }
+      const st = await one(c, dmy(new Date(d + "T00:00:00Z")), d, gentle, keepItems); asked++;
+      if (limited) { stopped = "Crunchtime asked for fewer requests"; break; }
+      log.push({ what, day: d, location_code: c, status: st, asked_at: stamp });
+      if (st === 200 || st === 404) { settled++; run = 0; } else if (++run >= 4) { stopped = "four errors in a row"; break; }
+      if (asked % 20 === 0) await flush();
+    }
+    await flush();
+    if (asked) await db("ct_pulls", { what, day: days[0], asked, got, empty, failed, note: "history " + days[0] + (days.length > 1 ? " to " + days[days.length - 1] : "") + (stopped && stopped !== "time" ? "; stopped: " + stopped : "") }, "return=minimal");
+    return Response.json({ ok: true, what, mode: "day", day: days[0], to: days[days.length - 1], stores: slice.length, asked, got, empty, failed, skipped, left: pairs.length - settled, limited, stopped: stopped || null, noted: logOk, calls, statuses, said, ms: Date.now() - t0 });
+  }
+
   const wide = what === "items" ? 3 : 5;
-  for (let i = 0; i < todo.length; i += wide) { await Promise.all(todo.slice(i, i + wide).map((s) => one(s.code))); if (limited) break; await new Promise((ok) => setTimeout(ok, 350)); }
+  for (let i = 0; i < todo.length; i += wide) { await Promise.all(todo.slice(i, i + wide).map((s) => one(s.code, D, iso))); if (limited) break; await new Promise((ok) => setTimeout(ok, 350)); }
   if (sales.length) await db("ct_sales_day?on_conflict=location_code,day", sales);
   if (items.length) await db("ct_items_day?on_conflict=location_code,day,item,part", items);
   if (hours.length) await db("ct_hours_day?on_conflict=location_code,day,hour", hours);
@@ -110,4 +166,3 @@ Deno.serve(async (req: Request) => {
   return note(todo.length, got, empty, failed);
   } catch (e) { return Response.json({ ok: false, why: String((e as Error).message).slice(0, 200) }); }
 });
-
