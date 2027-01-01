@@ -3,8 +3,11 @@ NOT APPLIED. NOT DEPLOYED. NOT SWITCHED ON.  Written Jan 1, 2027, waiting for th
 What is here: everything the nightly Oracle read needs to run with nobody at a keyboard.
   orc_night.sql              the plan of steps for a business day, the busy lock, the sign-in rule, the stop switch, a status the app can show
   oracle-night/index.ts      a small function: one timer tick = one step (sign in, or one look through site-look, then the tidy step)
-  site-look-lock.txt         the one change site-look itself needs: it takes the busy lock for every Oracle request, so a hand run and
+  site-look-19/index.ts      site-look with BOTH changes in one file: the busy lock, and the gate (header x-night-gate, asked of night_gate_ok).
+                             479 recorded requests behave as on version 18 (tools/site-look-checks/harness19.ts)
+  site-look-lock.txt         about the lock: site-look takes the busy lock for every Oracle request, so a hand run and
                              the night can never overlap. This changes every Oracle request, so it needs its own proof before it is deployed.
+  orc_waste.sql              Job C, after the night is live: waste by store and item (report 330), its table, and its test plan at the foot
   timer_NOT_ON.sql           the database timer. Do not run it until the owner has seen one night run by hand.
 
 The night, as agreed: ONE read at 6:00 AM Central of the finished day before, and a second pass at 7:00 AM for anything that failed.
@@ -38,6 +41,12 @@ public.night_gate_ok(p_word text) (true or false); anything but true is a 401. T
 which reads the word inside the database (its fixed list holds oracle-night and site-look); oracle-night passes the same header on to
 site-look, which checks it again with night_gate_ok. No word is in any source file. The temporary gate word of site-look goes only when the
 coordinator says.
+
+Looks by hand, once the old gate word is gone: select orc_night_add(name, body, refresh); then select orc_night_tick(true); once a minute.
+They go through the same lock, sign-in limits and stop switch, behind the night's own steps, and nobody needs the word. The hand worker
+(tools/oracle-worker) cannot call site-look any more after version 19.
+The timer ticks once a minute and calls the function only when there is something to read; with three-minute ticks six looks would not
+have fitted in one sign-in. Tests in a local database: tools/oracle-night-tests/.
 
 None of this has been run. The SQL and the function are written from the worker that did tonight's loads by hand
 (tools/oracle-worker/queue_driver.py), which is the tested version of the same rules.
