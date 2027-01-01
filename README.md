@@ -388,3 +388,12 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - Google reviews: set `qualitySlot.reviews` (exported from `Delivery.tsx`) to a card and it shows at the top of the food quality tab.
 - **Migrations `20270101193000` and `20270101193500` are NOT applied.** Apply both before the page goes live; without them it says it couldn't load.
 - Checks: `cd app && node test/payouts.test.ts` and `test/delivery.draw.ts`.
+
+## Jan 1, 2027: the emails follow the site's rules (branch `emailfix`)
+
+- Migration `20270101210000_email_rules.sql` is applied and `email-reports` is at version 5 (verify_jwt on, five files byte-equal to this repo). Sending is still off and nothing was sent.
+- **Labor share** counts only stores and days with hours worked and at least $100 in sales, as `dunkin_labor_time` does, on both sides of a comparison. The note says how many were left out (`left_out`: stores in the daily, store days in the weekly). By store in the weekly, a share needs hours on at least eight in ten of the store's days at $100 or more. A store shut on a holiday no longer makes that day's clock-ins look missing.
+- **Overtime** counts only states with any on file (`ot_states`, `ot_none`, from the data); the others read "Not on file". "x of y stores" is out of `ot_base`.
+- **Donuts**: `donuts_offer` and `munchkins_offer` are inside `donuts_alone` and `munchkins_alone` in the answer; `daily.ts` takes them out to show "Rung up alone, paid" and "Free on an offer" (#FF72AB). Combos show only when one was rung up. The names that count as an offer are the same as in `sellthrough2_make()`: change both together.
+- `store()` in `look.ts` is the same rule as `street()` in `app/src/dunkin/core.ts`.
+- Neither email shows sales per labor hour. If one is added, use the same store days.
