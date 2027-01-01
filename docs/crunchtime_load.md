@@ -1,0 +1,158 @@
+# Loading Crunchtime history (written Jan 1, 2027)
+
+How to load past days from Crunchtime into the dunkin database, one feed and one range of days at a time.
+Everything here reads only. Nothing is ever sent to Crunchtime but the question.
+
+## The rules first
+
+- Only our own stores: the functions ask only for store codes that are in `ct_locations`. Never add a code by hand.
+- No people data. Labor is kept as store totals only.
+- One request to Crunchtime at a time for each copy of the script, with a pause of a second before each. At most two copies a job.
+- No timer and no schedule. A load runs only while someone is running the script.
+- No real numbers (sales, hours, store counts) in a commit or a file name. They stay in the database.
+
+## The five feeds
+
+All requests are `POST` with two headers: `content-type: application/json` and `x-test: <gate word>`.
+The gate word is the value of `CT_GATE` in `tools/ct_history.sh` (the same word is in the function source). Do not print it in a report.
+
+| Feed | Function | Body for one day | Kept in | Noted in `ct_history_log` as | Requests to Crunchtime |
+|---|---|---|---|---|---|
+| SALES | `crunchtime-pull` | `{"what":"sales","day":"2025-12-01"}` | `ct_sales_day` (net, gross, tax, voids, comps, paid outs, deposits, over/short, registers, checks) | `sales` | 1 a store a day |
+| LABOR | `crunchtime-pull` | `{"what":"labor","day":"2025-12-01"}` | `ct_labor_day` (regular hours, overtime hours, cost, head count, punches: store totals only) | `labor` | 1 a store a day |
+| HOURS | `crunchtime-pull` | `{"what":"items","only":"hours","day":"2025-12-01"}` | `ct_hours_day` (checks, guests, amount by hour) | `hours` | 1 for every 100 checks: about 5 a store a day |
+| ITEMS | `crunchtime-pull` | `{"what":"items","day":"2025-12-01"}` | `ct_items_day` and `ct_hours_day` | `items` | the same as HOURS |
+| MIX DETAIL | `crunchtime-more` | `{"what":"detail","day":"2025-12-31","to":"2025-12-01"}` | `ct_mix_detail` (amount by part of the day, kind and account) | `detail` | 1 a store a day |
+
+Function addresses: `https://aivtwfnbawtiprbtsgma.supabase.co/functions/v1/crunchtime-pull` and `.../crunchtime-more`.
+
+More fields, all optional, the same for every feed:
+
+- `"to":"2025-12-31"`: a run of days in one request, at most 31. May be earlier than `day` to walk backward.
+- `"stores":["123456"]`: only these stores (codes not in `ct_locations` are dropped).
+- `"closed":true`: also stores that are no longer open. Left out, only open stores are asked.
+- `"again":true`: ask again what was already answered.
+- `"pause":1500`: milliseconds before each request (1000 or more; 1050 if left out).
+- `"seconds":100`: how long one call may work (at most 120; 100 for `crunchtime-pull`, 80 for `crunchtime-more` if left out).
+
+A day noted as `items` also counts as done for `hours`. A day noted as `hours` is still asked again for `items`.
+Days must be before today (the functions count today six hours behind UTC).
+
+What the answer looks like:
+
+```
+{"ok":true,"what":"labor","mode":"day","noted_as":"labor","day":"2025-12-15","to":"2025-12-15","stores":1,
+ "asked":1,"got":1,"empty":0,"failed":0,"skipped":0,"left":0,"limited":0,"stopped":null,"noted":true,
+ "calls":1,"statuses":{"200":1},"said":"","ms":926}
+```
+
+- `asked`: store-days asked of Crunchtime in this call. `got`: loaded. `empty`: Crunchtime has nothing for that store and day (404). `failed`: anything else.
+- `skipped`: store-days already answered before, not asked again.
+- `left`: store-days of this request still open. Send the same request again until it says `left: 0`.
+- `stopped`: `"time"` is normal (the call ran out of its seconds; send it again). Anything else is a stop rule, below.
+- `limited`: above 0 means Crunchtime said 429.
+
+## Running the script
+
+```
+tools/ct_history.sh <what> <first-day> <last-day> [minutes]
+```
+
+`what` is `sales`, `labor`, `hours`, `items` or `detail`. The last day may be earlier than the first to walk backward.
+It can be stopped at any moment and started again with the same line.
+
+```
+tools/ct_history.sh sales  2025-12-31 2025-12-01        # December 2025, newest day first
+tools/ct_history.sh labor  2025-11-30 2025-11-01 60     # November 2025, stop after an hour
+tools/ct_history.sh hours  2025-12-31 2025-12-01
+tools/ct_history.sh detail 2025-12-31 2025-12-01        # asked a month at a time, one store through its days, then the next store
+CT_LANE=b tools/ct_history.sh labor 2026-11-30 2026-11-01   # a second copy of the same feed on other days
+```
+
+- `CT_LANE`: a short name that tells two copies of the same feed apart. A second copy with the same feed and lane is refused.
+- `CT_PROGRESS`: the file of finished days (default `~/.flattop-dunkin-history.tsv`). It only saves time. What counts is
+  `ct_history_log` in the database. When in doubt, start with an empty file: a day that is already answered costs one quick
+  call and no request to Crunchtime.
+- `CT_EXTRA`: more body fields, for example `CT_EXTRA='"stores":["123456"]'`.
+
+The script ends with code 0 when it reached the last day, 3 on a 429, 4 on another stop from the function, 1 when the function
+gave no proper answer three times.
+
+## Seconds for one store and one day (measured Jan 1, 2027)
+
+| Feed | Seconds a store a day | All open stores, one day | All open stores, one month, one copy |
+|---|---|---|---|
+| SALES | 1.2 | about 2 minutes | about 1 hour |
+| LABOR | 1.2 | about 2 minutes | about 1 hour |
+| HOURS and ITEMS | 5 to 6 (more for a busy store) | about 10 minutes | about 5 hours |
+| MIX DETAIL | 3 | about 5 minutes | about 2.7 hours |
+
+Crunchtime takes no more than 100 checks a page, so HOURS cannot be made quicker by a bigger page: a bigger `size` is refused with a 400.
+Eighteen months with one copy: about 19 hours for SALES, the same for LABOR, about 90 for HOURS, about 48 for MIX DETAIL.
+
+## How far back each feed answers
+
+Tried Dec 31, 2026 with one request each on two long-open stores:
+
+- SALES answered 72 months back, the furthest tried.
+- MIX DETAIL, LABOR and the checks feed (HOURS and ITEMS) answered 24 months back, the furthest tried.
+
+So the 18 months wanted (July 2025 on) are in reach on every feed. A store answers 404 for days before it opened and for days it
+was shut (nearly every store on Dec 25). Stores that are closed today had nothing on the two days tried (Jul 1 and Dec 31, 2025),
+so the load asks open stores only.
+
+## How to tell a range is whole
+
+A day is whole for a feed when every open store has an answer noted for it, loaded (200) or nothing there (404).
+Set the feed and the two days:
+
+```sql
+with days as (select generate_series(date '2025-12-01', date '2025-12-31', interval '1 day')::date as day),
+     stores as (select code from ct_locations where active and code <> '000000')
+select d.day,
+       (select count(*) from stores) as stores,
+       count(distinct l.location_code) filter (where l.status in (200, 404)) as answered,
+       count(distinct l.location_code) filter (where l.status = 200) as loaded,
+       count(distinct l.location_code) filter (where l.status = 404) as nothing_there,
+       count(distinct l.location_code) filter (where l.status not in (200, 404)) as to_ask_again
+from days d
+left join ct_history_log l on l.day = d.day and l.what in ('sales') and l.location_code in (select code from stores)
+group by d.day order by d.day;
+```
+
+For HOURS use `l.what in ('hours', 'items')`. The range is whole when `answered = stores` on every day.
+A day with `to_ask_again` above 0 is asked again simply by running the same line once more.
+Then look at the figures themselves: stores with sales each day next to the days around it, and the month's total next to the
+months around it. A store missing on one day only, with a 404 noted, was shut that day.
+
+What is on file by feed:
+
+```sql
+select what, min(day) as first_day, max(day) as last_day, count(distinct day) as days,
+       count(*) filter (where status = 200) as loaded, count(*) filter (where status = 404) as nothing_there,
+       count(*) filter (where status not in (200, 404)) as to_ask_again
+from ct_history_log group by what order by what;
+```
+
+## What is loaded (Jan 1, 2027, 03:30 UTC)
+
+- Before the history load there were only the days the daily pull had brought in: SALES and LABOR from Dec 17, 2026,
+  ITEMS and HOURS from Dec 24, 2026, MIX DETAIL for Dec 30, 2026. Those days have no note in `ct_history_log`, so the
+  history load asks them once more. That is harmless (the same row is written again), and for SALES it fills the check count,
+  which the daily pull did not keep before Dec 29.
+- SALES history: Dec 24 to 31, 2025 whole. The rest of December 2025 and November 2025 are loading now, then December and
+  November 2026, then back month by month from October 2026 to July 2025.
+- MIX DETAIL history: one store's December 2025 (a timing test). It follows SALES, in the same order of months.
+- LABOR and HOURS: loaded by a second job with this script. Dec 30 and 31, 2025 were whole for LABOR when this was written.
+
+## Stop rules
+
+1. A 429 from Crunchtime: the function stops at once and says `limited` above 0, the script ends with code 3. Do not start it
+   again. Tell the coordinator, wait a good while, and go on with one copy only.
+2. Four errors in a row: the function stops and says `"stopped":"four errors in a row"`, the script ends with code 4. Read
+   `statuses` and `said` before anything else.
+3. Three answers in a row that are not a proper answer from the function: the script ends with code 1.
+4. A store that keeps failing for a day: after three tries the script moves on. The day stays open and is asked again on the
+   next run of the same line. Never loop on a failure.
+5. Never more than two copies a job, and never two with the same feed and lane.
+6. Keep the pause. One second is the floor the function allows.
