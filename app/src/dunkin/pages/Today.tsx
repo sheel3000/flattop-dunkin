@@ -88,7 +88,7 @@ function SoFar() {
 export function Today() {
   useS(); const all = S.scope.type === "all", many = all && states().length > 1, today = wd(S.day, "long") + ", " + mdY(S.day);
   const tabs = <SubTabs page="today" tabs={TABS} cur={S.sub === "sofar" ? "sofar" : S.sub === "counter" ? "counter" : ""} />;
-  if (S.sub === "counter") return <Page title="Today" sub={"The counter on " + wd(S.day) + ", " + md(S.day)} info={["One business day at the counter: how orders came in, sales through the day, hours by job, payments and what sold.", ["Source", "Oracle, all stores together. This reading isn't split by store."]]} tabs={tabs}><CounterPage /></Page>;
+  if (S.sub === "counter") return <Page title="Today" sub="One business day at the counter" info={["One business day at the counter: how orders came in, sales through the day, hours by job, payments and what sold.", ["Source", "Oracle, all stores together. This reading isn't split by store."]]} tabs={tabs}><CounterPage /></Page>;
   if (S.sub === "sofar") return <Page title="Today" sub={"So far, from the registers" + (all ? "" : ", " + scopeLabel())} tabs={tabs}><SoFarPage /></Page>;
   if (!H.LATEST) return <Page title="Today" sub="Read from Crunchtime"><Card><None t="No sales days are on file yet" /></Card></Page>;
   const latest = S.day === H.LATEST;
