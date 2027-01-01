@@ -31,7 +31,7 @@ const problems: string[] = [];
 async function open(look: Look, how: How = {}) {
   const w = world(how.opt); how.first?.(w);
   const who = how.who || A, acct = w.accounts.find((a) => a.id === who)!; w.tokens[token(who)] = who;
-  const state = { w, how, asked: [] as string[], headers: new Set<string>(), stray: [] as string[], allowOrigin: "" };
+  const state = { w, how, asked: [] as string[], headers: new Set<string>(), stray: [] as string[], allowOrigin: "", ownPassword: [] as string[] };
   if (how.loweredMeanwhile) w.opt.afterCheck = (x) => { if (state.asked[state.asked.length - 1] !== "list") x.members[0].role = "member"; };
   const ctx = await browser.newContext({ viewport: { width: look.w, height: look.h }, deviceScaleFactor: look.phone ? 2 : 1, isMobile: look.phone, hasTouch: look.phone });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
@@ -63,7 +63,7 @@ async function open(look: Look, how: How = {}) {
       return route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: await r.text() });
     }
     if (u.pathname === "/auth/v1/logout") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" }, body: "" });
-    if (u.pathname === "/auth/v1/user") return json(200, session.user);
+    if (u.pathname === "/auth/v1/user") { if (req.method() === "PUT") state.ownPassword.push(JSON.parse(req.postData() || "{}").password); return json(200, session.user); }
     state.stray.push(req.method() + " " + u.pathname); return route.abort();
   });
   const page = await ctx.newPage(), errors: string[] = [];
@@ -110,7 +110,7 @@ async function owner(look: Look) {
   text = await o.shot("02-add");
   for (const t of ["Add a person", "Email", "Role", "Owner", "Sees every store, manages people and emails", "Member", "Sees every store", "Send this to them yourself. Flattop doesn't email it. Ask them to change it after they sign in, under Settings, Account."]) assert.ok(text.includes(t), "add: " + t);
   await btn("Add person").click(); await o.has("That email already has a sign-in. Find it in the list and give it access there.");
-  await o.shot("03-add-refused"); assert.equal(w.accounts.length, 4, "nothing was made");
+  await o.shot("03-add-refused"); assert.equal(w.accounts.length, 4, "nothing was made"); assert.equal(await page.getByText("That email already has a sign-in.").count(), 1, "said once, in the drawer");
   await page.getByPlaceholder("name@example.com").fill("Person.Z@example.test"); await btn("Add person").click();
   await o.has("4 people with access"); text = await o.shot("04-added");
   assert.ok(text.includes("Added person.z@example.test as a member. Send them flattop-dunkin.netlify.app and this temporary password yourself:") && text.includes(pw) && text.includes("It won't be shown again, and Flattop doesn't email it. Ask them to change it under Settings, Account."), "added: the words and the password, once");
@@ -155,6 +155,8 @@ async function owner(look: Look) {
   await page.getByText("Change password").click(); await o.has("Type it again");
   await page.locator("input[type=password]").nth(0).fill("Made-Up-Pass-123"); await page.locator("input[type=password]").nth(1).fill("Made-Up-Pass-124"); await page.locator("[role=dialog]").getByRole("button", { name: "Change password" }).click();
   await o.has("The two passwords don't match"); await o.shot("13-own-password");
+  await page.locator("input[type=password]").nth(1).fill("Made-Up-Pass-123"); await page.locator("[role=dialog]").getByRole("button", { name: "Change password" }).click();
+  await o.has("Password changed."); assert.deepEqual(o.state.ownPassword, ["Made-Up-Pass-123"], "your own password goes to the sign-in service once, and not to the function");
 
   // what the page sent: nothing the function's preflight answer doesn't allow, and only the actions that were tapped
   assert.equal(o.state.allowOrigin, "https://flattop-dunkin.netlify.app", "the function answers for the dashboard's address");

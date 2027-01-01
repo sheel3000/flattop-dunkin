@@ -16,9 +16,9 @@ function Copy({ t }: { t: string }) {
   return <Button size="sm" variant="outline" onClick={() => copyText(t).then((ok) => setS(ok ? "Copied" : "Copy it by hand"))}>{s || "Copy"}</Button>;
 }
 const Bad = () => (P.msg && !P.msg.ok ? <p role="alert" className="text-[15px] text-fu-negative-text">{P.msg.t}</p> : null);
-/** What just happened, at the top of the page. A new temporary password shows here once */
+/** What just happened, at the top of the page. A new temporary password shows here once. What didn't work is said in the drawer it happened in */
 function Said() {
-  const m = P.msg; if (!m) return null;
+  const m = P.msg; if (!m || !m.ok) return null;
   return <Card><div role={m.ok ? "status" : "alert"} className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
     <div className="min-w-0 flex-1 basis-[250px]"><p className={cn("text-[15px] leading-relaxed", m.ok ? "text-fu-body" : "text-fu-negative-text")}>{m.t}{m.t && m.who ? " " : ""}{m.who ? <b className={cn("font-medium text-foreground", wrap)}>{m.who}</b> : null}{m.after ? (/^[.,]/.test(m.after) ? "" : " ") + m.after : ""}{m.code ? <code data-temp-pw className="ml-2 inline-block select-all rounded-md bg-fu-track px-2 py-0.5 font-fu-mono text-[15px] text-foreground">{m.code}</code> : null}</p>{m.small ? <p className="mt-1 text-[14px] leading-snug text-muted-foreground">{m.small}</p> : null}</div>
     <div className="flex gap-2">{m.code ? <Copy t={m.code} /> : null}<Button size="sm" variant="ghost" onClick={() => say(null)}>Close</Button></div></div></Card>;
@@ -86,7 +86,8 @@ export function Settings() {
   const owner = P.who === who && P.me === "ok" && P.role === "owner", tabs = [{ k: "people", l: "People" }, { k: "account", l: "Account" }], cur = owner ? (S.sub === "account" ? "account" : "people") : "account";
   // a person who is not an owner gets their own account and nothing else; People is never drawn for them
   return <Page title="Settings" sub={owner && cur === "people" ? "Who can open this dashboard. Owner: sees every store, manages people and emails. Member: sees every store" : undefined} tabs={owner ? <SubTabs page="settings" cur={cur} tabs={tabs} /> : undefined}>
-    <Said />
+    {/* what was said to the last person who signed in here is never drawn for the next one */}
+    {P.who === who ? <Said /> : null}
     {P.who !== who || P.me === "wait" ? <Loading t="Checking your access" /> : P.me === "failed" ? <Words t="Couldn't check your access" s={P.meErr} alert><Button variant="outline" size="sm" className="mt-1" onClick={() => loadMe(true)}>Try again</Button></Words> : P.me === "setup" ? <NotSetUp /> : null}
     {owner && cur === "people" ? <People /> : <Account />}
   </Page>;
