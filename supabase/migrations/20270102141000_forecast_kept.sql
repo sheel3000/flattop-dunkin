@@ -44,7 +44,7 @@ end $fn$;
 -- One row a store and day, for other functions. Each day comes from the last morning kept on or before it (and on or before p_made, when given), so a day that is over shows what was expected that morning.
 create or replace function public.forecast_days(p_from date, p_to date, p_store text default null, p_made date default null)
 returns table (code text, day date, made date, ahead integer, how text, checks real, checks_lo real, checks_hi real, net real, net_lo real, net_hi real)
-language sql stable security definer set search_path to 'public' as $fn$
+language sql stable security definer set search_path to 'public' set jit to 'off' as $fn$
   select k.code, d.day, k.made, d.day - k.made + 1, k.how, k.checks[x.i], k.checks[x.i] * exp(-k.checks_w[x.i])::real, k.checks[x.i] * exp(k.checks_w[x.i])::real, k.net[x.i], k.net[x.i] * exp(-k.net_w[x.i])::real, k.net[x.i] * exp(k.net_w[x.i])::real
   from (select p_from + g as day from generate_series(0, p_to - p_from) g) d
   cross join lateral (select m.made from forecast_kept m where m.code = 'all' and m.made <= least(d.day, p_made) order by m.made desc limit 1) m
@@ -56,16 +56,18 @@ $fn$;
 -- A day's checks over the hours: the share each hour had on the store's last 8 same weekdays, leaned on by its other weekdays (or weekend days) of the last six weeks as if they were 5 more days.
 -- On a holiday, half of it is what the same holiday looked like a year before, where that is on file. Adds up to the day's checks.
 create or replace function public.forecast_hours(p_store text, p_day date) returns table (hour integer, checks double precision)
-language sql stable security definer set search_path to 'public' as $fn$
-  with f as (select * from forecast_days(p_day, p_day, p_store)),
-  cand as (select h.day, h.hour, h.checks::float8 as c from ct_hours_day h, f where h.location_code = p_store and h.day < f.made and h.day >= f.made - 91),
+language sql stable security definer set search_path to 'public' set jit to 'off' as $fn$
+  with f as materialized (select * from forecast_days(p_day, p_day, p_store)),
+  yr as materialized (select case when forecast_event(p_day) then forecast_last_year(p_day) end as day),
+  cand as materialized (select h.day, h.hour, h.checks::float8 as c from ct_hours_day h, f where h.location_code = p_store and h.day < f.made and h.day >= f.made - 91),
+  cd as materialized (select distinct cand.day from cand),
   dd as materialized (select q.day, extract(dow from q.day) = extract(dow from p_day) as same, row_number() over (partition by extract(dow from q.day) = extract(dow from p_day) order by q.day desc) as rn, (extract(dow from q.day) in (0, 6)) = (extract(dow from p_day) in (0, 6)) as sort
-      from (select distinct cand.day from cand) q where not forecast_event(q.day)),
+      from cd q where not forecast_event(q.day)),
   a as (select c.hour, sum(c.c) as c from cand c join dd on dd.day = c.day and dd.same and dd.rn <= 8 group by 1),
   b as (select c.hour, sum(c.c) as c from cand c join dd on dd.day = c.day and case when extract(dow from p_day) in (0, 6) then dd.same else dd.sort end, f where c.day >= f.made - 42 group by 1),
   n as (select greatest((select count(*) from dd, f where case when extract(dow from p_day) in (0, 6) then dd.same else dd.sort end and dd.day >= f.made - 42), 1) as days, nullif((select sum(c) from b), 0) as bt),
   s as (select hour, coalesce(a.c, 0) + 5 * coalesce(b.c, 0) / n.days as c from a full join b using (hour) cross join n),
-  l as (select h.hour, h.checks::float8 / nullif(sum(h.checks) over (), 0) as p from ct_hours_day h where h.location_code = p_store and forecast_event(p_day) and h.day = forecast_last_year(p_day)),
+  l as (select h.hour, h.checks::float8 / nullif(sum(h.checks) over (), 0) as p from ct_hours_day h, yr where h.location_code = p_store and h.day = yr.day),
   p as (select hour, s.c / nullif(sum(s.c) over (), 0) as p from s)
   select hour, f.checks * case when exists (select 1 from l) then 0.5 * coalesce(p.p, 0) + 0.5 * coalesce(l.p, 0) else p.p end from p full join l using (hour) cross join f order by 1
 $fn$;

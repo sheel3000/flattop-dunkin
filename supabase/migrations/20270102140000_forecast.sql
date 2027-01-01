@@ -141,3 +141,5 @@ language sql stable security definer set search_path to 'public' set jit to 'off
   f as (select f1.code, f1.i, f1.day, f1.w, case when f1.shut then 0 else exp(f1.snow + coalesce((1 - f2.part) * f1.v + f2.part * f2.v, f1.v)) end as v from f1 left join f2 on f2.code = f1.code and f2.w = f1.w and f2.i = f1.i)
   select f.code, f.i, f.day, max(f.v) filter (where f.w = 'c'), max(f.v) filter (where f.w = 'n') from f group by 1, 2, 3
 $fn$;
+revoke all on function public.forecast_event(date), public.forecast_last_year(date), public.forecast_weather(date, date, text), public.forecast_fit_make(date), public.forecast_run(date, integer) from public, anon, authenticated;
+grant execute on function public.forecast_event(date), public.forecast_last_year(date), public.forecast_weather(date, date, text), public.forecast_fit_make(date), public.forecast_run(date, integer) to service_role;

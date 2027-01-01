@@ -35,7 +35,8 @@ begin
 
   if p_what = 'stores' then
     with f as materialized (select f.code, f.day, f.net::float8 as n, ln(nullif(f.net_hi, 0) / nullif(f.net, 0))::float8 as w from forecast_days(v_made, v_made + 6, null, v_made) f where v_all or f.code = any (p_codes)),
-    u as (select f.code, f.day, avg(q.net)::float8 as u from f cross join lateral (select s.net from ct_sales_day s where s.location_code = f.code and s.net >= 100 and s.day in (f.day - 7, f.day - 14, f.day - 21, f.day - 28, f.day - 35, f.day - 42, f.day - 49, f.day - 56) and s.day < v_made and not forecast_event(s.day) order by s.day desc limit 4) q group by 1, 2)
+    od as materialized (select v_made - b.b as day from generate_series(1, 63) b(b) where not forecast_event(v_made - b.b)),
+    u as (select q.code, q.day, avg(q.net)::float8 as u from (select f.code, f.day, s.net, row_number() over (partition by f.code, f.day order by s.day desc) as rn from f join od on (f.day - od.day) % 7 = 0 join ct_sales_day s on s.location_code = f.code and s.day = od.day and s.net >= 100) q where q.rn <= 4 group by 1, 2)
     select jsonb_build_object('allowed', true, 'made', v_made, 'from', v_made, 'to', v_made + 6, 'stores', coalesce(jsonb_agg(jsonb_build_array(q.code, round(q.n), round(q.n * exp(-q.w)), round(q.n * exp(q.w)), round(q.ly), round(q.ln), round(q.u), q.days) order by q.n desc), '[]'::jsonb)) into v
     from (select f.code, sum(f.n) as n, 0.55 * avg(f.w) as w, case when count(y.net) >= 5 then sum(y.net) end as ly, sum(f.n) filter (where y.net is not null) as ln, case when count(u.u) = 7 then sum(u.u) end as u, count(*) as days
       from f left join ct_sales_day y on y.location_code = f.code and y.day = f.day - 364 and y.net >= 100 left join u on u.code = f.code and u.day = f.day group by 1) q;
