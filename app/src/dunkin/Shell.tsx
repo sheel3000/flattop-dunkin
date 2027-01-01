@@ -15,6 +15,8 @@ export const NAV: P[] = [{ k: "today", l: "Today", i: "home" }, { k: "stores", l
 const DATA: P = { k: "data", l: "Data", i: "folder" }, ALL = NAV.concat([DATA]), TABS = ["today", "stores", "labor", "items"];
 /** Which pages read one day. The day sits in the top bar, on a phone where the logo is on other pages */
 const byDay = (p: string) => (p === "today" && S.sub !== "sofar") || p === "stores" || p === "labor" || (p === "items" && (!S.sub || S.sub === "items")) || (p === "donuts" && S.sub === "day");
+/** Settings sits under Data at the bottom of the sidebar, and in More on a phone */
+const SETTINGS: P = { k: "settings", l: "Settings", i: "settings" }; ALL.push(SETTINGS);
 /** All stores, or one state. Every page then adds up only those stores */
 function ViewAs({ className }: { className?: string }) {
   useS(); const o = states(); if (o.length < 2) return null;
@@ -45,7 +47,7 @@ export function Shell({ page, children }: { page: string; children: React.ReactN
       <button type="button" onClick={() => go("today")} className="flex items-center gap-2.5 px-2 text-left"><Logo /><span className="min-w-0"><span className="block text-[17px] font-medium leading-tight tracking-[-0.02em] text-foreground">Flattop</span><span className="block text-[13px] leading-tight text-muted-foreground">for Dunkin' stores</span></span></button>
       <button type="button" onClick={() => setFind(true)} className="flex h-10 shrink-0 items-center gap-2.5 rounded-md border border-input bg-card px-2.5 text-[15px] [@media(max-height:800px)]:h-9 text-muted-foreground hover:bg-accent"><Icon name="search" size={18} />Search<kbd className="ml-auto font-sans text-[13px] text-fu-faint">⌘K</kbd></button>
       <div role="group" aria-label="Pages" className="flex flex-col gap-0.5">{NAV.map(item)}</div>
-      <div className="mt-auto flex flex-col gap-0.5">{item(DATA)}<AccountMenu who={who} role="Signed in" dark={S.dark} onDark={() => setDark(!S.dark)} onSignOut={signOut} /></div>
+      <div className="mt-auto flex flex-col gap-0.5">{item(DATA)}{item(SETTINGS)}<AccountMenu who={who} role="Signed in" dark={S.dark} onDark={() => setDark(!S.dark)} onSignOut={signOut} /></div>
     </aside>
     <div className="relative flex min-w-0 flex-1 flex-col lg:my-2 lg:mr-2 lg:overflow-hidden lg:rounded-xl lg:border lg:border-border lg:bg-fu-sunken">
       <header className="no-print flex h-[60px] shrink-0 items-center gap-1.5 border-b border-border bg-card px-3 sm:gap-2 sm:px-6">{byDay(page) && S.day ? <span className="shrink-0 lg:-ml-1"><DayPick /></span> : <><span className="ml-1 lg:hidden"><Logo s={30} /></span><span className="hidden text-[15px] text-muted-foreground lg:block">{pg ? pg.l : ""}</span></>}<span className="flex-1" />

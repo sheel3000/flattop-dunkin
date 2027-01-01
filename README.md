@@ -113,3 +113,29 @@ Queued for the end, in this order: speed of service over time, the insights pass
 - Branch `schedule` merged. Migration `20261231203000_schedules.sql` is applied: table `schedules` and `dunkin_schedule_get / _list / _save`.
 - The app now writes one thing: a store's week, through `dunkin_schedule_save` into `schedules` (an upsert of that store and week, nothing else). Everything else is still read-only.
 - Names typed on a schedule stay in the database and the browser: they are never sent to a model, logged, or put in the repo.
+
+## Dec 31, 9:25 PM: all nine jobs were stopped at once and restarted fresh
+
+Between 8:57 and 9:08 PM every background job was stopped (logged as a stop from the owner's side; not intended). Nothing saved was lost: the database, the pushed branches and each job's folder were intact, and no program was left running. Stopped jobs cannot be resumed, so nine fresh ones were started at 9:20 PM, each briefed on what was already done and told to commit, push and send a note at every milestone.
+
+Who owns what now (one reader per vendor sign-in; nobody else calls that site):
+- Builder and only deployer: /home/claude/flattop-dunkin-app, branch `views6`. First job: check and deploy the Schedule page (merged, never deployed), then the other pages as they are merged, then a Years view from `dunkin_years`.
+- Settings and people: /home/claude/fd-people, branch `people` (roles and `admin-users` are in; the page is half built).
+- Emailed reports: /home/claude/fd-email, branch `email` (only a drafted migration so far).
+- Donut gap: /home/claude/fd-gap, branch `gap` (`dunkin_sellthrough2` is applied; findings not yet reported).
+- Crunchtime code, sales and mix detail load, `dunkin_years`, order lines: /home/claude/fd-history, branch `history`.
+- Crunchtime labor and hours load: /home/claude/fd-ctloader2 (no code, no commits).
+- `site-look` code and ALL Oracle reading: /home/claude/fd-sites, branch `sites` (v15 deployed; branch was never pushed before the stop).
+- Supplyit month loads: /tmp/real/dunkin/suploader/ (only reader of Supplyit).
+- National DCP month loads for store 306321: /tmp/real/dunkin/dcploader/ (only reader of National DCP; that sign-in cannot be renewed by us).
+
+Limits: Crunchtime at most four requests in flight in total (two per job), everyone drops to one on a 429. Oracle one request at a time. No timers anywhere.
+## Dec 31, 9:30 PM: the gap on Delivered and rung up, run down (branch `gap`)
+
+- `dunkin_sellthrough()` is untouched and still answers. `dunkin_sellthrough2()` has every one of its fields under the same name with the same math, and on top: pieces rung up under other buttons (fancies on their own buttons, other box sizes, Munchkin tins and buckets), pieces rung up free on an offer, what is left after every button in pieces and at the kitchen's price, the buttons counted with the pieces in one, the names left out, each delivered product and whether it has a button here, the middle store, the smallest packs next to what was rung up (`smallest`), deliveries with no register lines on file (`not_compared`), and whether the register's lines add up to the day's net sales (`register`). Two files in `supabase/migrations`, both applied; each matches the database (same md5 of the function body).
+- The tab (Donuts > Delivered and rung up) reads `dunkin_sellthrough2()`. If that can't answer it reads `dunkin_sellthrough()` and shows what it showed before.
+- How a register name is read: "N Donut(s)", "1 Specialty Donut" and "N Munchkin(s)" are N pieces. D-Variety and F-Variety lines at $0 are the flavor picked, not a piece (there are far fewer of them than pieces). F- lines with a price are a fancy on its own button. Any other name with "Munchkin" and a number is that many pieces. Lines starting 999 are discounts: they carry dollars, never pieces.
+- `ct_items_day.part` is true when a line is a child of another line on the check (a modifier, or a piece of a combo). It is false on every row on file: Crunchtime's feed sent no parent line numbers, so modifiers sit beside items as lines of their own.
+- Checked, and how: the register's lines add up to each store's net sales for the day. The kitchen's day is the selling day: stores closed on Christmas have orders dated the day before and the day after and none that day, and Crunchtime's own copy of one store's Supplyit orders shows the same pieces on the same date. One delivered piece is one piece: Crunchtime carries the same lines with unit "Ea" and a pack of 1. No credits or returns: no order line is below zero and every invoice adjustment is a fee. Oracle's item mix lists the same donut, Munchkin and fancy buttons and no combo that holds a donut, and it shows discounts attached to the item, so a free donut is a donut rung up with a discount line.
+- Not on file, so not known: a count of what was thrown out (Supplyit's waste screen is empty; Oracle has a "Menu Item Waste" report that nobody has pulled), pieces given away without ringing them up, moves between stores, item lines before Dec 24, and which flavor each rung-up piece was.
+- The smallest packs math is an estimate and says so on the page. It is not a target and not a count of anything thrown out.
