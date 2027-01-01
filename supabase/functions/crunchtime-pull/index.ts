@@ -15,7 +15,17 @@
 //   short loses little and hardly any request to Crunchtime is sent twice.
 //   In ct_history_log the feed is noted as sales, labor, items, or hours (items asked with only: "hours"). A day noted as items
 //   also counts as done for hours; a day noted as hours is still asked again for items, because its item lines were not kept.
-const KEY = "ct-test-8f3a1c7e52d94b06";   // a one-off word while this is being tried, not a credential
+// The gate. The caller shows a word in the header x-night-gate; the database says whether it is the right one (night_gate_ok,
+// service only). The word lives in the vault: it is not in this file and is never compared here. Anything but a plain "true"
+// from the database, an error included, means no.
+async function gateOk(req: Request): Promise<boolean> {
+  const w = req.headers.get("x-night-gate") ?? ""; if (w.length < 40 || w.length > 200) return false;
+  try {
+    const key = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim(), url = (Deno.env.get("SUPABASE_URL") ?? "").trim();
+    const r = await fetch(url + "/rest/v1/rpc/night_gate_ok", { method: "POST", headers: { apikey: key, authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ p_word: w }), signal: AbortSignal.timeout(10000) });
+    return r.ok && (await r.json()) === true;
+  } catch { return false; }
+}
 const HOST = "https://webservices.net-chef.com";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dmy = (d: Date) => String(d.getUTCDate()).padStart(2, "0") + "-" + MON[d.getUTCMonth()] + "-" + String(d.getUTCFullYear()).slice(2);
@@ -42,7 +52,7 @@ async function db(path: string, body: unknown, prefer = "resolution=merge-duplic
   }
 }
 Deno.serve(async (req: Request) => {
-  if (req.headers.get("x-test") !== KEY) return new Response("no", { status: 401 });
+  if (!(await gateOk(req))) return new Response("no", { status: 401 });
   try {
   const headers = { authenticationtoken: env("CRUNCHTIME_TOKEN"), sitename: env("CRUNCHTIME_SITE"), userid: env("CRUNCHTIME_USER"), password: env("CRUNCHTIME_PASSWORD"), accept: "application/json" };
   let calls = 0, limited = 0, said = ""; const statuses: Record<string, number> = {};

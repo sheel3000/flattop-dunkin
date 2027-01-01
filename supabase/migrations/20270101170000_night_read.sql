@@ -1,5 +1,4 @@
--- THE NIGHTLY READ OF CRUNCHTIME.  Written Jan 1, 2027.  NOT APPLIED AND NOT SWITCHED ON.
--- To be reviewed, applied through the owner's card, run once by hand, and only then given its timer (02_switch_on.sql).
+-- THE NIGHTLY READ OF CRUNCHTIME.  Written and, after a second review, applied Jan 1, 2027. The timers are a file of their own.
 -- Nothing here deletes or drops anything. It needs the night gate (migration 20270101130000_night_gate.sql), which is already in.
 --
 -- WHAT IT DOES EVERY MORNING (Central time)
@@ -35,6 +34,8 @@
 --     row". Every run's summary says how many there were ("strays"), so a rising number is seen.
 --   * the function refuses the gate (401): everything stops.
 --   * a call that settles nothing twice in a row, or has been sent max_tries times, is given up; the rest goes on.
+--   * a nightly pass still open after three hours is given up, so it never holds back the next morning's.
+--   * a call that cannot be sent, or whose answer cannot be read, fails by itself and never breaks the tick.
 --   * a call with no answer is sent again at most twice, and its place stays taken for four minutes first, so a call that is still
 --     at work on the far side is never joined by a third.
 --
@@ -46,12 +47,16 @@
 --   only while a read runs (about half an hour a day) that is 150 to 250 rows a day, 15 to 25 MB a year. Cleaning that log is a
 --   delete, so it is left to the owner.
 -- THE WORD ON ITS WAY: pg_net keeps a call in net.http_request_queue, header included, until its worker has sent it (normally well
---   under a second). That table is not reachable through the API and only database owners can read it. Worth knowing, not a hole.
+--   under a second). Every database role may read that table, but the API does not expose the schema net (checked Jan 1, 2027),
+--   so no app user can. Do not add net to the exposed schemas.
 
 create extension if not exists pg_cron with schema pg_catalog;
 create extension if not exists pg_net with schema extensions;
 grant usage on schema cron to postgres;
 grant all privileges on all tables in schema cron to postgres;
+-- This line changes nothing on Supabase (checked after applying): the two tables belong to supabase_admin and stay readable to every
+-- database role. What keeps a waiting call's gate word private is that the API does not expose the schema net. Never expose it.
+revoke all on all tables in schema net from public, anon, authenticated;
 
 create table if not exists public.ct_night_runs (
   run text primary key,                   -- '2027-01-02 six', '2027-01-02 seven', or 'hand 2027-01-02 14:03:11.123456'
@@ -64,6 +69,7 @@ create table if not exists public.ct_night_runs (
   summary jsonb
 );
 alter table public.ct_night_runs enable row level security;
+revoke all on table public.ct_night_runs from public, anon, authenticated;
 comment on table public.ct_night_runs is 'One row a pass of the nightly read of Crunchtime (six, seven) or a load by hand. Service only.';
 
 create table if not exists public.ct_night_queue (
@@ -93,6 +99,7 @@ create table if not exists public.ct_night_queue (
 create index if not exists ct_night_queue_open on public.ct_night_queue (priority, id) where status in ('waiting', 'sent');
 create index if not exists ct_night_queue_run on public.ct_night_queue (run);
 alter table public.ct_night_queue enable row level security;
+revoke all on table public.ct_night_queue from public, anon, authenticated;
 comment on table public.ct_night_queue is 'Calls of the Crunchtime edge functions waiting to be sent, in flight, or done. Filled by ct_nightly and ct_load, worked by ct_night_tick. Service only.';
 
 -- Sends one call to one of this project's own edge functions with the gate word, and returns pg_net's request number.
@@ -167,6 +174,7 @@ begin
       end if;
       continue;
     end if;
+    begin   -- an answer that cannot be read fails its own call, never the tick
     a := null;
     if q.status_code = 200 then
       begin a := q.content::jsonb; exception when others then a := null; end;
@@ -212,6 +220,8 @@ begin
       elsif q.tries >= q.max_tries then v_next := 'failed'; v_note := v_left || ' store-days still open after ' || q.tries || ' sends';
       elsif (q.body->>'again') = 'true' and v_rest is null and q.tries >= 2 then   -- it would start over from the first store every time
         v_next := 'failed'; v_note := v_left || ' store-days still open: a call that asks again needs its list of stores to be sent on';
+      elsif v_settled = 0 and q.tries >= 2 and v_said ilike '%not accepting requests%' then   -- sent once more already: one store must not use up the run's three
+        v_next := 'failed'; v_note := v_left || ' store-days still open: not accepting requests, twice';
       elsif v_settled = 0 and q.idle >= 1 then v_next := 'failed'; v_note := v_left || ' store-days still open: two calls in a row settled nothing';
       else v_next := 'waiting'; v_note := null;
       end if;
@@ -224,8 +234,14 @@ begin
              done_at = case when v_next = 'waiting' then null else now() end
       where id = q.id;
     end if;
+    exception when others then
+      update public.ct_night_queue set status = 'failed', http_status = q.status_code, note = left('the answer could not be read: ' || sqlerrm, 200), done_at = now() where id = q.id;
+    end;
     exit when v_stop is not null;
   end loop;
+
+  -- a nightly pass that is still open after three hours is given up, so that it can never hold back the next morning's
+  update public.ct_night_runs set stopped = 'still open after three hours' where pass in ('six', 'seven') and finished_at is null and stopped is null and started_at < now() - interval '3 hours';
 
   -- 2. a stop rule: every run that is open now is stopped for good, the nightly's and any by hand. A call of a stopped run that
   --    comes back later is never sent again.
@@ -240,9 +256,13 @@ begin
   if v_stop is null and n_flight < c_flight then
     for q in select x.id, x.fn, x.body from public.ct_night_queue x join public.ct_night_runs y on y.run = x.run and y.stopped is null
              where x.status = 'waiting' order by x.priority, x.id limit (c_flight - n_flight) loop
-      update public.ct_night_queue set status = 'sent', tries = tries + 1, sent_at = now(), first_sent_at = coalesce(first_sent_at, now()),
-             request_id = public.night_call(q.fn, q.body, 150000) where id = q.id;
-      n_sent := n_sent + 1;
+      begin
+        update public.ct_night_queue set status = 'sent', tries = tries + 1, sent_at = now(), first_sent_at = coalesce(first_sent_at, now()),
+               request_id = public.night_call(q.fn, q.body, 150000) where id = q.id;
+        n_sent := n_sent + 1;
+      exception when others then   -- it could not even be sent (no gate word, a function not on the list): given up, or the tick would fail every ten seconds
+        update public.ct_night_queue set status = 'failed', note = left('could not be sent: ' || sqlerrm, 200), done_at = now() where id = q.id;
+      end;
     end loop;
   end if;
 
@@ -250,7 +270,7 @@ begin
   for r in select x.run, x.pass, x.day, x.stopped, x.started_at from public.ct_night_runs x
            where x.finished_at is null and not exists (select 1 from public.ct_night_queue y where y.run = x.run and y.status in ('waiting', 'sent')) loop
     select jsonb_build_object('calls', count(*), 'sends', coalesce(sum(y.tries), 0), 'asked', coalesce(sum(y.asked), 0), 'got', coalesce(sum(y.got), 0),
-             'empty', coalesce(sum(y.empty), 0), 'failed', coalesce(sum(y.failed), 0), 'left', coalesce(sum(y.left_open) filter (where y.status <> 'done'), 0),
+             'empty', coalesce(sum(y.empty), 0), 'failed', coalesce(sum(y.failed), 0), 'left', coalesce(sum(coalesce(y.left_open, case when jsonb_typeof(y.body->'stores') = 'array' then jsonb_array_length(y.body->'stores') end)) filter (where y.status <> 'done'), 0),
              'calls_done', count(*) filter (where y.status = 'done'), 'calls_failed', count(*) filter (where y.status = 'failed'),
              'calls_stopped', count(*) filter (where y.status = 'stopped'), 'minutes', round(extract(epoch from (now() - r.started_at)) / 60.0, 1))
     into a from public.ct_night_queue y where y.run = r.run;
@@ -266,7 +286,7 @@ begin
         end if;
         a := a || jsonb_build_object('refreshed', true);
       end if;
-    exception when others then
+    exception when query_canceled or others then   -- "others" leaves out a statement that ran out of time (two minutes), which would undo the whole tick, every tick
       a := a || jsonb_build_object('refreshed', false, 'refresh_error', left(sqlerrm, 200));
     end;
     update public.ct_night_runs set finished_at = now(), summary = a where run = r.run;
@@ -274,7 +294,7 @@ begin
       insert into public.ct_pulls (what, day, asked, got, empty, failed, note)
       values ('night:' || r.pass, r.day, (a->>'asked')::integer, (a->>'got')::integer, (a->>'empty')::integer, (a->>'failed')::integer,
               left(r.run || ': ' || (a->>'calls_done') || ' of ' || (a->>'calls') || ' calls done in ' || (a->>'minutes') || ' min, ' || (a->>'left') || ' store-days left, '
-                   || (a->>'strays') || ' stray not-accepting answers' || case when r.stopped is not null then '; STOPPED: ' || r.stopped else '' end, 300));
+                   || (a->>'strays') || ' stray not-accepting answers' || case when a->>'refreshed' = 'false' then '; food and price tables NOT worked out again' else '' end || case when r.stopped is not null then '; STOPPED: ' || r.stopped else '' end, 300));
     end if;
     n_closed := n_closed + 1;
   end loop;
@@ -309,12 +329,16 @@ begin
     return jsonb_build_object('ok', true, 'did', 'nothing', 'why', 'it is not that hour in Chicago');
   end if;
   if v_day >= v_now::date then return jsonb_build_object('ok', false, 'why', 'the day must be over in Chicago'); end if;
+  -- wait for a tick that is at work: one that is just finding the queue empty would otherwise remove itself while these rows are
+  -- being added, and they would wait for ever
+  perform pg_advisory_xact_lock(74260110);
+  if exists (select 1 from public.ct_night_queue where status in ('waiting', 'sent')) then perform public.ct_night_wake(); end if;   -- work but no tick: put it back
   v_run := v_day::text || ' ' || p_pass;
   if exists (select 1 from public.ct_night_runs x where x.run = v_run) then
     return jsonb_build_object('ok', true, 'did', 'nothing', 'why', 'this pass was already queued', 'run', v_run);
   end if;
   -- after a 429 nothing new is queued for six hours: someone looks first
-  if exists (select 1 from public.ct_night_runs x where x.stopped like '%429%' and x.started_at > now() - interval '6 hours') then
+  if exists (select 1 from public.ct_night_runs x where x.stopped like '%429%' and coalesce(x.finished_at, now()) > now() - interval '6 hours') then
     return jsonb_build_object('ok', true, 'did', 'nothing', 'why', 'a 429 stopped a run in the last six hours');
   end if;
   -- one nightly pass at a time: while an earlier one still has calls waiting or in flight, this one waits for the timer's next try
@@ -416,7 +440,7 @@ begin
     return jsonb_build_object('ok', false, 'why', 'days must be over, and not before 2015');
   end if;
   if jsonb_typeof(coalesce(p_extra, '{}'::jsonb)) <> 'object' then return jsonb_build_object('ok', false, 'why', 'p_extra must be an object'); end if;
-  if exists (select 1 from public.ct_night_runs x where x.stopped like '%429%' and x.started_at > now() - interval '6 hours') then
+  if exists (select 1 from public.ct_night_runs x where x.stopped like '%429%' and coalesce(x.finished_at, now()) > now() - interval '6 hours') then
     return jsonb_build_object('ok', false, 'why', 'a 429 stopped a run in the last six hours: wait, and tell the coordinator');
   end if;
   -- asking again needs the list of stores written out, so that a call that runs out of time goes on where it stopped
@@ -424,6 +448,9 @@ begin
     v_extra := v_extra || jsonb_build_object('stores', (select coalesce(jsonb_agg(l.code order by l.code), '[]'::jsonb) from public.ct_locations l
                                                          where l.code <> '000000' and (l.active or (v_extra->>'closed') = 'true')));
   end if;
+  -- wait for a tick that is at work: one that is just finding the queue empty would otherwise remove itself while these rows are
+  -- being added, and they would wait for ever
+  perform pg_advisory_xact_lock(74260110);
   while exists (select 1 from public.ct_night_runs x where x.run = v_run) loop v_run := v_run || '+'; end loop;   -- two loads in the same instant
   insert into public.ct_night_runs (run, pass, day) values (v_run, 'hand', p_first);
   d := case when p_what in ('orders', 'lines') then date_trunc('month', p_first)::date else p_first end;
@@ -447,7 +474,7 @@ begin
               else d + v_step end;
   end loop;
   perform public.ct_night_wake();
-  return jsonb_build_object('ok', true, 'run', v_run, 'calls_queued', k);
+  return jsonb_build_object('ok', true, 'run', v_run, 'calls_queued', k, 'cut_at_600_calls', (v_step = 1 and d <= v_last) or (v_step = -1 and d >= v_last));
 end
 $function$;
 revoke all on function public.ct_load(text, date, date, jsonb) from public, anon, authenticated;

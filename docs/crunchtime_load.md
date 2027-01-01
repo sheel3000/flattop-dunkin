@@ -7,14 +7,14 @@ Everything here reads only. Nothing is ever sent to Crunchtime but the question.
 
 - Only our own stores: the functions ask only for store codes that are in `ct_locations`. Never add a code by hand.
 - No people data. Labor is kept as store totals only.
-- One request to Crunchtime at a time for each copy of the script, with a pause of a second before each. At most two copies a job.
-- No timer and no schedule. A load runs only while someone is running the script.
+- One request to Crunchtime at a time for each call, with a pause of a second before each. At most two calls at once, for everything together.
+- The only schedule is the morning read (6:00 and 7:00 AM Central). Anything else runs only when someone queues it with `ct_load`.
 - No real numbers (sales, hours, store counts) in a commit or a file name. They stay in the database.
 
 ## The feeds
 
-All requests are `POST` with two headers: `content-type: application/json` and `x-test: <gate word>`.
-The gate word is the value of `CT_GATE` in `tools/ct_history.sh` (the same word is in the function source). Do not print it in a report.
+Since Jan 1, 2027 the functions are called only by the database, which sends the word from the vault: load by hand with
+`select public.ct_load(...)` (see "The nightly read"). The bodies below are what it sends.
 
 | Feed | Function | Body for one day | Kept in | Noted in `ct_history_log` as | Requests to Crunchtime |
 |---|---|---|---|---|---|
@@ -76,7 +76,7 @@ What the answer looks like:
 - `stopped`: `"time"` is normal (the call ran out of its seconds; send it again). Anything else is a stop rule, below.
 - `limited`: above 0 means Crunchtime said 429.
 
-## Running the script
+## Running the script (retired Jan 1, 2027: use `ct_load`)
 
 ```
 tools/ct_history.sh <what> <first-day> <last-day> [minutes]
@@ -169,19 +169,14 @@ from ct_history_log group by what order by what;
 - MIX DETAIL history: one store's December 2025 (a timing test). It follows SALES, in the same order of months.
 - LABOR and HOURS: loaded by a second job with this script. Dec 30 and 31, 2025 were whole for LABOR when this was written.
 
-## The nightly read (written Jan 1, 2027; NOT applied, NOT switched on)
+## The nightly read (applied Jan 1, 2027; timers ON since Jan 1, 2027)
 
-Files, all on this branch and none of them applied:
-
-- `supabase/nightly/01_night_read.sql`: pg_cron and pg_net, two tables (`ct_night_runs`, `ct_night_queue`) and six functions.
-  Its long comment at the top says what it does, how, and every stop rule. Read that first.
-- `supabase/nightly/functions/crunchtime-pull|crunchtime-more|crunchtime-try/index.ts`: the three functions with the gate
-  changed and nothing else. They read the header `x-night-gate` and ask the database (`night_gate_ok`) whether the word is right.
-  No word in the source.
-- `supabase/nightly/02_switch_on.sql`: the two timers. The only thing that makes it run by itself.
-
-Already in (migration `20270101130000_night_gate.sql`): the vault word `night_gate`, made inside the database and never read out,
-and `night_gate_ok(p_word)`. Nothing uses them yet.
+- `supabase/migrations/20270101170000_night_read.sql`: pg_cron and pg_net, two tables (`ct_night_runs`, `ct_night_queue`) and the
+  functions. Its long comment at the top says what it does, how, and every stop rule. Read that first.
+- `crunchtime-pull`, `crunchtime-more` and `crunchtime-try` read the header `x-night-gate` and ask the database (`night_gate_ok`)
+  whether the word is right. No word in their source. The word sits in the vault (`night_gate`), made inside the database.
+- `supabase/migrations/20270101172000_night_timers.sql`: the two timers, and how to switch them off.
+- `supabase/migrations/20270101171000_dunkin_ct_status.sql`: `dunkin_ct_status()`, what a signed-in member may see of it (below).
 
 What a morning looks like (Central time):
 
@@ -198,20 +193,39 @@ The weekly stock counts are not read at night. They are Crunchtime's own book qu
 marked "by exception", the same stores' stock value climbs in a straight line month after month), so `dunkin_food` gives
 "used" as null with a "used_note" and food cost is what was bought. A count can still be loaded by hand with `ct_load`.
 
-How long, from the seconds measured above with two in flight: the six o'clock pass about 11 minutes, about 14 in a month's
-first week (last month's bills too). The seven o'clock pass about 6 to 7 minutes, so it ends well before a 7:15 email; what it
-re-asks for YESTERDAY is done in its first two minutes, the rest is the two older days.
+How long, measured on the two hand runs of Jan 1, 2027: the six o'clock pass 9.9 minutes, the seven o'clock pass 6.2.
+Never more than two calls at once (checked against the functions' own log). One stray in the seven o'clock pass, loaded on its second ask. In a month's first week the six
+o'clock pass also reads last month's bills, about 2 minutes more.
 
-To switch over, in this order, when the history loads are finished (they use the old gate word):
+What the review changed before it was applied (each tried on a scratch Postgres with a pretend function):
 
-1. Apply `01_night_read.sql` through the owner's card. Nothing runs yet.
-2. Deploy the three functions from `supabase/nightly/functions/` (copy them over `supabase/functions/` in the same commit),
-   `verify_jwt` off as now. From this moment the old word opens nothing and `tools/ct_history.sh` no longer works.
-3. Run one pass by hand and watch it: `select public.ct_nightly('six', true);` then `select public.ct_night_status();` every
-   half minute. Look at the last `night:six` line in `ct_pulls` and at the day in `ct_history_log`.
-4. Only then run `02_switch_on.sql`.
+- Rows being added while the tick was just taking itself away could have waited for ever, and every later morning behind them.
+  `ct_nightly` and `ct_load` now wait for the tick, and a pass puts a missing tick back.
+- An answer that could not be read, or a call that could not be sent, would have failed the whole tick every ten seconds. Now only
+  that call fails. The same for a refresh of the food and price tables that runs into the two-minute limit.
+- One store answering "Not accepting requests" three times could have stopped the whole run. It is now asked twice at most.
+- A pass still open after three hours is given up. The six quiet hours after a 429 count from the end of the run, not its start.
+- "left" in the summary now counts calls that never got an answer; the line in `ct_pulls` says so when the tables were not refreshed.
 
-Loads by hand after the switch go through the same queue and need no word:
+What a member can read, `select dunkin_ct_status()` (the Data page's "pulled" only said when something was last loaded):
+
+```
+{"allowed":true, "switched_on":true, "late":false,
+ "last":{"pass":"seven","day":"2026-12-31","started_at":"..","finished_at":"..","minutes":6.1,
+         "state":"good | partly | stopped | running","why":null,"asked":0,"got":0,"nothing_there":0,
+         "tables_ok":true,"missing":[{"what":"sales | labor | hours | bills","for":"2026-12-31 | 2026-12","stores":2}]},
+ "passes":[..the newest 14, each like "last"..],
+ "yesterday":{"day":"2026-12-31","stores":0,"feeds":[{"what":"sales","loaded":0,"nothing_there":0,"missing":0}, ..labor, hours]}}
+```
+
+`late` is true when the timers are on, it is past 6:30 AM Central and the first pass has not started. `tables_ok` is null when no
+bills came in. Someone who is not a member gets `{"allowed":false}`.
+
+Not covered by the nightly read: a store that opens or closes (the store list, `ct_locations`, is refreshed only by
+`crunchtime-pull` with `{"what":"sales","back":1}`), items, mix detail, stock, and lines Crunchtime takes off a bill later (rows
+are only added or updated).
+
+Loads by hand go through the same queue and need no word:
 
 ```sql
 select public.ct_load('sales', '2026-07-31', '2026-07-01');            -- a day a call, newest first
