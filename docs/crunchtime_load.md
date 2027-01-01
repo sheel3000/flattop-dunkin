@@ -33,9 +33,13 @@ More fields, all optional, the same for every feed:
 - `"closed":true`: also stores that are no longer open. Left out, only open stores are asked.
 - `"again":true`: ask again what was already answered.
 - `"pause":1500`: milliseconds before each request (1000 or more; 1050 if left out).
-- `"seconds":100`: how long one call may work (at most 120; 100 for `crunchtime-pull`, 80 for `crunchtime-more` if left out).
+- `"seconds":100`: how long one call may work (at most 120). Left out: 100 for SALES and LABOR, 45 for HOURS and ITEMS,
+  80 for MIX DETAIL. Do not raise it for HOURS and ITEMS: a call that reads about 80 pages of checks runs out of the
+  function's CPU allowance and dies ("CPU Time exceeded", seen Jan 1 with four copies of HOURS).
 
 A day noted as `items` also counts as done for `hours`. A day noted as `hours` is still asked again for `items`.
+What a call has read is written and noted as it goes: every 20 store-days for SALES and LABOR, every 3 for HOURS and ITEMS
+(`crunchtime-pull` version 7, Jan 1, 2027), every 10 for MIX DETAIL. A call that dies part-way loses only the last few.
 Days must be before today (the functions count today six hours behind UTC).
 
 What the answer looks like:

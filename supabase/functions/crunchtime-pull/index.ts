@@ -6,10 +6,13 @@
 //   { what, day: "2025-07-01", to: "2025-07-31" (optional; may be earlier than day to walk backward; at most 31 days a request),
 //     stores: ["code", ..] (optional; only stores in ct_locations are ever asked), closed: true (also stores that are no longer open),
 //     again: true (ask again what was already asked), only: "hours" (items: keep the hour totals, not the item lines),
-//     pause: ms between requests (1000 or more; default 1050), seconds: how long one request may work (default 100, at most 120) }
+//     pause: ms between requests (1000 or more; default 1050), seconds: how long one request may work (at most 120; default 100,
+//     and 45 for items and hours, which read many pages a store: a longer call can run out of the function's CPU allowance) }
 //   This way is gentle on purpose: ONE request to Crunchtime at a time with a pause before each, it stops at once if Crunchtime
 //   says 429, and stops after four errors in a row. Each store and day asked is noted in ct_history_log, so the same request can
 //   simply be sent again until the answer says left: 0. "back" still works exactly as before when no day is given.
+//   What was read is written and noted as it goes (every 20 store-days; every 3 for items and hours), so a call that is cut
+//   short loses little and hardly any request to Crunchtime is sent twice.
 //   In ct_history_log the feed is noted as sales, labor, items, or hours (items asked with only: "hours"). A day noted as items
 //   also counts as done for hours; a day noted as hours is still asked again for items, because its item lines were not kept.
 const KEY = "ct-test-8f3a1c7e52d94b06";   // a one-off word while this is being tried, not a credential
@@ -119,7 +122,7 @@ Deno.serve(async (req: Request) => {
     const isDay = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z"));
     if (!isDay(body.day) || (body.to !== undefined && body.to !== null && !isDay(body.to))) return Response.json({ ok: false, why: "day and to must look like 2025-07-01" });
     if (!["sales", "labor", "items"].includes(what)) return Response.json({ ok: false, why: "a chosen day works for sales, labor and items" });
-    const t0 = Date.now(), pause = Math.max(Number(body.pause) || 1050, 1000), budget = Math.min(Math.max(Number(body.seconds) || 100, 10), 120) * 1000;
+    const t0 = Date.now(), pause = Math.max(Number(body.pause) || 1050, 1000), budget = Math.min(Math.max(Number(body.seconds) || (what === "items" ? 45 : 100), 10), 120) * 1000, every = what === "items" ? 3 : 20;
     const a = Date.parse(body.day + "T00:00:00Z"), b = Date.parse(String(body.to ?? body.day) + "T00:00:00Z"), step = b >= a ? 86400000 : -86400000, days: string[] = [];
     for (let t = a; step > 0 ? t <= b : t >= b; t += step) { days.push(new Date(t).toISOString().slice(0, 10)); if (days.length >= 31) break; }
     const today = now.toISOString().slice(0, 10); if (days.some((d) => d >= today || d < "2015-01-01")) return Response.json({ ok: false, why: "days must be before today" });
@@ -152,7 +155,7 @@ Deno.serve(async (req: Request) => {
       if (limited) { stopped = "Crunchtime asked for fewer requests"; break; }
       log.push({ what: noted, day: d, location_code: c, status: st, asked_at: stamp });
       if (st === 200 || st === 404) { settled++; run = 0; } else if (++run >= 4) { stopped = "four errors in a row"; break; }
-      if (asked % 20 === 0) await flush();
+      if (asked % every === 0) await flush();
     }
     await flush();
     if (asked) await db("ct_pulls", { what, day: days[0], asked, got, empty, failed, note: "history " + days[0] + (days.length > 1 ? " to " + days[days.length - 1] : "") + (stopped && stopped !== "time" ? "; stopped: " + stopped : "") }, "return=minimal");
