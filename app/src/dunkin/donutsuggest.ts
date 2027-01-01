@@ -10,11 +10,11 @@ export type SRow = [string, Grp, number, number, number, number, number | null, 
 export type TRule = { g: Grp; lead: number; times: number; rule: Rule | "shown"; n: number; order: number; left: number; short: number; /** percent of days */ short_days: number; /** dollars a store and day */ cost: number; stores: number; /** stores where what is shown cost less than this */ better: number; worse: number };
 /** group, store, days, cost a day as shown, as standing, as the middle of the last 8 and 20%, pieces short a day, days short */
 export type TStore = [Grp, string, number, number, number, number, number, number];
-export type Test = { from: string; to: string; days: number; clean: boolean; history_from: string; history_days: number; out: Record<string, number>; rules: TRule[]; stores: TStore[]; special: { g: Grp; day: string; name: string; n: number; sold: number; came: number; expect: number; suggested: number; short_days: number }[] | null; made_at?: string };
+export type Test = { from: string; to: string; days: number; clean: boolean; history_from: string; history_days: number; out: Record<string, number>; rules: TRule[]; stores: TStore[]; /** the same score with the days that rang up as much as came */ big?: { g: Grp; times: number; n: number; shown: number; standing: number; short_days: number; short_days_standing: number; stores: number; better: number }[] | null; special: { g: Grp; day: string; name: string; n: number; sold: number; came: number; expect: number; suggested: number; short_days: number }[] | null; made_at?: string };
 export type Score = { from: string | null; to: string | null; rows: { day: string; g: Grp; stores: number; out: number; ours: number | null; theirs: number | null; sold: number | null; cost_ours: number | null; cost_theirs: number | null; short: number }[] };
 export type Day = { day: string; name: string | null };
 export type Sug = { allowed: boolean; day: string | null; today: string; times: number; holiday: string | null; days: Day[] | null; made_at: string | null; known_to: string | null; orders_to: string | null; rows: SRow[]; names: Record<string, string>; set: Record<string, number>; test: Test | null; score: Score; question: { id: number; state: string; answer: string | null } | null };
-export type Line = { code: string; product: string; category: string; pack: number; price: number | null; standing: number; now: number; suggested: number; picked: number | null; share: "picked" | "counted" | "today" };
+export type Line = { code: string; product: string; category: string; pack: number; price: number | null; standing: number; now: number; suggested: number; picked?: number | null; share: "picked" | "counted" | "today"; /** its last day, when it is over by then */ over?: string; /** it starts by then and wasn't there last time */ new?: boolean };
 /** day, came, sold, left, counted by a person, may have sold out */
 export type LeftDay = [string, number, number, number, boolean, boolean];
 export type Group = { grp: Grp; day: string; lead: number; known_to: string; days_known: number; same_days: number; expect: number; low: number | null; high: number | null; visits: number | null; per100: number | null; move: number | null; move_why: string | null; sold_low: number | null; sold_high: number | null; lefts: LeftDay[] | null; usual: number; standing: number | null; kinds: number | null; smallest: number | null; price: number | null; suggested: number; rule: Rule; held: Held; sure: Sure; lines: Line[]; came: number | null; sold: number | null };
@@ -25,7 +25,7 @@ export const weekday = (d: string) => LONG[(new Date(d + "T12:00:00Z").getUTCDay
 const n0 = (v: number) => Math.round(v).toLocaleString("en-US");
 export const PACK: Record<Grp, number> = { Donuts: 12, Munchkins: 120 };
 /** In the packs the kitchen sends: dozens of donuts (a half for six coffee rolls or fritters), boxes of 120 Munchkins */
-export const packs = (v: number, g: Grp) => { const p = v / PACK[g]; return Math.abs(p - Math.round(p)) < 0.01 ? String(Math.round(p)) : (Math.round(p * 2) / 2).toFixed(1).replace(".0", ""); };
+export const packs = (v: number, g: Grp) => { const p = v / PACK[g]; return Math.abs(p - Math.round(p)) < 0.01 ? n0(p) : (Math.round(p * 2) / 2).toLocaleString("en-US"); };
 export const unit = (g: Grp, n: number | string) => (g === "Donuts" ? "dozen" : Number(n) === 1 ? "pack" : "packs");
 export const said = (v: number, g: Grp) => { const p = packs(v, g); return p + " " + unit(g, p); };
 
@@ -48,7 +48,7 @@ export function why(g: Pick<Group, "day" | "sold_low" | "sold_high" | "lefts" | 
     const a = L[0], b = L[1], left = a && !a[5] ? (a[3] > 0 ? n0(a[3]) : "None") + " left" + (a[4] ? " by count" : "") + " last time" + (b && !b[5] && b[3] > 0 ? ", " + n0(b[3]) + " the time before" : "") + "." : a && a[5] ? "May have sold out last time." : "";
     out.push((L.length < 2 ? "The last " + weekday(g.day) + " on file sold " + n0(g.sold_low) + ". " : d + " sold " + (g.sold_low === g.sold_high ? n0(g.sold_low) : n0(g.sold_low) + " to " + n0(g.sold_high)) + ". ") + left);
   } else out.push("No " + weekday(g.day) + " on file yet, so this leans on its other days.");
-  if (g.move && g.move_why) out.push((g.move_why === "snow" ? "Snow is forecast" : g.move_why) + ": visits " + (g.move < 0 ? "down" : "up") + " about " + Math.abs(Math.round(g.move)) + "%.");
+  if (g.move && g.move_why) out.push(g.move_why === "snow" ? "Snow is forecast: visits " + (g.move < 0 ? "down" : "up") + " about " + Math.abs(Math.round(g.move)) + "%." : g.move_why + ": about " + Math.abs(Math.round(g.move)) + "% " + (g.move < 0 ? "under" : "over") + " a usual day, going by last year.");
   if (g.held === "named day") out.push((holiday || "A day like no other") + ": kept at what it takes now.");
   else if (g.held === "sold out") out.push("It may have sold out lately, so never less than now.");
   else if (g.held === "step") out.push("No more than a fifth off until leftovers are counted.");
@@ -61,7 +61,7 @@ export const sureWhy = (g: Pick<Group, "sure" | "same_days" | "day">, holiday: s
 /** The slowest flavor by name at the register, when it is well under the others. Asked as a question, never as advice */
 export function slow(g: Group, days: number): { product: string; week: number; pack: number } | null {
   if (g.grp !== "Donuts" || days < 14) return null;
-  const L = g.lines.filter((l) => l.share !== "today" && l.picked != null && l.category !== "Fancies").sort((a, b) => a.picked! - b.picked!); if (L.length < 6) return null;
+  const L = g.lines.filter((l) => !l.over && !l.new && l.share !== "today" && l.picked != null && l.category !== "Fancies").sort((a, b) => a.picked! - b.picked!); if (L.length < 6) return null;
   const mid = L[Math.floor(L.length / 2)].picked!; return L[0].picked! < 0.35 * mid ? { product: L[0].product, week: (L[0].picked! / days) * 7, pack: L[0].pack } : null;
 }
 /** The test in the three costs of running short: what is shown against the store's standing order and the best plain rule */
@@ -72,7 +72,7 @@ export function verdict(t: Test, g: Grp, times: number, lead = 1) {
 /** The order as plain lines, to read out or type in by hand */
 export function sheetText(o: One, name: string, day: string): string {
   const out = [name + ", " + day, "Suggestion from Flattop. Nothing was sent.", ""];
-  for (const g of o.groups) { out.push(g.grp.toUpperCase() + ": " + said(g.suggested, g.grp) + " (now " + said(g.usual, g.grp) + ")"); for (const l of g.lines) out.push(l.product + ": " + l.suggested + (l.suggested !== l.now ? " (now " + l.now + ")" : "")); out.push(""); }
+  for (const g of o.groups) { out.push(g.grp.toUpperCase() + ": " + said(g.suggested, g.grp) + " (now " + said(g.usual, g.grp) + ")"); for (const l of g.lines) if (l.suggested) out.push(l.product + ": " + l.suggested + (l.suggested !== l.now ? " (now " + l.now + ")" : "")); out.push(""); }
   return out.join("\n").trim() + "\n";
 }
 /** What is missing, what we do meanwhile, and who can close it */
@@ -83,7 +83,7 @@ export const GAPS: { gap: string; now: string; who: string }[] = [
   { gap: "Which flavor sold", now: "Flavors picked at the register. About one donut in three has one", who: "Counts at open and close" },
   { gap: "Flavors a store must carry", now: "Every kind it takes today keeps one pack", who: "Bud or Dunkin'" },
   { gap: "The least on the shelf at close", now: "None is set. Stores that sell out are never given less", who: "Bud" },
-  { gap: "Free donut days and big pre-orders", now: "They look like busy days", who: "Tarek or the office" },
-  { gap: "Who changes an order", now: "Nobody is told anything. The page only shows", who: "Bud or Tarek" },
+  { gap: "Free donut days and big pre-orders", now: "They look like any busy day, so the next order comes out too high", who: "Tarek or the office" },
+  { gap: "Who changes an order", now: "The page only shows. Nobody is told and nothing is sent", who: "Bud or Tarek" },
   { gap: "Orders read by hand", now: "Supplyit has no morning read, so the newest orders can be days old", who: "Us" },
 ];

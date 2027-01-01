@@ -546,3 +546,11 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Holidays**: on the 19 holidays of 2026 that had moved by 5% or more in 2025, the miss goes from 18.8% to 8.8% with half the store's own change last year and half the middle store's. On the other 15 it does not help (8.5% and 8.7%), so `holiday_move` is empty there.
 - **Proposed, not done**: `dunkin_schedule_demand` could use `holiday_move`, and `weather_move` only for snow of 1 in. or more and the day after 3 in. `sched_holiday()` still has its five names: 16 functions leave days out by it, and a longer list would change them all.
 - **Check it**: `node app/test/weather.test.ts`; `app/test/weather.draw.ts` draws it with real, made-up snow and no weather.
+
+## Jan 1, 2027: suggested donut orders (branch `suggest`, database applied, not merged)
+
+- **Donuts > Orders** now opens on **Suggested** (`#/donuts/suggest`, `?day=`, `?store=`, `?cost=1..3`); the page that was there is the pill "What came" (`#/donuts/orders`, same address). Files: `pages/DonutSuggest.tsx`, `donutsuggest.ts`.
+- **It only shows.** No button orders, sends or saves.
+- **Database**: `20270102120000` to `20270102122500`. Morning job `kept-suggest`, 7:52 Central. The test is one command: `select public.donut_test();`.
+- **How it works, the test, what was tried and the gaps**: `docs/donut_suggestions.md`. No yearly dollar figure goes on the page until the test on days it never saw is in.
+- **Checks**: `node app/test/donutsuggest.test.ts`, and `app/test/donutsuggest.draw.ts`.

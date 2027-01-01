@@ -1,6 +1,6 @@
 # Ordering donuts better: what we hold, what is missing, and how to test an idea
 
-Written Jan 1, 2027. **Nothing suggests an order yet, and nothing in this project places or changes one.** This page is the groundwork for that later.
+Written Jan 1, 2027. This page is the groundwork. **Suggested orders were built on it the same day: see `docs/donut_suggestions.md`.** They are only shown: nothing in this project places, changes or sends an order.
 
 ## How an order works, as the data shows it
 
