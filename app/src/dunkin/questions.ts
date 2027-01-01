@@ -55,7 +55,7 @@ const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 /** What it rests on, strongest first: a label and its numbers */
 export function evidence(s: Sign): [string, string][] {
   const x = s.hours - s.usual_hours, d = s.by_day && s.by_day.length === 7 ? s.by_day : null, lo = d ? Math.min(...d) : 0, hi = d ? Math.max(...d) : 0, out: [string, string][] = [];
-  if (s.full > 1) out.push(["Whole days of overtime", "Exactly 24 hours on " + s.full + " of " + s.days + " days"]);
+  if (s.full > 1) out.push(["Whole days of overtime", "A full 24 hours (clocked as 23.98) on " + s.full + " of " + s.days + " days"]);
   if (s.shut > 1) out.push(["Hours while shut", "20 or more on " + s.shut + " days with almost no sales"]);
   out.push(["Hours a day", h1(s.hours) + ", usual " + h1(s.usual_hours)]);
   if (d && x > 2) out.push(["Extra by weekday", h1(lo) + " on " + DAYS[d.indexOf(lo)] + " to " + h1(hi) + " on " + DAYS[d.indexOf(hi)]]);
