@@ -12,6 +12,7 @@ import { Meter, Move, None, Oops, Wait } from "@/dunkin/parts";
 import { LaborTime } from "@/dunkin/LaborTime";
 import { LookRow } from "@/dunkin/pages/Home";
 import { StoreOrder } from "@/dunkin/pages/Order";
+import { StoreInsights } from "@/dunkin/money/parts";
 import { StoreMonths, type CM, type SM } from "@/dunkin/pages/Months";
 import { BOOK, LINE, checkChg, checkOf, compPct, foodAt, holIn, laborPct, laborPct7, looks, middle, monthName, otPremium, pc1, rankIn, signed, span, txChg, priceOf, useStoreWorth, voidPct, whySales, yearChg, type Look, type WStore } from "@/dunkin/worth";
 
@@ -57,7 +58,7 @@ export function Store() {
         <Tile l="Last 7 days" v={x.week ? money(x.week.net) : "Not in yet"} d={yr7 == null ? null : signed(yr7) + " on a year ago"} />
         <Tile l="On the 7 days before" v={b7 == null ? "Not in yet" : signed(b7)} d={x.before7 ? "from " + money(x.before7.prev) : null} /></Four> : <None t="No sales on file for these 28 days" />}</Part>
 
-    {/* INSIGHTS: the store's insights card mounts here (branch insights) */}
+    {settled ? <StoreInsights key={id} code={id} /> : null}
 
     <Card title="Day by day" sub={"28 days to " + md(day)} info={["The days on file in " + upTo + ". The darker bar is the day picked; tap a bar to move to it."]} right={<Seg o={["Sales", "Checks"]} v={m} on={setM} />}>
       {shown.length ? <Columns height={200} name={m} fmt={fm} values={false} sel={shown.indexOf(day)} onSel={(i) => { if (shown[i]) set({ day: shown[i] }); }} data={shown.map((q) => ({ l: wd(q).slice(0, 1), l2: Number(q.slice(8)) % 7 === 1 || q === shown[0] ? String(Number(q.slice(8))) : "", t: wd(q) + ", " + md(q), v: val(q)!, f: m === "Sales" ? money(val(q)) : num(val(q)) + " checks" }))} /> : <None t={m + " isn't on file for these days"} />}</Card>

@@ -1,6 +1,7 @@
 // Home: what changed and what is worth a look, for the owner. The day and the week against a week and a year earlier,
 // the things that stand out sized in dollars, the stores that moved, food cost next to the 28% line, and what is not in yet.
 // Nothing is judged except against the owner's one target, and that one is colored only once he says what it counts.
+import { TopInsights } from "@/dunkin/money/parts";
 import * as React from "react";
 import { BLUE, Mark, Trend } from "@/components/charts";
 import { Button } from "@/components/ui/button";
@@ -186,6 +187,7 @@ export function Home() {
       sub === "food" ? <FoodTab fd={fd.d} err={fd.err} again={fd.again} day={S.day} on={on} all={all} /> : <>
         <Changed h={h} w={d} noOt={noOt} />
         <WorthCard L={L} ready={short} err="" again={w.again} rest={restLine} />
+        {all && short ? <TopInsights n={4} /> : null}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"><Movers w={d} L={St} /><FoodCard fd={fd.d} err={fd.err} day={S.day} on={on} all={all} /></div>
         <Missing w={d} missing={missing} />
       </>}

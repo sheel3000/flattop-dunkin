@@ -1,3 +1,4 @@
+import { Money } from "@/dunkin/pages/Money";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { R, boot, signOut, useS } from "@/dunkin/core";
@@ -25,6 +26,7 @@ P.settings = Settings;
 P.emails = Emails;
 P.prices = Prices;
 P.home = Home;
+P.money = Money;
 P.store = Store;
 class Guard extends React.Component<{ children: React.ReactNode }, { e: any }> {
   state = { e: null as any };
