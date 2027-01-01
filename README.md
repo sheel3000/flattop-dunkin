@@ -378,3 +378,13 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - **Shared pieces** are in `app/src/components/kit.tsx` (`Tag`, `See`, `Tile`, `Tiles`, `Big`, `Insight`, `Fold`, `Legend`) and `app/src/dunkin/parts.tsx` (`Ranked`, `Meter`, `Strip`, `Stats`, `SortTable` with `bar` and `trend` columns, `Note` with `more`, `None`, `Oops`, `NotLoaded`). The cards Today so far and The counter share are in `app/src/dunkin/oracle.tsx`.
 - **One read at a time still holds**: a store's page asks its own answers, then labor over time (`LaborTime` calls `onSettled`), then the kitchen screen, the months and how people order.
 - **Checks**: `home.draw.ts` opens the "i" of the cards it checks and looks for the long text there. It also takes `dunkin_labor_time.json` in the answers folder.
+
+## Jan 1, 2027: Donuts > Money back (branch `moneyback`, not deployed, database file not applied)
+
+- What is left each day by store and weekday, what bags of it sold on Too Good To Go could bring, the stores to try first, a bag count and listing words for tonight, and a record typed in by hand (starts empty). Page `app/src/dunkin/pages/MoneyBack.tsx`, arithmetic `app/src/dunkin/moneyback.ts`.
+- Database, in order: `20270101200000_dunkin_moneyback.sql` (two tables, five functions, works out the first answer), then `20270101200500_moneyback_timer.sql` (keeps it fresh each morning). Tested in a rolled-back transaction; until the first is applied the tab says "Not loaded yet".
+- What is left is deliveries minus the register, the same 28 days and 46 stores as Delivered and rung up, so it is the most it could be. The share of it on the shelf near close is a guess (10%, 25% or 50%) until someone counts.
+- Ordering less comes first: at the same share it is worth about three times as much, and it shrinks what is left to sell. The page shows both and never adds the two in full.
+- Real money takes the place of a store's estimate once it has 7 days typed in. Every save is also kept in `moneyback_typed`.
+- Automatic listing: Too Good To Go has an official partner API (https://developers.toogoodtogo.com) that sets supply and pick-up windows, and webhooks for orders. Access is given by its partner contact, not by sign-up. Nothing here calls it. Never use the unofficial clients: they break its terms.
+- Checks: `npx tsx app/test/moneyback.test.ts` (made-up stores) and `app/test/moneyback.draw.ts` (pictures; its answers folder is never kept in the repo).
