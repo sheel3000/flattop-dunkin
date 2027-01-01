@@ -514,3 +514,16 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Code 000000** (the company's own line in Crunchtime) was still counted in `dunkin_overview`, which no page reads, and four save functions would have taken it. It has no rows anywhere else. Migration `20270102020500_small_repairs.sql` (applied), which also takes the typed-in number out of the question on who changes donut orders.
 - **`home.draw.ts`** fails only when two heavy reads overlap (they are named in the file, with their times). Answers kept ready may load next to one.
 - **Waiting for the owner's yes** (nothing done): retire the functions `oracle-look`, `crunchtime-test`, `crunchtime-gl` and `crunchtime-try`; turn off public sign-ups; turn on leaked-password protection.
+
+## Jan 1, 2027: any page by day, week, month or range (branch `period`)
+
+- **Use it**: `const p = usePeriod()` from `core.ts` gives `{ k, from, to, days, have, last, label, short, partial, prev: {from,to,label}, year: {from,to,label}, instead }` for what is picked in the top bar. Calling it is also what puts the picker in the top bar: no list to add the page to.
+- **A page that can't do every kind** says which it can: `usePeriod(["month"])`, `usePeriod(["day", "week"])`. The others are grayed out in the picker ("By month only on this page"), and when one of them was picked on another page the hook hands over the nearest period it can do and one gray line under the top bar says so. Never catch it in the page.
+- **`from` and `to`** never run past the latest day on file. `partial` is "14 of 31 days" for a month or week that isn't over or a day that isn't on file, null when whole: show it beside the number. `have` is the list of days on file, `days` how many calendar days.
+- **Held against**: `year` is 364 days back for a day, a week and a range (same weekdays) and the same dates for a month. `prev` is the same weekday a week before for a day, the same days of the week before for a week, the month before for a month (the same number of days while it isn't over), and as many days right before it for a range. Same-store rule as everywhere: same store, same day, $100 or more on both sides.
+- **`S.day`** is the last day on file in the period, so a page that only knows a day keeps working. A page that never calls `usePeriod` and reads `S.day` is in `byDay` in `Shell.tsx`, and is told apart as "One day at a time".
+- **Changing it**: `setPeriod({ k, from, to })`. `set({ day })` (a tap on a chart) still works and makes that day the period. `holding("month", day)` in `period.ts` makes the month that holds a day.
+- **The address** has it: `#/home?when=2026-12-30`, `when=w2026-12-28`, `when=2026-12`, `when=2026-12-01_2026-12-14`. No `when` is the latest day. `go()` carries it along; an address built by hand goes through `withWhen("#/...")`.
+- **Long stretches come from the database**: `H` only holds the weeks around `S.day`. The shell doesn't hold a page back for those rows while a month or range is showing, so check `dayIn(S.day)` before reading `H` there.
+- **Files**: `app/src/dunkin/period.ts` (dates only), `PeriodPick.tsx` (the button and its sheet). Weeks start on Monday.
+- **Checks**: `node app/test/period.test.ts`, and `app/test/period.draw.ts` (every kind, arrows, Back, moving between pages, seven sizes).
