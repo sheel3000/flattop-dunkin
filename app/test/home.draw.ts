@@ -1,0 +1,121 @@
+// Draws Home and the store page from the built app and checks what they show, on a phone and a laptop, light and dark.
+// Nothing here reaches the real project or the real site: every request the page makes is answered in this file, from a
+// folder of saved answers, one JSON file for each database function. No answers are kept in this repo. Point it at a folder
+// you trust (answers read from the project by a member, kept outside the repo) or at made-up ones in the same shapes.
+//
+// The folder holds: dunkin_history.json, dunkin_me.json, dunkin_worth.json, donuts.json (dunkin_worth_more),
+// dunkin_food_months.json, dunkin_food_stores.json and dunkin_food_<store>.json, dunkin_prices.json and
+// dunkin_prices_<store>.json, kitchen.json (dunkin_orc_kitchen). A missing file reads as "did not load".
+// It also checks the order of the reads: the short list first, and the bills only on the screens that show them.
+//
+// Run, from the repo: (cd app && npm run build) && NODE_PATH=$(npm root -g) npx tsx app/test/home.draw.ts <answers folder> <pictures folder> [store code ...]
+// Needs Playwright with Chromium (npm i -g playwright). Writes one picture per state into the pictures folder.
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const ANS = path.resolve(process.argv[2] || "/tmp/home-answers"), OUT = path.resolve(process.argv[3] || "/tmp/home-shots"), STORES = process.argv.slice(4), DIST = path.resolve(import.meta.dirname, "../dist");
+const PROJECT = "aivtwfnbawtiprbtsgma", API = "https://" + PROJECT + ".supabase.co", ORIGIN = "https://flattop-dunkin.netlify.app";
+const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".txt": "text/plain" };
+const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const WHO = "00000000-0000-4000-8000-0000000000aa", token = b64({ alg: "HS256", typ: "JWT" }) + "." + b64({ sub: WHO, role: "authenticated", exp: 4102444800 }) + ".made-up";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const read = (name: string) => { const f = path.join(ANS, name + ".json"); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
+
+type Look = { name: string; w: number; h: number; phone: boolean; dark: boolean };
+const LOOKS: Look[] = [{ name: "phone-light", w: 390, h: 844, phone: true, dark: false }, { name: "phone-dark", w: 390, h: 844, phone: true, dark: true }, { name: "laptop-light", w: 1280, h: 800, phone: false, dark: false }, { name: "laptop-dark", w: 1280, h: 800, phone: false, dark: true }];
+const problems: string[] = []; let shots = 0, browser: any;
+
+/** Which saved answer a question gets. The day in the question picks a dated file when there is one (worth_1220.json) */
+function answer(fn: string, body: any): unknown {
+  const tag = body && body.p_day ? "_" + String(body.p_day).slice(5).replace("-", "") : "";
+  if (fn === "dunkin_worth") return read("worth" + tag) || read("dunkin_worth");
+  if (fn === "dunkin_worth_more") return body?.p_what === "donuts" ? read("donuts") : read("prices" + tag) || read("prices");
+  if (fn === "dunkin_prices") return body?.p_store ? read("dunkin_prices_" + body.p_store) : read("dunkin_prices");
+  if (fn === "dunkin_orc_kitchen") return read("kitchen");
+  if (fn === "dunkin_food") return body?.p_store ? read("dunkin_food_" + body.p_store) : read("dunkin_food_" + body?.p_what) || read("dunkin_food");
+  return read(fn);
+}
+async function open(look: Look, hash: string) {
+  const stray: string[] = [], errors: string[] = [], asked: string[] = []; let inFlight = 0, most = 0;
+  const ctx = await browser.newContext({ viewport: { width: look.w, height: look.h }, deviceScaleFactor: look.phone ? 2 : 1, isMobile: look.phone, hasTouch: look.phone });
+  const session = { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: 4102444800, refresh_token: "made-up", user: { id: WHO, aud: "authenticated", role: "authenticated", email: "person.a@example.test", app_metadata: {}, user_metadata: {}, created_at: "2031-01-01T10:00:00Z" } };
+  await ctx.addInitScript(([key, v, dark]: string[]) => { try { if (!localStorage.getItem("drawn")) { localStorage.setItem(key, v); localStorage.setItem("ft-dark", dark); localStorage.setItem("drawn", "1"); } } catch { /* no storage */ } }, ["sb-" + PROJECT + "-auth-token", JSON.stringify(session), look.dark ? "1" : "0"]);
+  await ctx.route("**/*", async (route: any) => {
+    const req = route.request(), u = new URL(req.url()), json = (status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
+    if (u.origin === ORIGIN) {
+      const file = path.join(DIST, u.pathname === "/" ? "index.html" : u.pathname);
+      if (!file.startsWith(DIST) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });
+      return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || "application/octet-stream", body: fs.readFileSync(file) });
+    }
+    if (u.origin !== API) { stray.push(req.method() + " " + u.origin + u.pathname); return route.abort(); }
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" }, body: "" });
+    if (u.pathname.startsWith("/rest/v1/rpc/")) { let body: any = {}; try { body = JSON.parse(req.postData() || "{}"); } catch { /* no body */ } const fn = u.pathname.slice(13); /* the app's own first read (dunkin_history) is not counted: it is there before any page */ asked.push(fn + (body.p_what ? ":" + body.p_what : "") + (body.p_store ? ":store" : "")); if (fn !== "dunkin_history") { inFlight++; most = Math.max(most, inFlight); await sleep(180); inFlight--; } const a = answer(fn, body); return a == null ? json(404, { message: "not in the answers folder" }) : json(200, a); }
+    if (u.pathname === "/auth/v1/user") return json(200, session.user);
+    if (u.pathname === "/auth/v1/logout") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" }, body: "" });
+    stray.push(req.method() + " " + u.pathname); return route.abort();
+  });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e: Error) => errors.push(String(e.message)));
+  page.on("console", (m: any) => { if (m.type() === "error" && !/Failed to load resource|net::ERR_FAILED|404/.test(m.text())) errors.push(m.text()); });
+  await page.goto(ORIGIN + "/" + hash);
+  /** One picture of the whole page, and the checks every state has to pass */
+  const shot = async (name: string) => {
+    await sleep(500);
+    // the page scrolls inside #main: make the window as tall as what is in it, so the picture holds all of it
+    const tall = await page.evaluate(() => { const m = document.getElementById("main"); return m ? m.scrollHeight + 140 : document.documentElement.scrollHeight; });
+    await page.setViewportSize({ width: look.w, height: Math.min(12000, Math.max(look.h, tall)) }); await sleep(250);
+    const file = name + "-" + look.name + ".png"; await page.screenshot({ path: path.join(OUT, file), fullPage: false }); shots++;
+    const seen = await page.evaluate(() => { const past: string[] = [], W = window.innerWidth; document.querySelectorAll("#main *").forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && r.right > W + 1 && !(e.closest("[data-radix-scroll-area-viewport],.overflow-x-auto,.no-bar"))) past.push(e.tagName.toLowerCase() + "." + String((e as HTMLElement).className).slice(0, 40) + " +" + Math.round(r.right - W)); }); return { text: document.body.innerText, html: document.documentElement.outerHTML, wide: Math.max(document.documentElement.scrollWidth, document.getElementById("main")?.scrollWidth || 0), room: W, theme: document.documentElement.dataset.theme, past: past.slice(0, 4) }; });
+    await page.setViewportSize({ width: look.w, height: look.h });
+    const bad = (t: string) => problems.push(file + ": " + t);
+    if (seen.wide > seen.room) bad("scrolls sideways (" + seen.wide + " in " + seen.room + ")");
+    if (seen.past.length) bad("runs past the right edge: " + seen.past.join(", "));
+    if (/[\u2014\u2013]/.test(seen.text)) bad("a long dash on screen: " + (/.{0,30}[\u2014\u2013].{0,30}/.exec(seen.text) || [""])[0]);
+    if (/\b(undefined|NaN|null|Infinity|\[object)\b/.test(seen.text)) bad("a raw value on screen: " + (/.{0,40}\b(undefined|NaN|null|Infinity|\[object)\b.{0,30}/.exec(seen.text) || [""])[0]);
+    if (/sheel3000/i.test(seen.html)) bad("the repo owner's handle is in the page");
+    if (/@[a-z0-9-]+\.(com|net|org)/i.test(seen.text.replace("person.a@example.test", ""))) bad("an email address on screen");
+    if (seen.theme !== (look.dark ? "dark" : "light")) bad("wrong theme");
+    if (errors.length) bad("page errors: " + errors.slice(0, 3).join(" | "));
+    if (stray.length) bad("a request nothing answers: " + stray.slice(0, 3).join(", "));
+    return seen.text;
+  };
+  const has = async (t: string | RegExp, ms = 12000) => { await page.getByText(t).first().waitFor({ state: "visible", timeout: ms }); };
+  return { page, ctx, shot, has, asked, most: () => most };
+}
+const want = (text: string, file: string, all: (string | RegExp)[]) => { for (const t of all) if (!(typeof t === "string" ? text.includes(t) : t.test(text))) problems.push(file + ": missing on screen: " + t); };
+
+async function run(look: Look) {
+  // Home opens when the address names no page
+  let o = await open(look, ""); await o.has("What changed"); await o.has("Stores that moved most"); await o.has(/Food cost, |Food cost/); await sleep(1200);
+  let t = await o.shot("01-home");
+  // the home screen reads the short list, then donuts, then the food months: never food by store or vendor prices, and never two at once
+  if (o.asked.some((a) => a.startsWith("dunkin_prices") || a === "dunkin_food:stores" || a === "dunkin_food:all")) problems.push("home " + look.name + ": read the bills before the list was opened: " + o.asked.join(", "));
+  if (o.asked.indexOf("dunkin_worth") < 0 || o.asked.indexOf("dunkin_worth") > o.asked.indexOf("dunkin_food:months")) problems.push("home " + look.name + ": the short list was not read first: " + o.asked.join(", "));
+  if (o.most() > 1) problems.push("home " + look.name + ": " + o.most() + " reads at once");
+  want(t, "home " + look.name, ["Home", "What changed", "Worth a look", "Stores that moved most", "on both sides", "Against the same weekdays a year ago", /Bought, not used/, "not in this short list"]);
+  // a row opens to its math
+  const first = o.page.locator("ol > li > button[aria-expanded]").first(); if (await first.count()) { await first.click(); await o.has("How this is worked out"); t = await o.shot("02-home-row-open"); want(t, "row " + look.name, ["How this is worked out"]); }
+  await o.ctx.close();
+  o = await open(look, "#/home/worth"); await o.has(/worth a look|Worth a look/); await o.has("Vendor prices stepped up"); await sleep(600); t = await o.shot("03-worth");
+  if (o.most() > 1) problems.push("worth " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); want(t, "worth " + look.name, [/Most dollars|most dollars|a week across the rows|Nothing over/]); await o.ctx.close();
+  o = await open(look, "#/home/ranks"); await o.has("Every store, ranked"); await sleep(800); t = await o.shot("04-ranks"); want(t, "ranks " + look.name, ["Every store, ranked", "Middle store"]);
+  for (const b of ["Labor share", "Overtime hours", "Food bought"]) { await o.page.getByRole("button", { name: b, exact: true }).first().click(); await sleep(b === "Food bought" ? 900 : 250); await o.shot("05-ranks-" + b.toLowerCase().replace(/ /g, "-")); }
+  await o.ctx.close();
+  o = await open(look, "#/home/food"); await o.has(/By store, |Not in yet/); await sleep(600); t = await o.shot("06-food"); want(t, "food " + look.name, ["28%", /Bought, not used|bought, not used/]); await o.ctx.close();
+  // one state, and a day further back: the same pages on fewer stores and on another day's answer
+  o = await open(look, ""); await o.has("What changed"); await sleep(600);
+  const view = o.page.getByRole("combobox", { name: "View as" }); if (await view.count()) { await view.click(); const opt = o.page.getByRole("option").nth(1); await opt.click(); await sleep(900); t = await o.shot("06b-home-one-state"); want(t, "one state " + look.name, ["What changed", "Pick All stores to see it"]); }
+  const back = o.page.getByRole("button", { name: /Previous day|day before/i }).first(); if (await back.count()) { await back.click(); await sleep(1500); await o.shot("06c-home-day-before"); }
+  await o.ctx.close();
+  let n = 7;
+  for (const code of STORES) { o = await open(look, "#/store/" + code); await o.has("Worth a look here"); await o.has(/Time on the kitchen screen/); await sleep(2200); if (o.most() > 1) problems.push("store " + code + " " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); t = await o.shot(String(n++).padStart(2, "0") + "-store-" + code); want(t, "store " + code + " " + look.name, ["Sales", "Checks and average check", "Labor", "Food cost", "Vendor prices that stepped", "Cash, voids and comps", "Store totals only"]); await o.ctx.close(); }
+}
+
+fs.mkdirSync(OUT, { recursive: true });
+browser = await chromium.launch();
+try { for (const look of LOOKS) await run(look); } finally { await browser.close(); }
+console.log(shots + " pictures in " + OUT);
+if (problems.length) { console.log(problems.length + " problems:\n" + problems.join("\n")); process.exit(1); }
+console.log("no problems");

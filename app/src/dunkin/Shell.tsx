@@ -11,10 +11,10 @@ import { H, R, S, STATE, dayIn, gapLine, go, mdY, pickDay, scoped, set, setDark,
 import { StorePeek, Wait } from "@/dunkin/parts";
 
 type P = { k: string; l: string; i: IconName };
-export const NAV: P[] = [{ k: "today", l: "Today", i: "home" }, { k: "stores", l: "Stores", i: "store" }, { k: "labor", l: "Labor", i: "clock" }, { k: "schedule", l: "Schedule", i: "calendar-check" }, { k: "items", l: "Items", i: "chart-capsule" }, { k: "orders", l: "Orders", i: "truck" }, { k: "stock", l: "Stock", i: "layers" }, { k: "dcp", l: "National DCP", i: "invoice-add" }, { k: "donuts", l: "Donuts", i: "chef-hat" }];
-const DATA: P = { k: "data", l: "Data", i: "folder" }, ALL = NAV.concat([DATA]), TABS = ["today", "stores", "labor", "items"];
+export const NAV: P[] = [{ k: "home", l: "Home", i: "home" }, { k: "today", l: "Today", i: "calendar" }, { k: "stores", l: "Stores", i: "store" }, { k: "labor", l: "Labor", i: "clock" }, { k: "schedule", l: "Schedule", i: "calendar-check" }, { k: "items", l: "Items", i: "chart-capsule" }, { k: "orders", l: "Orders", i: "truck" }, { k: "stock", l: "Stock", i: "layers" }, { k: "dcp", l: "National DCP", i: "invoice-add" }, { k: "donuts", l: "Donuts", i: "chef-hat" }];
+const DATA: P = { k: "data", l: "Data", i: "folder" }, ALL = NAV.concat([DATA]), TABS = ["home", "today", "stores", "labor"];
 /** Which pages read one day. The day sits in the top bar, on a phone where the logo is on other pages. On Today so far two cards follow it: sales by store and the kitchen screen times */
-const byDay = (p: string) => p === "today" || (p === "stores" && S.sub !== "years") || p === "labor" || (p === "items" && (!S.sub || S.sub === "items")) || (p === "donuts" && S.sub === "day");
+const byDay = (p: string) => p === "home" || p === "store" || p === "today" || (p === "stores" && S.sub !== "years") || p === "labor" || (p === "items" && (!S.sub || S.sub === "items")) || (p === "donuts" && S.sub === "day");
 /** Emails sits with Data and Settings at the bottom of the sidebar, and in More on a phone */
 const EMAILS: P = { k: "emails", l: "Emails", i: "mail" }; ALL.push(EMAILS);
 /** Settings sits under Data at the bottom of the sidebar, and in More on a phone */
@@ -46,7 +46,7 @@ export function Shell({ page, children }: { page: string; children: React.ReactN
   const pg = ALL.find((p) => p.k === page), inMore = !TABS.includes(page), busy = R.busy > 0;
   return <div className="flex h-full bg-background pb-[calc(52px+env(safe-area-inset-bottom)+var(--nb))] lg:pb-[var(--nb)] print:pb-0">
     <aside className="no-print hidden w-[232px] shrink-0 flex-col gap-4 overflow-y-auto [@media(max-height:800px)]:gap-3.5 px-2.5 py-3.5 lg:flex">
-      <button type="button" onClick={() => go("today")} className="flex items-center gap-2.5 px-2 text-left"><Logo /><span className="min-w-0"><span className="block text-[17px] font-medium leading-tight tracking-[-0.02em] text-foreground">Flattop</span><span className="block text-[13px] leading-tight text-muted-foreground">for Dunkin' stores</span></span></button>
+      <button type="button" onClick={() => go("home")} className="flex items-center gap-2.5 px-2 text-left"><Logo /><span className="min-w-0"><span className="block text-[17px] font-medium leading-tight tracking-[-0.02em] text-foreground">Flattop</span><span className="block text-[13px] leading-tight text-muted-foreground">for Dunkin' stores</span></span></button>
       <button type="button" onClick={() => setFind(true)} className="flex h-10 shrink-0 items-center gap-2.5 rounded-md border border-input bg-card px-2.5 text-[15px] [@media(max-height:800px)]:h-9 text-muted-foreground hover:bg-accent"><Icon name="search" size={18} />Search<kbd className="ml-auto font-sans text-[13px] text-fu-faint">⌘K</kbd></button>
       <div role="group" aria-label="Pages" className="flex flex-col gap-0.5">{NAV.map(item)}</div>
       <div className="mt-auto flex flex-col gap-0.5">{item(DATA)}{item(EMAILS)}{item(SETTINGS)}<AccountMenu who={who} role="Signed in" dark={S.dark} onDark={() => setDark(!S.dark)} onSignOut={signOut} /></div>
