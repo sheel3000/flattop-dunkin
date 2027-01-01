@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Card, Empty, Key, Page, Pager, Seg, SubTabs, Tile, Two } from "@/components/kit";
 import { k } from "@/lib/format";
-import { H, S, addD, agg, before, cents, chg, count, go, hour, hrs, ids, md, mdY, money, num, p1, range, scoped, set, useAsk, useS, versus, wd, where, type Agg } from "@/dunkin/core";
-import { Move, None, Note, Only, Ranked, Shade, StoreTable, shade, tiny } from "@/dunkin/parts";
+import { H, S, addD, agg, before, cents, chg, count, go, hour, hrs, ids, md, mdY, money, num, p1, range, scoped, set, stretch, useAsk, useS, versus, wd, where, type Agg } from "@/dunkin/core";
+import { Move, None, Note, Only, Oops, Ranked, Shade, StoreTable, Wait, shade, tiny } from "@/dunkin/parts";
 import { HourHeat, hoursOf } from "@/dunkin/heat";
 import { readAt } from "@/dunkin/pages/Dcp";
 import { each, fee, type StoreD } from "@/dunkin/pages/Donuts";
+import { oclock } from "@/dunkin/pages/SoFar";
 import { open } from "@/dunkin/pages/Today";
 import { Years } from "@/dunkin/pages/Years";
 
@@ -79,6 +80,28 @@ function StoreDonuts({ id }: { id: string }) {
     </div>
     {fees.length ? <p className="pt-3 text-[14px] text-muted-foreground">Fees on its invoices: {fees.map((x) => fee(x.name) + " " + money(x.total)).join(", ")}.</p> : null}</Card>;
 }
+type Quarters = { day?: string | null; days?: { day: string; stores: number }[]; columns?: string[]; rows?: any[][] };
+/** One store's day every 15 minutes, from Oracle's registers: transactions and sales. Only the days Oracle's quarter-hours have been read for; any other day says which days those are */
+function StoreQuarters({ id }: { id: string }) {
+  const day = S.day, q = useAsk<Quarters>("dunkin_orc_quarters", day ? { p_day: day, p_code: id } : null), [m, setM] = React.useState("Transactions"), d = q.d, name = wd(day, "long") + ", " + mdY(day), title = "Through the day, every 15 minutes";
+  if (!day) return null; if (!d) return q.err ? <Oops t="Oracle's quarter-hours couldn't be read just now. Try again in a minute." again={q.again} /> : <Wait h={260} />;
+  const C = d.columns || [], im = C.indexOf("minute"), inet = C.indexOf("net"), ic = C.indexOf("checks"), all = im < 0 || inet < 0 || ic < 0 ? [] : (d.rows || []).map((r) => ({ m: Number(r[im]), net: Number(r[inet]) || 0, tx: Number(r[ic]) || 0 })).filter((x) => Number.isFinite(x.m)).sort((a, b) => a.m - b.m);
+  let a = 0, z = all.length - 1; while (a < z && !all[a].net && !all[a].tx) a++; while (z > a && !all[z].net && !all[z].tx) z--;
+  const Q = all.slice(a, z + 1), net = Q.reduce((t, x) => t + x.net, 0), tx = Q.reduce((t, x) => t + x.tx, 0);
+  if (Q.length < 3 || (!net && !tx)) {
+    // not on file for this store and day: say so, and say which days are
+    const have = (d.days || []).map((x) => x.day).sort(), on = have.includes(day), near = have.filter((x) => H.all.includes(x)).sort((p, r) => Math.abs(Date.parse(p) - Date.parse(day)) - Math.abs(Date.parse(r) - Date.parse(day)))[0];
+    const list = !have.length ? "No days are on file yet." : have.length === 1 ? "On file: " + wd(have[0], "long") + ", " + mdY(have[0]) + "." : have.length <= 4 ? "On file: " + have.map((x) => wd(x) + ", " + mdY(x)).join("; ") + "." : "On file: " + have.length + " days, " + stretch(have[0], have[have.length - 1]) + ".";
+    return <Card title={title} sub="Transactions and sales by quarter-hour, from Oracle's registers" right={<Only t={have.length === 1 ? "Only has " + wd(have[0]) + ", " + md(have[0]) : have.length ? "Only has " + have.length + " days" : "No days on file"} />}><div className="flex flex-col items-center gap-1.5 py-6 text-center"><p className="text-[15px] font-medium text-foreground">Not loaded yet</p><p className="max-w-[460px] text-[14px] leading-snug text-muted-foreground">{on ? "Oracle has nothing for this store on " + name + ". A store that was closed that day has no quarter-hours." : "Oracle's quarter-hours aren't on file for " + name + "."} {on ? "" : list} More days are loading.</p>{near && near !== day ? <Button variant="outline" size="sm" className="mt-2" onClick={() => set({ day: near })}>Show {wd(near, "long")}, {mdY(near)}</Button> : null}</div></Card>;
+  }
+  const top = Q.reduce((b, x) => (x.tx > b.tx || (x.tx === b.tx && x.net > b.net) ? x : b), Q[0]); let hr = { m: Q[0].m, tx: -1, net: 0 };
+  for (let i = 0; i < Q.length; i++) { const w = Q.filter((x) => x.m >= Q[i].m && x.m < Q[i].m + 60), t = w.reduce((s, x) => s + x.tx, 0), n = w.reduce((s, x) => s + x.net, 0); if (t > hr.tx || (t === hr.tx && n > hr.net)) hr = { m: Q[i].m, tx: t, net: n }; }
+  const sales = m === "Sales", step = innerWidth < 640 ? 180 : innerWidth < 1100 ? 120 : 60, names = Q.map((x, i) => (x.m % step === 0 ? i : -1)).filter((i) => i >= 0);
+  return <Card title={title} sub={name + ". Transactions and sales by quarter-hour, from Oracle's registers"} right={<Seg o={["Transactions", "Sales"]} v={m} on={setM} />}>
+    <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4"><Tile l="Transactions" v={num(tx)} d={oclock(Q[0].m) + " to " + ((Q[Q.length - 1].m + 15) % 1440 === 0 ? "midnight" : oclock(Q[Q.length - 1].m + 15))} /><Tile l="Net sales" v={money(net)} d={tx ? cents(net / tx) + " average check" : null} /><Tile l="Busiest 15 minutes" v={oclock(top.m)} d={count(top.tx, "transaction") + ", " + money(top.net)} /><Tile l="Busiest hour" v={oclock(hr.m)} d={"to " + oclock(hr.m + 60) + ": " + count(hr.tx, "transaction") + ", " + money(hr.net)} /></div>
+    <Trend height={innerWidth < 640 ? 220 : 260} fmt={sales ? k : (v) => num(v)} exact={sales ? money : (v) => num(v)} names={names} labels={Q.map((x) => oclock(x.m, false))} titles={Q.map((x) => oclock(x.m) + " to " + oclock(x.m + 15))} series={[{ n: sales ? "Net sales" : "Transactions", v: Q.map((x) => (sales ? x.net : x.tx)), area: true }]} />
+    <p className="pt-2 text-[14px] text-muted-foreground">These are Oracle's numbers for {name}. The numbers at the top of this page are Crunchtime's, and the two systems count transactions a little differently. Shown, not judged.</p></Card>;
+}
 /** One store: its day, its two weeks, its hours, what it sells, what is on the shelf and what is on order */
 export function StoreView({ id }: { id: string }) {
   useS(); const s = H.by[id], [m, setM] = React.useState("Sales"), [hm, setHm] = React.useState("Sales"), day = S.day, wkAgo = addD(day, -7);
@@ -97,6 +120,7 @@ export function StoreView({ id }: { id: string }) {
       <Card title="Day by day" sub={"Every day on file. The darker bar is the day picked, " + wd(day) + " " + md(day) + ". Tap a bar to move to that day"} right={<Seg o={["Sales", "Labor", "Checks"]} v={m} on={setM} />}>{shown.length ? <Columns height={230} name={m === "Labor" ? "Labor of net sales" : m} fmt={fm} sel={shown.indexOf(day)} onSel={(i) => { if (shown[i]) set({ day: shown[i] }); }} values={innerWidth >= 640 && shown.length <= 8} data={shown.map((d) => ({ l: wd(d).slice(0, 2), l2: String(Number(d.slice(8))), t: wd(d) + ", " + md(d), v: val(d)!, f: m === "Sales" ? money(val(d)) : fm(val(d)!) }))} /> : <None t={m + " isn't on file for this store"} />}</Card>
       <Card title="By hour" sub={wd(day, "long") + ", " + md(day)} right={<Seg o={["Sales", "Checks"]} v={hm} on={setHm} />}>{!H.checks[day] ? <None t="Sales by hour aren't on file for this day" /> : !hrsQ.d ? <None t={hrsQ.err || "Loading"} /> : hn && hs.length > 2 ? <><Trend exact={hm === "Sales" ? money : num} height={206} labels={hs.map((h) => hour(h, false))} titles={hs.map((h) => hour(h) + " to " + hour((h + 1) % 24))} fmt={hm === "Sales" ? k : num} series={[{ n: wd(day, "long"), v: hs.map((h) => hn[h]), area: true }].concat(hp ? [{ n: "The " + wd(day, "long") + " before", v: hs.map((h) => hp[h]), dash: true, thin: true, color: "#a6a6a6" } as any] : [])} /><Key items={([[BLUE, wd(day, "long")]] as [string, string, ("line" | "dash" | "dots" | "box")?][]).concat(hp ? [["var(--fu-axis)", "The " + wd(day, "long") + " before", "dash"]] : [])} /></> : <None t="No sales by hour for this store on this day" />}</Card>
     </Two>
+    <StoreQuarters id={id} />
     <Two>
       <Card title="Top items" sub={it && (it.days || []).length ? "By dollars sold, " + md(it.days![0]) + (it.days!.length > 1 ? " to " + md(it.days![it.days!.length - 1]) + ", " + it.days!.length + " days on file" : "") : "By dollars sold"}>{!it ? <None t={itQ.err || "Loading"} /> : <Ranked first={10} word="items" empty={"No items on file for this store, " + md(addD(day, -6)) + " to " + md(day) + "."} rows={(it.items || []).slice(0, 40).map((r) => ({ k: r.item, name: r.item, sub: num(r.qty) + " sold" + (it.all?.amount ? ", " + ((100 * r.amount) / it.all.amount).toFixed(1) + "% of item sales" : ""), t: money(r.amount), v: r.amount }))} />}</Card>
       <div className="flex min-w-0 flex-col gap-4">

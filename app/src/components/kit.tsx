@@ -38,7 +38,7 @@ export function SortTh<K extends string>({ f, l, first = -1, by, on, c, left }: 
 }
 /** Explanations live behind this, not on the page */
 export const Info = ({ t, b }: { t: string; b: string[] }) => <button type="button" aria-label={"About " + t} onClick={() => set({ info: { t, b } })} className="flex size-8 items-center justify-center rounded-full text-fu-faint hover:bg-accent hover:text-foreground"><Icon name="info" size={17} /></button>;
-export const Seg = ({ o, v, on, className }: { o: string[]; v: string; on: (v: string) => void; className?: string }) => <div className={cn("no-bar max-w-full overflow-x-auto max-[23.4rem]:[&_button]:px-2 max-[23.4rem]:[&_button]:text-[14px]", className)}><SegmentedControl options={o} value={v} onChange={on} /></div>;
+export const Seg = ({ o, v, on, className }: { o: string[]; v: string; on: (v: string) => void; className?: string }) => <div className={cn("no-bar max-w-full overflow-x-auto max-sm:[&_button]:px-2.5 max-[23.4rem]:[&_button]:px-2 max-[23.4rem]:[&_button]:text-[14px]", className)}><SegmentedControl options={o} value={v} onChange={on} /></div>;
 
 export type Tab = { k: string; l: string; n?: number };
 const count = (n?: number) => (n ? <span className="rounded-full bg-fu-accent-soft px-2 text-[13px] tabular-nums text-fu-accent-text">{n}</span> : null);

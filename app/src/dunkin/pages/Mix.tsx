@@ -1,6 +1,6 @@
 // Sales by menu category and how the day was paid, from Crunchtime's accounts for the newest day on file. All stores together.
 import { Card } from "@/components/kit";
-import { BLUE, GREEN } from "@/lib/palette";
+import { BLUE } from "@/lib/palette";
 import { S, count, md, money, num, useAsk, wd } from "@/dunkin/core";
 import { None, Note, Pending, Ranked, Stats } from "@/dunkin/parts";
 
@@ -34,7 +34,7 @@ export function Paid() {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <Card title="How customers paid" sub="Card, gift card and delivery payments. Cash is not in this feed"><Ranked first={12} word="ways to pay" rows={P.map((x) => ({ k: x.account + x.name, name: x.name.replace(/^Delivery:\s*/, "").replace(/^Credit Card - /, ""), sub: share(x.amount, T) + " of these payments, " + count(x.stores, "store"), t: money(x.amount), v: x.amount }))} /></Card>
       <div className="flex min-w-0 flex-col gap-4">
-        <Card title="Delivery apps" sub="Their share of the card, gift card and delivery payments">{apps.length ? <Ranked color={GREEN} word="apps" rows={apps.map((x) => ({ k: x.account, name: x.name.replace(/^Delivery:\s*/, ""), sub: share(x.amount, T) + " of these payments, " + count(x.stores, "store"), t: money(x.amount), v: x.amount }))} /> : <None t="No delivery app payments on file for this day." />}</Card>
+        <Card title="Delivery apps" sub="Their share of the card, gift card and delivery payments">{apps.length ? <Ranked word="apps" rows={apps.map((x) => ({ k: x.account, name: x.name.replace(/^Delivery:\s*/, ""), sub: share(x.amount, T) + " of these payments, " + count(x.stores, "store"), t: money(x.amount), v: x.amount }))} /> : <None t="No delivery app payments on file for this day." />}</Card>
         <Card className="flex-1" title="Paid outs" sub="Negative numbers, as Crunchtime has them: charged tips, gift cards sold and fees">{outs.length ? <Ranked color="var(--fu-normal)" word="lines" rows={outs.map((x) => ({ k: x.account, name: x.name.replace(/^Fee Exempt - /, ""), sub: count(x.stores, "store"), t: money(x.amount), v: Math.abs(x.amount) }))} /> : <None t="No paid outs on file for this day." />}</Card>
       </div>
     </div>

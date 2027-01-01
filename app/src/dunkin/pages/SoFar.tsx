@@ -4,9 +4,8 @@ import { Trend } from "@/components/charts";
 import { Card, Seg } from "@/components/kit";
 import { k } from "@/lib/format";
 import { Icon } from "@/components/ui/icons";
-import { GREEN } from "@/lib/palette";
 import { cn } from "@/lib/utils";
-import { H, S, addD, cents, count, hrs, ids, md, mdY, money, num, set, useAsk, wd, where } from "@/dunkin/core";
+import { H, S, addD, cents, chg, count, hrs, ids, md, mdY, money, num, scopeLabel, set, stretch, useAsk, useS, wd, where } from "@/dunkin/core";
 import { None, NotLoaded, Note, Only, Oops, Ranked, SortTable, Stats, Wait, type TC } from "@/dunkin/parts";
 
 type Live = { day: string | null; read_at: string | null; net: number | null; checks: number | null; by_store?: { code: string; name: string; city: string | null; state: string | null; net: number; checks: number; avg: number | null }[] };
@@ -17,6 +16,8 @@ export const clock = (t?: string | null) => (t ? new Date(t).toLocaleTimeString(
 const share = (v: number, t: number) => (t > 0 ? ((100 * v) / t).toFixed(1) + "%" : "Not in"), isApp = (n: string) => /doordash|uber|grub/i.test(n), isGift = (n: string) => /gift card/i.test(n), isCash = (n: string) => /^cash$/i.test(n), isCard = (n: string) => /visa|mastercard|discover|american express|amex/i.test(n);
 /** Lines with the same name are one line: Oracle lists each once for every kind of register */
 function fold<T extends { name: string }>(rows: T[], keys: (keyof T)[]): T[] { const o = new Map<string, T>(); for (const r of rows) { const n = String(r.name || "").trim() || "Not named", x = o.get(n); if (!x) o.set(n, { ...r, name: n }); else for (const k of keys) (x as any)[k] = Number(x[k] || 0) + Number(r[k] || 0); } return [...o.values()]; }
+/** On the cards that are one reading of today: they do not move with the day picked at the top */
+const TODAY_ONLY = <Only t="Only has today's reading" />;
 const AllOnly = () => (S.scope.type === "all" ? null : <Note>How today was paid and what sold are for all stores together: those two Oracle readings aren't split by store. The store lists on this page follow the state picked.</Note>);
 
 function Paid() {
@@ -26,15 +27,15 @@ function Paid() {
   return <>
     <Stats items={[["Cash", money(sum(isCash)), share(sum(isCash), T) + " of today's payments"], ["Credit and debit cards", money(sum((n) => isCard(n) && !isGift(n))), share(sum((n) => isCard(n) && !isGift(n)), T) + " of today's payments"], ["Gift cards", money(sum(isGift)), share(sum(isGift), T) + " of today's payments"], ["Delivery apps", money(sum(isApp)), share(sum(isApp), T) + " of today's payments"]]} />
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-      <Card title="How today was paid" sub={money(T) + " in " + count(d.total?.count, "payment") + ", cash included. Read from Oracle at " + clock(d.read_at)}><Ranked first={8} word="ways to pay" rows={P.map((x) => ({ k: x.name, name: x.name.replace(/ Tender$/, ""), sub: share(x.amount, T) + " of today's payments, " + count(x.count, "payment"), t: money(x.amount), v: x.amount }))} /></Card>
-      <Card title="Delivery apps today" sub="Their share of everything paid today, cash included">{apps.length ? <Ranked color={GREEN} word="apps" rows={apps.map((x) => ({ k: x.name, name: x.name.replace(/ Tender$/, ""), sub: share(x.amount, T) + " of today's payments, " + count(x.count, "order"), t: money(x.amount), v: x.amount }))} /> : <None t="No delivery app payments in this reading." />}</Card>
+      <Card title="How today was paid" right={TODAY_ONLY} sub={money(T) + " in " + count(d.total?.count, "payment") + ", cash included. Read from Oracle at " + clock(d.read_at)}><Ranked first={8} word="ways to pay" rows={P.map((x) => ({ k: x.name, name: x.name.replace(/ Tender$/, ""), sub: share(x.amount, T) + " of today's payments, " + count(x.count, "payment"), t: money(x.amount), v: x.amount }))} /></Card>
+      <Card title="Delivery apps today" right={TODAY_ONLY} sub="Their share of everything paid today, cash included">{apps.length ? <Ranked word="apps" rows={apps.map((x) => ({ k: x.name, name: x.name.replace(/ Tender$/, ""), sub: share(x.amount, T) + " of today's payments, " + count(x.count, "order"), t: money(x.amount), v: x.amount }))} /> : <None t="No delivery app payments in this reading." />}</Card>
     </div>
   </>;
 }
 function Sold() {
   const { d, err, again } = useAsk<Groups>("dunkin_extra", { p_what: "groups" }); if (!d) return err ? <Oops t={err} again={again} /> : <Wait h={300} />;
   const G = fold(d.groups || [], ["qty", "gross", "discounts", "net"]).filter((x) => Number(x.gross) !== 0).sort((a, b) => b.net - a.net), T = G.reduce((t, x) => t + x.net, 0), disc = G.reduce((t, x) => t + Number(x.discounts || 0), 0);
-  return <Card title="What sold today" sub={"Net sales by Oracle's major groups. Read from Oracle at " + clock(d.read_at)} info={["Oracle sorts every item into a major group such as Beverage, Bakery or Food AM.", "Discounts are negative numbers, shown as Oracle has them.", "Groups with no dollars, such as flavor and size lines, are left out."]}>{G.length ? <><Ranked wide first={8} word="groups" rows={G.map((x) => ({ k: x.name, name: x.name, sub: [share(x.net, T) + " of net sales", num(x.qty) + " sold", Number(x.discounts) ? money(x.discounts) + " in discounts" : ""].filter(Boolean).join(", "), t: money(x.net), v: x.net }))} /><p className="pt-2 text-[14px] text-muted-foreground">Discounts across these groups: {money(disc)}. Shown, not judged.</p></> : <None t="Oracle's sales by group haven't been read yet today." />}</Card>;
+  return <Card title="What sold today" right={TODAY_ONLY} sub={"Net sales by Oracle's major groups. Read from Oracle at " + clock(d.read_at)} info={["Oracle sorts every item into a major group such as Beverage, Bakery or Food AM.", "Discounts are negative numbers, shown as Oracle has them.", "Groups with no dollars, such as flavor and size lines, are left out."]}>{G.length ? <><Ranked wide first={8} word="groups" rows={G.map((x) => ({ k: x.name, name: x.name, sub: [share(x.net, T) + " of net sales", num(x.qty) + " sold", Number(x.discounts) ? money(x.discounts) + " in discounts" : ""].filter(Boolean).join(", "), t: money(x.net), v: x.net }))} /><p className="pt-2 text-[14px] text-muted-foreground">Discounts across these groups: {money(disc)}. Shown, not judged.</p></> : <None t="Oracle's sales by group haven't been read yet today." />}</Card>;
 }
 type SK = "name" | "net" | "checks" | "speed" | "prep";
 /** Oracle's "speed of service" and "prep time": how long an order stays on the expediter screen and on the prep screen before someone clears it (Oracle's own manual).
@@ -60,8 +61,10 @@ function KitchenWeeks({ pick }: { pick: React.ReactNode }) {
     <p className="border-t border-border px-4 py-3 text-[14px] leading-snug text-muted-foreground sm:px-5">How long orders stay on the kitchen screens before someone clears them. It is only a service time at stores that clear each order when it is handed out: where the screen is cleared late the number is long however fast the order went out. Days under {under} counts the days a store's average on the expediter screen was under {under}.</p></Card>;
 }
 function SpeedTable() {
-  const [view, setView] = React.useState(S.day && H.LATEST && S.day < H.LATEST ? "4 weeks" : "Today"), pick = <Seg o={["Today", "4 weeks"]} v={view} on={setView} />;
-  return view === "4 weeks" ? <KitchenWeeks pick={pick} /> : <SpeedToday pick={pick} />;
+  useS(); const [view, setView] = React.useState(S.day && H.LATEST && S.day < H.LATEST ? "4 weeks" : "Today"), pick = <Seg o={["Today", "4 weeks"]} v={view} on={setView} />, was = React.useRef(S.day);
+  // a day picked while this tab is open: show the four weeks ending that day, since today's reading doesn't move
+  React.useEffect(() => { if (S.day !== was.current) { was.current = S.day; setView("4 weeks"); } }, [S.day]);
+  return <div id="kitchen" className="flex min-w-0 scroll-mt-4 flex-col">{view === "4 weeks" ? <KitchenWeeks pick={pick} /> : <SpeedToday pick={pick} />}</div>;
 }
 function SpeedToday({ pick }: { pick: React.ReactNode }) {
   const { d, err, again } = useAsk<Speed>("dunkin_extra", { p_what: "speed" }), [by, setBy] = React.useState<{ k: SK; d: 1 | -1 }>({ k: "net", d: -1 }), [open, setOpen] = React.useState(false), on = new Set(ids());
@@ -75,7 +78,7 @@ function SpeedToday({ pick }: { pick: React.ReactNode }) {
       {sorted.length > 12 ? <button type="button" onClick={() => setOpen(!open)} className="h-12 w-full border-t border-border px-4 text-left text-[15px] font-medium text-muted-foreground hover:text-foreground sm:px-5">{open ? "Show fewer" : "Show all " + sorted.length + " stores"}</button> : null}{anyNone ? <p className="border-t border-border px-4 py-3 text-[14px] leading-snug text-muted-foreground sm:px-5">None means Oracle reports no time for that screen at that store today.</p> : null}</> : <p className="border-t border-border px-5 py-10 text-center text-[15px] text-muted-foreground">Oracle's kitchen screen times haven't been read yet today.</p>}</Card>;
 }
 type Orc = { day: string | null; read_at: string | null; types?: { name: string; net: number; checks: number; avg_check: number | null }[]; quarters?: { minutes: number; daypart: string; net: number; checks: number }[]; dayparts?: { name: string; net: number; checks: number }[]; jobs?: { name: string; hours: number; overtime: number }[]; labor?: { hours: number | null; overtime: number | null; pay: number | null; share: number | null } | null };
-const oclock = (m: number, long = true) => { const h = Math.floor(m / 60) % 24, q = m % 60, t = (h % 12 || 12) + (q ? ":" + String(q).padStart(2, "0") : ""); return long ? t + (h < 12 ? " AM" : " PM") : (h % 12 || 12) + (h < 12 ? "a" : "p"); };
+export const oclock = (m: number, long = true) => { const h = Math.floor(m / 60) % 24, q = m % 60, t = (h % 12 || 12) + (q ? ":" + String(q).padStart(2, "0") : ""); return long ? t + (h < 12 ? " AM" : " PM") : (h % 12 || 12) + (h < 12 ? "a" : "p"); };
 /** Order types, the day by quarter-hour and hours by job: all stores together, from Oracle's daily operations report. Shows "Not loaded yet" until that reading is in the database */
 function DailyOps() {
   const q = useAsk<Orc>("dunkin_orc", { p_what: "today" }), [m, setM] = React.useState("Sales"), d = q.d;
@@ -95,20 +98,54 @@ function DailyOps() {
       <p className="pt-2 text-[14px] text-muted-foreground">Shown, not judged: no labor targets are set. Oracle gives pay for all jobs together, not by job.</p></Card> : null}
   </>;
 }
+/** Oracle's day-by-day report for one business day: every store's net sales and checks, last year's same weekday where it is on file, and a mark on the store-days that needed one */
+type DayRows = { from?: string | null; to?: string | null; on_file?: { first: string | null; last: string | null; days: number; read_at: string | null } | null; counts?: { rows: number; halved: number; unchecked: number } | null; columns?: string[]; rows?: any[][] };
+type DRow = { code: string; name: string; sub: string; note: string; net: number; checks: number; avg: number | null; ya: number | null; chg: number | null; mark: string };
+const HALVED = "Oracle counted this store twice that day; shown corrected", UNCHECKED = "Not checked yet";
+const DCOLS = (yaDay: string, anyYa: boolean): TC<DRow>[] => [{ k: "net", l: "Net sales", get: (r) => r.net, fmt: (v) => money(v), phone: true }, { k: "checks", l: "Checks", get: (r) => r.checks, fmt: (v) => num(v), phone: !anyYa }, { k: "avg", l: "Average check", get: (r) => r.avg, fmt: (v) => cents(v) },
+  ...(anyYa ? [{ k: "ya", l: wd(yaDay) + ", " + md(yaDay) + ", " + yaDay.slice(0, 4), s: "Year before", get: (r: DRow) => r.ya, fmt: (v: number) => money(v), phone: true }, { k: "chg", l: "Change", get: (r: DRow) => r.chg, fmt: (v: number) => chg(v) }] : [])];
+const ByHead = ({ title, sub, pick }: { title: string; sub: React.ReactNode; pick: React.ReactNode }) => <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 p-4 sm:px-5"><div className="min-w-0 flex-1 basis-[300px]"><h2 className="text-[17px] font-medium tracking-[-0.015em] text-foreground">{title}</h2><div className="flex flex-col gap-1 text-[14px] leading-snug text-muted-foreground">{sub}</div></div>{pick}</div>;
+/** Sales by store for the day picked, when Oracle's day-by-day report has that day */
+function ByStoreDay({ day, pick }: { day: string; pick: React.ReactNode }) {
+  const q = useAsk<DayRows>("dunkin_orc_days", { p_from: day, p_to: day }), d = q.d, on = new Set(ids()), all = S.scope.type === "all", title = "Sales by store, " + wd(day, "long") + ", " + mdY(day);
+  if (!d) return <Card className="overflow-hidden p-0 sm:p-0"><ByHead title={title} pick={pick} sub={<p>{q.err ? "Oracle's day-by-day sales couldn't be read just now. This page will try again by itself in a minute." : "Loading"}</p>} /></Card>;
+  const C = d.columns || [], at = (n: string) => C.indexOf(n), ix = { s: at("store"), n: at("net"), c: at("checks"), y: at("net_year_ago"), m: at("mark") }, ok = ix.s >= 0 && ix.n >= 0 && ix.c >= 0, f = d.on_file, have = f && f.first && f.last ? "On file: " + stretch(f.first, f.last) + "." : "";
+  const every: DRow[] = !ok ? [] : (d.rows || []).filter((r) => on.has(r[ix.s]) || (all && !H.by[r[ix.s]])).map((r) => { const st = H.by[r[ix.s]], net = Number(r[ix.n]) || 0, checks = Number(r[ix.c]) || 0, ya = ix.y >= 0 && r[ix.y] != null ? Number(r[ix.y]) : null, mark = ix.m >= 0 ? String(r[ix.m] || "") : ""; return { code: String(r[ix.s]), name: st ? st.short : String(r[ix.s]), sub: st ? where(st) : "", note: "", net, checks, avg: checks > 0 ? net / checks : null, ya, chg: ya != null && ya > 0 ? (net / ya - 1) * 100 : null, mark }; });
+  const rows = every.filter((r) => r.net !== 0 || r.checks !== 0);
+  if (!rows.length) return <Card className="overflow-hidden p-0 sm:p-0"><ByHead title={title} pick={pick} sub={null} /><div className="flex flex-col items-center gap-1.5 border-t border-border px-5 py-8 text-center"><p className="text-[15px] font-medium text-foreground">Not loaded yet</p><p className="max-w-[440px] text-[14px] leading-snug text-muted-foreground">Oracle's sales by store aren't on file for {wd(day, "long")}, {mdY(day)}{all ? "" : " at these stores"}. {have} Past days are still loading.</p></div></Card>;
+  const halved = rows.filter((r) => r.mark === "halved").length, un = rows.filter((r) => r.mark === "unchecked").length, whole = un > rows.length / 2, yaDay = addD(day, -364), withYa = rows.filter((r) => r.ya != null), anyYa = withYa.length > 0;
+  for (const r of rows) r.note = r.mark === "halved" ? HALVED : r.mark === "unchecked" && !whole ? UNCHECKED : "";
+  const net = rows.reduce((t, r) => t + r.net, 0), checks = rows.reduce((t, r) => t + r.checks, 0), yaT = withYa.reduce((t, r) => t + (r.ya || 0), 0), nowT = withYa.reduce((t, r) => t + r.net, 0);
+  const total: DRow = { code: "", name: all ? "All stores" : scopeLabel(), sub: "", note: "", net, checks, avg: checks > 0 ? net / checks : null, ya: withYa.length === rows.length ? yaT : null, chg: yaT > 0 ? (nowT / yaT - 1) * 100 : null, mark: "" };
+  return <Card className="overflow-hidden p-0 sm:p-0"><ByHead title={title} pick={pick} sub={<>
+      <p>The whole business day, from Oracle's day-by-day report{f?.read_at ? ", read at " + clock(f.read_at) : ""}. {rows.length} of {on.size} stores had sales: {money(net)} in {count(checks, "check")}.</p>
+      {halved ? <p>{halved === 1 ? "Oracle counted 1 store twice that day. It is marked and shown corrected." : "Oracle counted " + halved + " stores twice that day. They are marked and shown corrected."}</p> : null}
+      {un ? <p>{whole ? "Not checked yet: Crunchtime's sales for this day aren't on file" + (un < rows.length ? " for most stores" : "") + ", so Oracle's numbers couldn't be held against them." : (un === 1 ? "1 store is" : un + " stores are") + " not checked yet: Crunchtime has no sales on file for " + (un === 1 ? "it" : "them") + " that day."}</p> : null}
+      <p>{anyYa ? "Beside it, the same weekday a year before, " + wd(yaDay) + ", " + md(yaDay) + ", " + yaDay.slice(0, 4) + (withYa.length < rows.length ? ", at the " + withYa.length + " stores where Oracle has it" : "") + ". The change counts only stores with a number in both years. Nothing is judged." : "A year before (" + wd(yaDay) + ", " + md(yaDay) + ", " + yaDay.slice(0, 4) + ") isn't on file yet."}</p></>} />
+    <SortTable key={day + anyYa} rows={rows} cols={DCOLS(yaDay, anyYa)} id={(r) => r.code} name={(r) => r.name} sub={(r) => r.sub} note={(r) => r.note} nameL="Store" first="net" show={10} word="stores" total={total} onPick={(r) => { if (H.by[r.code]) set({ peek: r.code }); }} /></Card>;
+}
+/** Sales by store: the latest reading of today, or the whole of the day picked at the top */
+function ByStore({ live, rows }: { live: Live | null; rows: NonNullable<Live["by_store"]> }) {
+  useS(); const day = S.day, [v, setV] = React.useState<"now" | "day">(day && H.LATEST && day < H.LATEST ? "day" : "now"), was = React.useRef(day), dl = day ? wd(day) + ", " + mdY(day) : "";
+  // a day picked while this tab is open shows that day
+  React.useEffect(() => { if (S.day !== was.current) { was.current = S.day; setV("day"); } }, [S.day]);
+  const pick = day ? <Seg o={["Latest reading", dl]} v={v === "day" ? dl : "Latest reading"} on={(x) => setV(x === dl ? "day" : "now")} /> : null;
+  return <div id="by-store" className="flex min-w-0 scroll-mt-4 flex-col">{v === "day" && day ? <ByStoreDay day={day} pick={pick} /> :
+    <Card title="Sales so far by store" right={pick} sub={live && live.day && rows.length ? wd(live.day, "long") + ", " + md(live.day) + ". Read from Oracle at " + clock(live.read_at) : "Today's reading of the registers"}>{rows.length ? <Ranked wide first={10} word="stores" rows={rows.map((r) => ({ k: r.code, name: H.by[r.code] ? H.by[r.code].short : r.name, sub: [[r.city, r.state].filter(Boolean).join(", "), count(r.checks, "check"), r.avg != null ? cents(r.avg) + " average" : ""].filter(Boolean).join(", "), t: money(r.net), v: r.net, store: H.by[r.code] ? r.code : undefined }))} /> : <None t="Oracle hasn't been read yet today." />}</Card>}</div>;
+}
+const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+const Jump = ({ to, children }: { to: string; children: React.ReactNode }) => <button type="button" onClick={() => jump(to)} className="font-medium text-foreground underline decoration-fu-line-strong underline-offset-4 hover:decoration-foreground">{children}</button>;
 /** The whole "Today so far" tab */
 export function SoFarPage() {
   const { d, err, again } = useAsk<Live>("dunkin_more", { p_what: "live" }), on = new Set(ids()), all = S.scope.type === "all";
-  if (!d) return err ? <Oops t={err} again={again} /> : <Wait h={300} />;
-  const rows = (d.by_store || []).filter((r) => all || on.has(r.code)).sort((a, b) => b.net - a.net), net = all && d.net != null ? d.net : rows.reduce((t, r) => t + Number(r.net || 0), 0), tx = all && d.checks != null ? d.checks : rows.reduce((t, r) => t + Number(r.checks || 0), 0);
-  if (!d.day || !rows.length) return <Card><None t="Oracle hasn't been read yet today." /></Card>;
+  if (!d && !err) return <Wait h={300} />;
+  const rows = ((d && d.by_store) || []).filter((r) => all || on.has(r.code)).sort((a, b) => b.net - a.net), net = d && all && d.net != null ? d.net : rows.reduce((t, r) => t + Number(r.net || 0), 0), tx = d && all && d.checks != null ? d.checks : rows.reduce((t, r) => t + Number(r.checks || 0), 0), has = !!d && !!d.day && rows.length > 0;
   return <>
-    <Stats items={[["Net sales so far", money(net), wd(d.day, "long") + ", " + md(d.day)], ["Checks", num(tx)], ["Average check", tx ? cents(net / tx) : "Not in"], ["Stores with sales", rows.length + " of " + on.size]]} />
-    <Note>Each part of this page is one reading of the registers (Oracle MICROS), with its time shown. It is not a running count: it stays as it is until the next read. Sales by store were read at {clock(d.read_at)}.</Note>
-    <AllOnly />
-    <DailyOps />
-    <Paid />
-    <Sold />
-    <Card title="Sales so far by store" sub={"Read from Oracle at " + clock(d.read_at)}><Ranked wide first={10} word="stores" rows={rows.map((r) => ({ k: r.code, name: H.by[r.code] ? H.by[r.code].short : r.name, sub: [[r.city, r.state].filter(Boolean).join(", "), count(r.checks, "check"), r.avg != null ? cents(r.avg) + " average" : ""].filter(Boolean).join(", "), t: money(r.net), v: r.net, store: H.by[r.code] ? r.code : undefined }))} /></Card>
+    {!d ? <Oops t={err} again={again} /> : has ? <Stats items={[["Net sales so far", money(net), wd(d.day!, "long") + ", " + md(d.day!)], ["Checks", num(tx)], ["Average check", tx ? cents(net / tx) : "Not in"], ["Stores with sales", rows.length + " of " + on.size]]} /> : <Card><None t="Oracle hasn't been read yet today." /></Card>}
+    {has ? <Note>Each part of this page is one reading of the registers (Oracle MICROS), with its time shown. It is not a running count: it stays as it is until the next read. Sales by store were read at {clock(d!.read_at)}.</Note> : null}
+    {S.day ? <Note>Two cards follow the day picked at the top, {wd(S.day)}, {mdY(S.day)}: <Jump to="by-store">Sales by store</Jump> and <Jump to="kitchen">Time on the kitchen screen</Jump>. The rest of this page only has today's reading.</Note> : null}
+    {has ? <><AllOnly /><DailyOps /><Paid /><Sold /></> : null}
+    <ByStore live={d} rows={rows} />
     <SpeedTable />
   </>;
 }
