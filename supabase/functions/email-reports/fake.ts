@@ -6,7 +6,7 @@ import type { Svc } from "./core.ts";
 // ---------- made-up numbers in the shape the two database reads answer in
 export const shop = (i: number) => ({ name: `90000${i} - ${i}00 Sample St`, city: "Testville" });
 // deno-lint-ignore no-explicit-any
-export function dailyData(o: { prev?: boolean; labor?: boolean; tx?: boolean; donuts?: boolean; deposits?: boolean } = {}): any {
+export function dailyData(o: { prev?: boolean; labor?: boolean; tx?: boolean; donuts?: boolean; split?: boolean; deposits?: boolean } = {}): any {
   const prev = o.prev !== false, labor = o.labor !== false, tx = o.tx !== false;
   return {
     kind: "daily", today: "2031-03-06", day: "2031-03-05", prev: "2031-02-26", picked: false, on_file: true, complete: true, holiday: false, usual: 4, skipped: [], stores_open: 5,
@@ -19,7 +19,7 @@ export function dailyData(o: { prev?: boolean; labor?: boolean; tx?: boolean; do
     voids: { total: 90, count: 12, stores: 3, middle: 20, top: [{ ...shop(2), amount: 50, count: 6, net: 1800 }] },
     discounts: { total: 400, net: 8000, middle_pct: 4.5, top: [{ ...shop(4), amount: 160, pct: 8 }] },
     cash: o.deposits === false ? { with_deposit: 0, without: 4, within5: 0, net: null, top: [] } : { with_deposit: 3, without: 1, within5: 2, net: -12.5, top: [{ ...shop(1), amount: -12.5 }] },
-    donuts: o.donuts === false ? null : { day: "2031-03-05", stores: 3, donuts_delivered: 1200, donuts_rung: 900, munchkins_delivered: 2000, munchkins_rung: 1100 },
+    donuts: o.donuts === false ? null : { day: "2031-03-05", stores: 3, donuts_delivered: 1200, donuts_rung: 900, munchkins_delivered: 2000, munchkins_rung: 1100, ...(o.split ? { donuts_alone: 520, donuts_boxes: 400, donuts_combos: 0, donuts_left: 280, munchkins_alone: 210, munchkins_boxes: 940, munchkins_combos: 0, munchkins_left: 850, combos_open: 0 } : {}) },
     coverage: { sales_read: "2031-03-06T11:00:00+00:00", sales_to: "2031-03-05", labor_to: labor ? "2031-03-05" : null, tx_to: tx ? "2031-03-05" : null, items_to: "2031-03-05", kitchen_to: "2031-03-05", kitchen_stores: 3, kitchen_invoice_to: "2031-03-01", dcp_invoice_to: "2031-03-04", dcp_stores: 4, dcp_items_stores: 1, dcp_items_to: "2031-02-28" },
   };
 }
