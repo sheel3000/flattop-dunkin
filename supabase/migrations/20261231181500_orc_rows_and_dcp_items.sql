@@ -1,4 +1,4 @@
--- NOT APPLIED YET (Dec 31, 2026, 6:15 PM Central): the approval prompt could not be shown, so this waits for Sheel's yes.
+-- Adds only; deletes nothing of yours. Run this first, then 20261231190000_supplyit_tables.sql.
 -- Oracle "today so far" rows made tidy from the kept reports, and National DCP item history (what a store bought, by item).
 create table if not exists public.orc_rows (
   kind text not null, l1 text not null default '', l2 text not null default '', l3 text not null default '',
@@ -62,12 +62,15 @@ create or replace function public.dcp_items_refresh() returns int language plpgs
 declare n int;
 begin
   insert into dcp_item_history (location_code, item, description, category, qty, total, from_day, to_day, loaded_at)
-  select distinct on (pc, item) pc, item, descr, cat, us_num(qty), us_num(tot), (at at time zone 'America/Chicago')::date - 30, (at at time zone 'America/Chicago')::date, at
-  from (select r->>1 pc, r->>2 item, r->>3 descr, s->>'option' cat, r->>4 qty, r->>5 tot, p.pulled_at at, p.id
+  select distinct on (pc, item, f, t) pc, item, descr, cat, us_num(qty), us_num(tot), f, t, at
+  from (select r->>1 pc, r->>2 item, r->>3 descr, s->>'option' cat, r->>4 qty, r->>5 tot, p.pulled_at at, p.id,
+               -- a pull kept as dcp_items_<store>_<YYYYMM> is that calendar month; without the month it is the 30 days before the pull
+               case when p.what ~ '_\d{6}$' then to_date(right(p.what, 6), 'YYYYMM') else (p.pulled_at at time zone 'America/Chicago')::date - 30 end f,
+               case when p.what ~ '_\d{6}$' then (to_date(right(p.what, 6), 'YYYYMM') + interval '1 month' - interval '1 day')::date else (p.pulled_at at time zone 'America/Chicago')::date end t
         from raw_pulls p, jsonb_array_elements(p.body->'sets') s, jsonb_array_elements(s->'tables') t, jsonb_array_elements(t->'tables') x, jsonb_array_elements(x->'rows') r
         where p.site = 'ndcp' and p.what like 'dcp\_items\_%' and jsonb_array_length(r) >= 6) q
   where pc ~ '^\d{5,7}$' and item ~ '^\d+$' and exists (select 1 from ct_locations l where l.code = q.pc)
-  order by pc, item, id desc
+  order by pc, item, f, t, id desc
   on conflict (location_code, item, from_day, to_day) do update set description = excluded.description, category = excluded.category, qty = excluded.qty, total = excluded.total, loaded_at = excluded.loaded_at;
   get diagnostics n = row_count; return n;
 end $$;
@@ -95,9 +98,13 @@ begin
       'items', (select coalesce(jsonb_agg(x order by (x->>'net')::numeric desc), '[]') from (select jsonb_build_object('group', l1, 'family', l2, 'name', l3, 'net', round(n3, 2), 'discounts', round(n2, 2), 'qty', round(n4), 'price', round(n1 / nullif(n4, 0), 2)) x from orc_rows where kind = 'mix' and day = d and coalesce(n4, 0) <> 0 order by n3 desc nulls last limit 400) q)) into r;
   elsif p_what = 'dcp_items' then   -- National DCP: what the sample store was shipped in the last 30 days, by item, next to today's price list
     select jsonb_build_object(
-      'stores', (select coalesce(jsonb_agg(jsonb_build_object('code', h.location_code, 'name', l.name, 'from', h.f, 'to', h.t, 'items', h.n, 'total', round(h.tot, 2)) order by h.location_code), '[]') from (select location_code, min(from_day) f, max(to_day) t, count(*) n, sum(total) tot from dcp_item_history group by 1) h left join ct_locations l on l.code = h.location_code),
-      'categories', (select coalesce(jsonb_agg(x order by (x->>'total')::numeric desc), '[]') from (select jsonb_build_object('name', category, 'items', count(*), 'qty', round(sum(qty), 1), 'total', round(sum(total), 2)) x from dcp_item_history group by category) q),
-      'items', (select coalesce(jsonb_agg(jsonb_build_object('store', h.location_code, 'item', h.item, 'name', h.description, 'category', h.category, 'qty', h.qty, 'total', h.total, 'paid_each', round(h.total / nullif(h.qty, 0), 2), 'list_price', c.price) order by h.total desc nulls last), '[]') from dcp_item_history h left join dcp_catalog c on c.item = h.item)) into r;
+      'stores', (select coalesce(jsonb_agg(jsonb_build_object('code', h.location_code, 'name', l.name, 'from', h.f, 'to', h.t, 'items', h.n, 'total', round(h.tot, 2)) order by h.location_code), '[]') from (select location_code, min(from_day) f, max(to_day) t, count(*) n, sum(total) tot from dcp_item_history where from_day = (select max(from_day) from dcp_item_history) group by 1) h left join ct_locations l on l.code = h.location_code),
+      'categories', (select coalesce(jsonb_agg(x order by (x->>'total')::numeric desc), '[]') from (select jsonb_build_object('name', category, 'items', count(*), 'qty', round(sum(qty), 1), 'total', round(sum(total), 2)) x from dcp_item_history where from_day = (select max(from_day) from dcp_item_history) group by category) q),
+      'periods', (select coalesce(jsonb_agg(jsonb_build_object('from', f, 'to', t, 'items', n, 'total', round(tot, 2)) order by f), '[]') from (select from_day f, to_day t, count(*) n, sum(total) tot from dcp_item_history group by 1, 2) q),
+      'price_moves', (select coalesce(jsonb_agg(jsonb_build_object('store', a.location_code, 'item', a.item, 'name', a.description, 'category', a.category, 'was', round(b.total / nullif(b.qty, 0), 2), 'now', round(a.total / nullif(a.qty, 0), 2), 'was_from', b.from_day, 'now_from', a.from_day, 'qty_now', a.qty) order by abs(a.total / nullif(a.qty, 0) - b.total / nullif(b.qty, 0)) * a.qty desc nulls last), '[]')
+                      from dcp_item_history a join dcp_item_history b on b.location_code = a.location_code and b.item = a.item and b.from_day = (select max(x.from_day) from dcp_item_history x where x.location_code = a.location_code and x.item = a.item and x.from_day < a.from_day)
+                      where a.from_day = (select max(from_day) from dcp_item_history) and coalesce(a.qty, 0) > 0 and coalesce(b.qty, 0) > 0 and round(a.total / a.qty, 2) <> round(b.total / b.qty, 2)),
+      'items', (select coalesce(jsonb_agg(jsonb_build_object('store', h.location_code, 'item', h.item, 'name', h.description, 'category', h.category, 'from', h.from_day, 'to', h.to_day, 'qty', h.qty, 'total', h.total, 'paid_each', round(h.total / nullif(h.qty, 0), 2), 'list_price', c.price) order by h.from_day desc, h.total desc nulls last), '[]') from dcp_item_history h left join dcp_catalog c on c.item = h.item)) into r;
   else r := jsonb_build_object('error', 'unknown');
   end if;
   return r;
