@@ -92,6 +92,30 @@ Deno.serve(async (req: Request) => {
     return Response.json({ ok: true, what, day: iso, asked: 1, got: 1, empty: 0, failed: 0, left: 0, limited, stopped: null, calls, statuses, said, open: open.size, all: all.length, had: had.length, gone });
   }
 
+  // One-off reads that go through the same gate and queue. left: 0 always, so the queue never sends one twice by itself.
+  if (what === "recipes") {   // the recipe list from a page on, kept as one new row of raw_pulls in the shape crunchtime-try keeps. People's names are left out
+    const first = Math.min(Math.max(Math.floor(Number(body.page) || 1), 1), 500), most = Math.min(Math.max(Math.floor(Number(body.pages) || 40), 1), 40), t0 = Date.now(), sets: any[] = []; let status = 0, more = false, rows = 0;
+    const person = /user|employee|email|phone|ssn|birth|firstname|lastname|address1|contact|buyer|driver|signature|by$/i;
+    const slim = (v: any): any => Array.isArray(v) ? v.map(slim) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).filter((k) => !person.test(k) && v[k] !== null).map((k) => [k, slim(v[k])])) : v;
+    for (let p = first; p < first + most && Date.now() - t0 < 100000; p++) {
+      if (p > first) await new Promise((ok) => setTimeout(ok, 1050));
+      const r = await get(`/recipe/v2/getRecipesEnhancedByPage?activeFlag=true&pageSize=100&pageNumber=${p}`); status = r.status; if (status !== 200) break;
+      const L = rowsOf(r.j); rows += L.length; if (L.length) sets.push({ page: p, rows: slim(L), label: "recipes", store: null }); more = !!r.j?.hasNext; if (!more) break;
+    }
+    const done = status === 200 || (status === 404 && sets.length > 0);
+    if (sets.length) await db("raw_pulls", { site: "crunchtime", what: "ct_recipes", body: { sets } }, "return=minimal");
+    return Response.json({ ok: true, what, asked: calls, got: sets.length, empty: 0, failed: done ? 0 : 1, left: 0, limited, stopped: limited ? "Crunchtime asked for fewer requests" : null, calls, statuses, said, rows, first_page: first, last_page: first + sets.length - 1, more: more || !done });
+  }
+  if (what === "check_fields") {   // one page of one store's checks: the names and kinds of the fields, and how checks and items point to each other. No values but short codes of how an order was placed
+    const code = String(body.store ?? ""), D1 = new Date(String(body.day) + "T00:00:00Z"); if (!/^\d{4,8}$/.test(code) || Number.isNaN(D1.getTime())) return Response.json({ ok: false, why: "store and day are needed" });
+    const own = await fetch(env("SUPABASE_URL") + "/rest/v1/ct_locations?select=code&code=eq." + code, { headers: { apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: "Bearer " + env("SUPABASE_SERVICE_ROLE_KEY") } }); if (!own.ok || !(await own.json()).length) return Response.json({ ok: false, why: "not one of our stores" });
+    const r = await get(`/checkmenumix/v1/getCheckMenuMixByPage?locationCode=${code}&businessDate=${dmy(D1)}&includeDetails=true&pageSize=100&pageNumber=1`), G = rowsOf(r.j).flatMap((d: any) => d?.checkMenuMixGroupDetails ?? []), C = G.flatMap((g: any) => g?.checkMenuMixCheckDetails ?? []), I = G.flatMap((g: any) => g?.checkMenuMixItemDetails ?? []);
+    const names = (L: any[]) => { const o: Record<string, string> = {}; for (const x of L) for (const k of Object.keys(x ?? {})) if (x[k] !== null || !o[k]) o[k] = x[k] === null ? "null" : Array.isArray(x[k]) ? "list" : typeof x[k]; return o; };
+    const ck = names(C), ik = names(I), link = Object.keys(ik).filter((k) => k in ck).map((k) => { const a = new Set(C.map((x: any) => String(x[k]))), b = new Set(I.map((x: any) => String(x[k]))); return { k, in_checks: a.size, in_items: b.size, both: [...b].filter((x) => a.has(x)).length }; });
+    const ways = (L: any[]) => Object.fromEntries(Object.keys(names(L)).filter((k) => /type|mode|dest|channel|revenue|center|dining|order|void|status/i.test(k) && !/user|employee|name|date|time/i.test(k)).map((k) => { const t: Record<string, number> = {}; for (const x of L) { const v = String(x[k]).slice(0, 24); t[v] = (t[v] || 0) + 1; } return [k, Object.keys(t).length <= 15 ? t : Object.keys(t).length + " different"]; }));
+    return Response.json({ ok: true, what, asked: 1, got: r.status === 200 ? 1 : 0, empty: r.status === 404 ? 1 : 0, failed: 0, left: 0, limited, stopped: null, calls, statuses, said, groups: G.length, one_check_a_group: G.every((g: any) => (g?.checkMenuMixCheckDetails ?? []).length === 1), checks: C.length, items: I.length, check_fields: ck, item_fields: ik, group_fields: names(G), link, check_ways: ways(C), item_ways: ways(I), total_pages: r.j?.totalPages ?? null });
+  }
+
   const byDay = body.day !== undefined && body.day !== null;
   let stores: { code: string }[] = [];
   if (byDay) { /* a chosen day: the store list is read from ct_locations further down, with no request to Crunchtime */ }
