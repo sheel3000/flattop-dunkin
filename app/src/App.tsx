@@ -1,7 +1,9 @@
 import { Money } from "@/dunkin/pages/Money";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { R, boot, signOut, useS } from "@/dunkin/core";
+import { H, R, boot, signOut, useS } from "@/dunkin/core";
+import { placeOf, setPages, tabsOf, type At } from "@/dunkin/nav";
+import { PlaceCtx, type Here } from "@/components/places";
 import { Shell } from "@/dunkin/Shell";
 import { SignIn, Splash } from "@/dunkin/SignIn";
 import { Settings } from "@/dunkin/pages/Settings";
@@ -30,6 +32,12 @@ P.delivery = Delivery;
 P.home = Home;
 P.money = Money;
 P.store = Store;
+setPages(Object.keys(P));
+/** The page's group, its tabs and the parts of the open one. Nothing when the address names one store or one finding: that screen has its own title and its own way back */
+function hereOf(page: string, sub: string): { k: string; here: Here | null } {
+  const { g, tab, part } = placeOf(page, sub, page === "money" ? !!sub : !!H.by[sub]), is = (at: At, on: boolean) => ({ page: at[0], sub: at[1], on });
+  return { k: g.k, here: tab && part ? { title: g.l, was: g.was, tab: tab.l, tabs: tabsOf(g).map((t) => ({ ...is((t === tab ? part : t.parts[0]).at, t === tab), l: t.l, also: (t === tab ? part : t.parts[0]).also, own: t.parts.length === 1 && t.parts[0].own })), parts: tab.parts.length > 1 ? tab.parts.map((p) => ({ ...is(p.at, p === part), l: p.l, also: p.also, own: p.own })) : [] } : null };
+}
 class Guard extends React.Component<{ children: React.ReactNode }, { e: any }> {
   state = { e: null as any };
   static getDerivedStateFromError(e: any) { return { e }; }
@@ -44,6 +52,6 @@ export function App() {
   if (!R.over) return <Splash />;
   if (!R.over.allowed) return <Splash title="You're signed in" err="Your sign-in hasn't been added to this page yet. Tell Sheel, then reload." onOut={signOut} />;
   // Home is where the app opens: an address with no page in it, or a page that isn't one
-  const page = !/^#\/[a-z]/.test(location.hash) || !P[S.page] ? "home" : S.page, C = P[page];
-  return <Shell page={page}><Guard key={page + (page === "stores" || page === "store" ? S.sub : "") + S.scope.type + S.scope.value}><C key={page + (page === "store" ? S.sub : "") + S.scope.type + S.scope.value} /></Guard></Shell>;
+  const page = !/^#\/[a-z]/.test(location.hash) || !P[S.page] ? "home" : S.page, C = P[page], { k, here } = hereOf(page, page === S.page ? S.sub : "");
+  return <Shell page={page} group={k}><PlaceCtx.Provider value={here}><Guard key={page + (page === "stores" || page === "store" ? S.sub : "") + S.scope.type + S.scope.value}><C key={page + (page === "store" ? S.sub : "") + S.scope.type + S.scope.value} /></Guard></PlaceCtx.Provider></Shell>;
 }

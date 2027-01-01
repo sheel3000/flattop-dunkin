@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { host } from "@/lib/host";
+import { moved } from "@/dunkin/nav";
 
 export const db = createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb_publishable_jfJnn7N7ROwQ2KJCtqU4ag_K7zyGvAA");
 
@@ -14,7 +15,7 @@ export type Scope = { type: "all" | "state"; value: string | null };
 /** What came back from the database. Nothing is made up here: a number that is not loaded stays missing */
 export const R = { ready: false, user: null as { email: string } | null, over: null as History | null, err: "", busy: 0, /** a day further back whose store rows are being read right now */ dayWait: "" };
 type State = { page: string; sub: string; peek: string | null; dark: boolean; info: { t: string; b: (string | [string, string])[] } | null; day: string; scope: Scope; /** one quiet line under the top bar, such as the days a step skipped */ note: string | null };
-const parse = () => { const m = /^#\/([a-z]+)(?:\/([^/?#]+))?/.exec(location.hash); return { page: m ? (m[1] === "sales" ? "today" : m[1]) : "today", sub: m && m[2] ? decodeURIComponent(m[2]) : "" }; };
+const parse = () => { const m = /^#\/([a-z]+)(?:\/([^/?#]+))?/.exec(location.hash); const [page, sub] = m ? moved(m[1], m[2] ? decodeURIComponent(m[2]) : "") : ["today", ""]; return { page, sub }; };
 export const S: State = { ...parse(), peek: null, dark: false, info: null, day: "", scope: { type: "all", value: null }, note: null };
 try { S.dark = localStorage.getItem("ft-dark") === "1"; } catch { /* starts light */ }
 

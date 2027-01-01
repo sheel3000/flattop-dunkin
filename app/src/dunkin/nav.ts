@@ -1,0 +1,71 @@
+// Where everything lives: the sidebar's groups, the tabs in each, and the parts of a tab. The one place that decides it.
+// A page keeps its own address (#/orders, #/dcp/open, #/donuts/rung): a group only gathers addresses, so a link written before the grouping still lands right.
+// To add a page: put its address under a tab here. A tab a page brings along that isn't listed shows at the end of its group's row until it is.
+// No imports that run, so the checks (app/test/nav.test.ts) can read this file as it is.
+import type { IconName } from "@/components/ui/icons";
+
+/** A page and what follows it in the address: ["dcp", "open"] is #/dcp/open */
+export type At = [page: string, sub: string];
+/** One screen. also: other endings that open the same screen. own: shown only when the page itself offers it (an owner's list of people) */
+export type Part = { l: string; at: At; also?: string[]; own?: boolean; /** other names to find it by */ words?: string };
+export type Tab = { l: string; parts: Part[] };
+/** was: the titles its pages had on their own. They give way to the group's name; a title that says more (a finding, a day picked, a store) stays */
+export type Group = { k: string; l: string; i: IconName; tabs: Tab[]; was: string[] };
+
+const one = (l: string, page: string, sub = "", words?: string): Tab => ({ l, parts: [{ l, at: [page, sub], words }] });
+export const GROUPS: Group[] = [
+  { k: "home", l: "Home", i: "home", was: ["Home"], tabs: [one("Overview", "home"), one("Worth a look", "home", "worth"), one("Ranks", "home", "ranks", "ranking best worst")] },
+  { k: "today", l: "Today", i: "calendar", was: ["Today"], tabs: [one("The day", "today", "", "overview yesterday sales"), one("Today so far", "today", "sofar", "live registers kitchen screen"), one("The counter", "today", "counter", "drive-thru quarter-hour")] },
+  { k: "money", l: "Find money", i: "sparkle", was: ["Find money"], tabs: [one("Findings", "money", "", "insights savings"), one("Questions", "money", "questions", "ask answers notes")] },
+  { k: "stores", l: "Stores", i: "store", was: ["Stores"], tabs: [one("Table", "stores", "", "every store"), one("Over time", "stores", "days"), one("Compare", "stores", "compare"), one("Years", "stores", "years", "months year ago")] },
+  { k: "sales", l: "Sales", i: "chart-capsule", was: ["Items", "Delivery", "Stores"], tabs: [
+    { l: "Items", parts: [{ l: "Items", at: ["items", ""], also: ["items"], words: "what sold top items add-ons" }, { l: "Categories", at: ["items", "categories"], words: "menu category" }, { l: "Menu items today", at: ["items", "menu"], words: "so far" }] },
+    one("Offers", "items", "offers", "discounts given away coupons"), one("How it was paid", "items", "paid", "payments cards cash tender"), one("How people order", "stores", "order", "drive-thru mobile app kiosk channels"),
+    { l: "Delivery apps", parts: [{ l: "App sales", at: ["delivery", ""], words: "delivery doordash uber eats grubhub" }, { l: "What you keep", at: ["delivery", "keeps"], words: "delivery commission payouts chargebacks fees" }] }] },
+  { k: "labor", l: "Labor", i: "clock", was: ["Labor", "Schedule"], tabs: [one("This week", "labor", "", "hours clock-ins labor over time"), one("Overtime", "labor", "overtime"), one("Busy hours", "labor", "hours"), one("Schedule", "schedule", "", "shifts staff roster")] },
+  { k: "buying", l: "Buying", i: "truck", was: ["Orders", "Prices", "National DCP", "Stock", "Home"], tabs: [
+    one("Orders", "orders", "", "deliveries vendors"),
+    { l: "Prices", parts: [{ l: "Price changes", at: ["prices", ""], words: "vendor prices went up" }, { l: "Price list", at: ["dcp", "prices"], words: "national dcp ndcp catalog" }] },
+    { l: "National DCP", parts: [{ l: "Invoices", at: ["dcp", ""], words: "dcp ndcp credits distributor" }, { l: "Still open", at: ["dcp", "open"], words: "dcp ndcp unpaid past due" }, { l: "One store", at: ["dcp", "bought"], words: "dcp ndcp what a store bought spend item history" }] },
+    { l: "Stock", parts: [{ l: "Book stock", at: ["stock", ""], words: "counts inventory" }, { l: "Running stock", at: ["stock", "running"], also: ["products", "stores"], words: "inventory on hand products by store" }] },
+    one("Food cost", "home", "food", "28% cogs bills")] },
+  { k: "donuts", l: "Donuts", i: "chef-hat", was: ["Donuts"], tabs: [
+    { l: "Overview", parts: [{ l: "All days", at: ["donuts", ""], words: "donuts supplyit kitchen billed" }, { l: "One day", at: ["donuts", "day"], words: "donuts by day" }, { l: "By store", at: ["donuts", "stores"], words: "donuts stores week invoice" }] },
+    one("Delivered and rung up", "donuts", "rung", "donuts left over waste munchkins sell through"),
+    { l: "Prices and fees", parts: [{ l: "Products and fees", at: ["donuts", "products"], words: "donuts" }, { l: "Prices by month", at: ["donuts", "prices"], words: "donut prices" }] },
+    one("Money back", "donuts", "back", "donuts too good to go leftover bags")] },
+  { k: "guests", l: "Guests", i: "star", was: ["Google reviews", "Reviews", "Delivery"], tabs: [one("Reviews", "reviews", "", "google stars rating"), one("To answer", "reviews", "inbox", "reviews reply inbox"), one("By store", "reviews", "stores", "reviews rating"), one("Topics", "reviews", "topics", "reviews complaints"), one("Food quality signs", "delivery", "quality", "returns voids supplier credits")] },
+  { k: "settings", l: "Settings", i: "settings", was: ["Settings", "Emails", "Data"], tabs: [
+    { l: "Accounts", parts: [{ l: "People", at: ["settings", ""], also: ["people"], own: true, words: "access members owner" }, { l: "Your account", at: ["settings", "account"], own: true, words: "password sign out" }] },
+    one("Emails", "emails", "", "daily weekly report"), one("Data", "data", "", "sources days on file feeds")] },
+];
+/** Addresses that are no longer a screen of their own, and the one that took over. #/sales was the first name of Today, before there was a Sales group: it still opens Today */
+const MOVED: Record<string, At> = { sales: ["today", ""], "dcp/moves": ["prices", ""], buying: ["orders", ""], guests: ["reviews", ""] };
+export const moved = (page: string, sub: string): At => MOVED[page + (sub ? "/" + sub : "")] || (page === "sales" ? ["today", sub] : [page, sub]);
+
+/** The pages that exist. A tab whose page isn't built yet is left out */
+let pages: Set<string> | null = null;
+export const setPages = (p: string[]) => { pages = new Set(p); };
+const built = (t: Tab) => !pages || t.parts.some((p) => pages!.has(p.at[0]));
+export const tabsOf = (g: Group) => g.tabs.filter(built);
+export const first = (g: Group): At => (tabsOf(g)[0] || g.tabs[0]).parts[0].at;
+/** #/store/<code> is a store's own page; these pages also have a screen for one thing (a store, a finding), which sits in the group with no tab picked */
+const ONE: Record<string, string> = { store: "stores", stores: "stores", money: "money", reviews: "guests" };
+export type Place = { g: Group; tab?: Tab; part?: Part };
+/** Where an address lives. thing: it names one store or one finding, so no tab is picked */
+export function placeOf(page: string, sub: string, thing = false): Place {
+  const all = GROUPS.flatMap((g) => g.tabs.flatMap((tab) => tab.parts.map((part) => ({ g, tab, part })))).filter((x) => x.part.at[0] === page), hit = all.find((x) => x.part.at[1] === sub || x.part.also?.includes(sub));
+  if (hit) return hit;
+  if (ONE[page] && (thing || page === "store")) return { g: GROUPS.find((g) => g.k === ONE[page])! };
+  return all.find((x) => !x.part.at[1]) || { g: GROUPS[0] };
+}
+/** Every screen by name for the search: what it is called, the group it is in, and the names it had before */
+export type Found = { l: string; in: string; i: IconName; at: At; words: string; /** the part's own name */ own?: string };
+export function find(q: string): Found[] {
+  const t = q.trim().toLowerCase();
+  if (!t) return GROUPS.map((g) => ({ l: g.l, in: "", i: g.i, at: first(g), words: "" }));
+  const all = GROUPS.flatMap((g): Found[] => [{ l: g.l, in: "", i: g.i, at: first(g), words: "" }, ...tabsOf(g).flatMap((b) => b.parts.map((p, i): Found => ({ l: b.parts.length > 1 && i ? p.l : b.l, in: g.l + (b.parts.length > 1 && i ? ", " + b.l : ""), i: g.i, at: p.at, own: p.l.toLowerCase(), words: (b.l + " " + p.l + " " + (p.words || "")).toLowerCase() })))]);
+  const rank = (x: Found) => { const l = x.l.toLowerCase(); return l === t || x.own === t ? 0 : l.startsWith(t) ? 1 : l.includes(t) ? 2 : x.words.split(" ").some((w) => w.startsWith(t)) ? 3 : x.words.includes(t) ? 4 : 9; };
+  // a group and its first tab can share a name and an address: once is enough
+  return all.map((x) => ({ x, r: rank(x) })).filter((o) => o.r < 9).sort((a, b) => a.r - b.r).map((o) => o.x).filter((x, i, L) => L.findIndex((y) => y.at.join("/") === x.at.join("/")) === i);
+}

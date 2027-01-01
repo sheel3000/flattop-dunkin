@@ -1,11 +1,10 @@
 // National DCP: what was invoiced, what came back as credits, what is still open, and the price list. Read on request from National DCP's site.
 import * as React from "react";
 import { Columns } from "@/components/charts";
-import { Button } from "@/components/ui/button";
 import { Card, Chip, Info, Insight, Page, SubTabs, Tag } from "@/components/kit";
 import { k } from "@/lib/format";
 import { BLUE } from "@/lib/palette";
-import { H, S, count, go, md, money, num, set, useAsk, useS, wd, street } from "@/dunkin/core";
+import { H, S, count, md, money, num, set, useAsk, useS, wd, street } from "@/dunkin/core";
 import { Find, None, NotLoaded, Pending, Ranked, SortTable, Stats, Wait, type TC } from "@/dunkin/parts";
 import { Facts, SOFT, Stack, TableCard, Tags } from "@/dunkin/parts2";
 import { SpendSplit } from "@/dunkin/pages/DcpSpend";
@@ -79,7 +78,7 @@ function BoughtTab() {
 /** "November" for a whole calendar month, or the two dates */
 const whole = (a: string, z: string) => (a.slice(0, 7) === z.slice(0, 7) && a.slice(8, 10) === "01" && Number(z.slice(8, 10)) >= 28 ? new Date(a.slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }) : md(a) + " to " + md(z));
 export function Dcp() {
-  useS(); const sub = TABS.some((t) => t.k === S.sub) ? S.sub : "", { d, err, again } = useAsk<Dcp>("dunkin_more", { p_what: "dcp" }), head = "Everything the stores order except donuts";
-  return <Page title="National DCP" sub={head} info={["Invoices, credits and prices, read on request from National DCP's site.", S.scope.type === "all" ? "" : "All stores together: this isn't split by state."]} tags={S.scope.type === "all" ? null : <Tags><Tag icon="store">All stores together</Tag></Tags>} right={<Button variant="outline" size="sm" onClick={() => go("prices")}>Price changes</Button>} tabs={<SubTabs page="dcp" tabs={TABS} cur={sub} />}>{S.sub === "moves" ? <Card><div className="flex flex-col items-center gap-3 py-6 text-center"><p className="text-[15px] font-medium text-foreground">Price changes have moved</p><Button onClick={() => go("prices")}>Open Prices</Button></div></Card> : null}{sub === "prices" ? <Prices /> : sub === "bought" ? <><SpendSplit /><BoughtTab /></> : !d ? <Pending err={err} again={again} /> : !d.stores ? <Card><None icon="clock" t="No stores have been read from National DCP yet" s="Reload this page in a few minutes." /></Card> : sub === "open" ? <Open d={d} /> : <Invoices d={d} />}</Page>;
+  useS(); const sub = TABS.some((t) => t.k === S.sub) ? S.sub : "", { d, err, again } = useAsk<Dcp>("dunkin_more", sub === "prices" || sub === "bought" ? null : { p_what: "dcp" }), head = "Everything the stores order except donuts";
+  return <Page title="National DCP" sub={head} info={["Invoices, credits and prices, read on request from National DCP's site.", S.scope.type === "all" ? "" : "All stores together: this isn't split by state."]} tags={S.scope.type === "all" ? null : <Tags><Tag icon="store">All stores together</Tag></Tags>} tabs={<SubTabs page="dcp" tabs={TABS} cur={sub} />}>{sub === "prices" ? <Prices /> : sub === "bought" ? <><SpendSplit /><BoughtTab /></> : !d ? <Pending err={err} again={again} /> : !d.stores ? <Card><None icon="clock" t="No stores have been read from National DCP yet" s="Reload this page in a few minutes." /></Card> : sub === "open" ? <Open d={d} /> : <Invoices d={d} />}</Page>;
 }
 void wd;
