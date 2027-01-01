@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { host } from "@/lib/host";
 
-const db = createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb_publishable_jfJnn7N7ROwQ2KJCtqU4ag_K7zyGvAA");
+export const db = createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb_publishable_jfJnn7N7ROwQ2KJCtqU4ag_K7zyGvAA");
 
 export type Store = { code: string; name: string; city: string | null; state: string | null; /** the street part of the name */ short: string; /** the store number in front of it */ no: string };
 export type Feed = { feed: string; works: boolean; note: string | null; fields: string[] | null };

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { R, boot, signOut, useS } from "@/dunkin/core";
 import { Shell } from "@/dunkin/Shell";
 import { SignIn, Splash } from "@/dunkin/SignIn";
+import { Settings } from "@/dunkin/pages/Settings";
 import { Today } from "@/dunkin/pages/Today";
 import { Stores } from "@/dunkin/pages/Stores";
 import { Dcp } from "@/dunkin/pages/Dcp";
@@ -15,6 +16,7 @@ import { Data } from "@/dunkin/pages/Data";
 
 const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, dcp: Dcp, donuts: Donuts, items: Items, labor: Labor, stock: Stock, orders: Orders, data: Data };
 boot();
+P.settings = Settings;
 class Guard extends React.Component<{ children: React.ReactNode }, { e: any }> {
   state = { e: null as any };
   static getDerivedStateFromError(e: any) { return { e }; }
