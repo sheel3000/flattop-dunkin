@@ -54,7 +54,7 @@ function answer(fn: string, body: any): unknown {
   if (fn === "dunkin_years") return read("dunkin_years_" + body?.p_what + (body?.p_store ? "_" + body.p_store : ""));
   // questions to ask: how many are open for Home, the whole list for a store's page. No file: none on file
   if (fn === "dunkin_questions") { const a = read(fn) as any, n = (x: string) => (a?.rows || []).filter((q: any) => !q.away && q.state === x).length; return body?.p_what === "count" ? { allowed: true, open: n("open"), asked: n("asked"), answered: n("answered") } : a || { allowed: true, rows: [], labor: {}, from: null, to: null }; }
-  return read(fn);
+  return (body?.p_what && read(fn + "_" + body.p_what + (body.p_store ? "_" + body.p_store : ""))) || read(fn);   // a question with parts has one file for each: dunkin_insights_list.json, dunkin_streaks_card.json
 }
 async function open(look: Look, hash: string) {
   const stray: string[] = [], errors: string[] = [], asked: string[] = []; const now: string[] = [], pairs = new Set<string>();
@@ -135,7 +135,7 @@ async function run(look: Look) {
   for (const b of ["Labor share", "Overtime hours", "Food bought"]) { await o.page.getByRole("button", { name: b, exact: true }).first().click(); await sleep(b === "Food bought" ? 900 : 250); const rt = await o.shot("05-ranks-" + b.toLowerCase().replace(/ /g, "-")); if (b === "Food bought") { want(rt, "food rank " + look.name, FOOD_ALL ? ["Food bought"] : [PREP]); noUsed(rt, "food rank " + look.name); if (FOOD_ALL) want(await o.about("Every store, ranked"), "food rank, about " + look.name, [BOOK]); } }
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("ranks " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   await o.ctx.close();
-  o = await open(look, "#/home/food"); await o.has(FOOD_ALL ? /By store, |Not in yet/ : PREP); await sleep(600); t = await o.shot("06-food"); want(t, "food " + look.name, FOOD_ALL ? ["28%", "What was bought", /On food alone\s+\d+ of \d+/, /With paper counted\s+\d+ of \d+/] : [PREP]); noUsed(t, "food " + look.name); if (FOOD_ALL) { want(await o.about(/^About Food cost/), "food, about " + look.name, [BOOK]); want(await o.about("Stores over the line"), "food, about the line " + look.name, [/stores in view bought more than 28% of sales in food alone, and \d+ with paper counted/, "The owner has not yet said"]); }
+  o = await open(look, "#/home/food"); await o.has(FOOD_ALL ? /By store|Not in yet/ : PREP); await sleep(600); t = await o.shot("06-food"); want(t, "food " + look.name, FOOD_ALL ? ["28%", "What was bought", /On food alone\s+\d+ of \d+/, /With paper counted\s+\d+ of \d+/] : [PREP]); noUsed(t, "food " + look.name); if (FOOD_ALL) { want(await o.about(/^About Food cost/), "food, about " + look.name, [BOOK]); want(await o.about("Stores over the line"), "food, about the line " + look.name, [/stores in view bought more than 28% of sales in food alone, and \d+ with paper counted/, "The owner has not yet said"]); }
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("food " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
   await o.ctx.close();
   // one state, and a day further back: the same pages on fewer stores and on another day's answer

@@ -547,3 +547,18 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Kept** in `kept_answers` (`comp_streaks`) by the timer `kept-streaks`, 7:47 AM Central all year. By hand, after a load of older sales: `select public.keep_streaks();` (about a second). A day further back than the latest is worked out when asked, in under a second.
 - The note "Sales dropped after a store opened 1.8 miles away" comes from Find money's own answer (`opened`). It says what came first, not what caused it.
 - Checks: `node app/test/streaks.test.ts` (rules, made-up stores) and `app/test/streaks.draw.ts` (pictures, 52 boxes, a tap on a week; saved answers stay outside the repo).
+
+## Jan 1, 2027: Labor, Buying and Donuts by day, week, month or range (branch `period-ops`, not live)
+
+Every page under these three answers for the days in the top bar, next to the stretch before and the same stretch a year ago.
+
+- **Functions** (migrations `20270102090000` to `20270102093500`, applied): `dunkin_labor_between`, `dunkin_hours_between`, `dunkin_orders_between`, `dunkin_food_between`, `dunkin_dcp_between`, `dunkin_dcp_store_between`, `dunkin_book_between`, `dunkin_prices_between`, `dunkin_donuts_between`, `dunkin_donut_orders_between`, `dunkin_sellthrough_between`, `dunkin_donut_left_between`. Members only. All take the days, the days before and the days a year ago.
+- **Tables kept ready**: `ct_food_day`, `donut_sell_days`, `donut_sell_buttons`, `donut_kitchen_days`, `donut_kitchen_products`, `ct_price_month`. The timer `period-days` adds what is new at 15 past every hour.
+- **Same stores, same days**: labor, hours and donuts match a store's day with the same day on the other side. Bills and orders match stores that traded through both stretches, since a delivery doesn't fall on the same day twice. Shares are worked out from the sums. A stretch that starts before the first day on file is not compared.
+- **Missing days** are named in a tag and never counted as zero.
+- **Bars** are days up to 31 days, weeks up to 190, months beyond that. Tap one to go into it.
+- **Food bought swings with deliveries**: under four weeks the page says so. 28% is still the only target.
+- **What doesn't follow the days** has a gray tag. By week: donut invoices and fees. By month: the month tables of food and donut prices. Latest: National DCP orders still open and its price list, running stock, prices that stepped, who changes their order, usual leftovers, the Money back estimates. Set dates: Should have used. The order sheet shows one week.
+- **Book stock** leaves out lines with no storage place on every date, and dates with fewer than 20 stores.
+- **Shared code**: `app/src/dunkin/between.tsx`.
+- **Checks**: `app/test/ops.draw.ts` draws any address from saved answers named `<function>__<from>_<to>.json`. `home.draw.ts` now wants one file for each part of a question (`dunkin_insights_list.json`, `dunkin_streaks_card.json`).
