@@ -15,6 +15,7 @@
 //   simply be sent again until the answer says left: 0. "back" still works exactly as before when no day is given.
 //   What was read is written and noted as it goes (every 20 store-days; every 3 for items and hours), so a call that is cut
 //   short loses little and hardly any request to Crunchtime is sent twice.
+//   strict: true stops at the FIRST answer that is not good (not 200 or 404), for the history load (ct_history_tick). The morning read does not send it.
 //   In ct_history_log the feed is noted as sales, labor, items, or hours (items asked with only: "hours"). A day noted as items
 //   also counts as done for hours; a day noted as hours is still asked again for items, because its item lines were not kept.
 // The gate. The caller shows a word in the header x-night-gate; the database says whether it is the right one (night_gate_ok,
@@ -203,6 +204,7 @@ Deno.serve(async (req: Request) => {
       const st = await one(c, dmy(new Date(d + "T00:00:00Z")), d, gentle, keepItems); asked++;
       if (limited) { stopped = "Crunchtime asked for fewer requests"; break; }
       log.push({ what: noted, day: d, location_code: c, status: st, asked_at: stamp });
+      if (body.strict === true && st !== 200 && st !== 404) { stopped = st === 0 ? "no answer" : "refused: " + st; break; }   // the slow history load: the first refusal ends it
       if (st === 200 || st === 404) { settled++; run = 0; } else if (++run >= 4) { stopped = "four errors in a row"; break; }
       if (asked % every === 0) await flush();
     }
