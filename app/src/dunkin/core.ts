@@ -1,5 +1,5 @@
 // Sign-in, the database reads the pages use, the days and stores added up for them, and the little bit of state the shell keeps. Nothing in this file writes anything.
-// The app writes one thing, and not from here: a store's week on the Schedule page, through dunkin_schedule_save (and the bags typed in on Donuts > Money back, through dunkin_moneyback_save). Everything else is read-only.
+// What the app writes is not written from here: a store's week (dunkin_schedule_save), bags typed in on Donuts > Money back (dunkin_moneyback_save), questions and answers (dunkin_question_save), payout files. Everything else is read-only.
 import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { host } from "@/lib/host";
@@ -146,6 +146,8 @@ export function useAsk<T = any>(fn: string, args: Record<string, any> | null): {
   useEffect(() => { if (args) fetchOnce(key, fn, args); });
   return { d: (key && (got[key] as T)) || null, err: (key && bad[key]) || "", again: () => { sent[key] = false; if (args) fetchOnce(key, fn, args); } };
 }
+/** After something was saved: read every answer of this function again. What is on screen stays until the new one is in */
+export const reread = (fn: string) => { for (const key of Object.keys(got)) if (key.startsWith(fn + "{")) { sent[key] = false; fetchOnce(key, fn, JSON.parse(key.slice(fn.length))); } };
 export function boot() {
   db.auth.getSession().then(({ data }) => { const u = data.session?.user; if (u && !R.user) { R.user = { email: u.email || "" }; load(); } R.ready = true; notify(); }, () => { R.ready = true; notify(); });
   // a sign-in from the confirmation link in the email arrives here
