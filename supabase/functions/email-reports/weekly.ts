@@ -3,7 +3,7 @@
 // compared with read "Not in yet" and the email says how many days are missing, instead of comparing seven days with four.
 // Food cost is the one number with a line to read it against (the owner's 28 percent), and only for stores whose bills from
 // both suppliers are on file. Store totals only. Nothing is called good or bad.
-import { card, change, esc, FOOT, has, holiday, hrs, int, isDay, list, type Mail, md, missing, moved, NO_FILE, note, NOT_IN, num, otNote, p1, page, para, pct, plainText, rows, s_, share, short, small, span, store, T, td, tiles, usd, usd2, year } from "./look.ts";
+import { card, change, clockNote, esc, FOOT, has, holiday, hrs, int, isDay, list, type Mail, md, missing, moved, NO_FILE, note, NOT_IN, num, otNote, p1, page, para, pct, plainText, rows, s_, share, short, small, span, store, T, td, tiles, usd, usd2, withClock, year } from "./look.ts";
 
 // deno-lint-ignore no-explicit-any
 type D = any;
@@ -72,6 +72,7 @@ export function weeklyEmail(d: D): Mail {
     const out = n0(wl.left_out);
     under.push("Labor share is labor cost over net sales, store totals from clock-ins. It counts each store's days with hours worked and at least $100 in sales." + (out > 0 ? ` ${s_(out, "store day")} of the week's ${int(wl.store_days)} did not have both and ${out === 1 ? "is" : "are"} left out.` : ""));
     if (otNote(wl.ot_states, wl.ot_none)) under.push(otNote(wl.ot_states, wl.ot_none));
+    if (clockNote(wl.clock, "in the week")) under.push(clockNote(wl.clock, "in the week"));
   }
   const numbers = top + labor + note(under.join(" "));
 
@@ -80,7 +81,7 @@ export function weeklyEmail(d: D): Mail {
   const cell = (now: string, was: string | null) => `<td align="right">${now}${was != null ? `<br><span class="w">${was}</span>` : ""}</td>`;
   const byRows = ST.map((r) => {
     const lab = n0(r.bdays) >= ENOUGH * n0(r.sdays) ? share(r.cost, r.lnet) : null, plab = n0(r.pbdays) >= ENOUGH * n0(r.psdays) ? share(r.pcost, r.plnet) : null, noOt = r.ot_on_file === false, hadBefore = n0(r.pdays) > 0;
-    return `<tr><td class="n"><b style="font-weight:600">${esc(store(r.name))}</b>${r.city ? `<br><span class="w">${esc(r.city)}</span>` : ""}</td>` +
+    return `<tr><td class="n"><b style="font-weight:600">${esc(store(r.name))}</b>${r.city || (labOk && r.clock) ? `<br><span class="w">${esc(withClock(r.city, labOk && r.clock))}</span>` : ""}</td>` +
       cell(usd(r.net), showWas.sales ? (hadBefore ? usd(r.pnet) : NOT_IN) : null) +
       (txOk ? cell(r.tx_days === r.days ? int(r.tx) : NOT_IN, showWas.tx ? (hadBefore && r.ptx_days === r.pdays ? int(r.ptx) : NOT_IN) : null) : "") +
       (labOk ? cell(p1(lab), showWas.labor ? p1(plab) : null) + cell(noOt ? NO_FILE : n0(r.ldays) > 0 ? hrs(r.ot) : NOT_IN, showWas.labor && !noOt ? (n0(r.pldays) > 0 ? hrs(r.pot) : NOT_IN) : null) : "") + "</tr>";

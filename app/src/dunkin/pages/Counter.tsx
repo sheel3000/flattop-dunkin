@@ -4,7 +4,11 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card, Tag, Tile, Tiles, type Why } from "@/components/kit";
-import { H, S, agg, cents, count, md, mdY, money, num, set, useAsk, useS, wd } from "@/dunkin/core";
+import { H, S, agg, cents, count, md, mdY, money, num, set, useAsk, useS, wd, type View } from "@/dunkin/core";
+import { PeriodHours } from "@/dunkin/PeriodMore";
+import { total, usePeriodData } from "@/dunkin/periodData";
+import { OFF } from "@/dunkin/pages/Months";
+import type { GM } from "@/dunkin/pages/OrderMonths";
 import { None, Note, Oops, Ranked, Stats, Wait } from "@/dunkin/parts";
 import { DayLine, Hours, OrderTypes, Paid, Sold, clock, share } from "@/dunkin/oracle";
 
@@ -26,7 +30,24 @@ export function counterOf(d: On | null) {
   return { types, parts, tenders, jobs, groups, items, Q, fig, net, checks, disc, any: !!(types.length || parts.length || tenders.length || jobs.length || groups.length || Q.some((x) => Number(x.net) || Number(x.checks))) };
 }
 
-export function CounterPage() {
+/** A month at the counter: Oracle keeps how orders came in and how they were paid by month. The rest of its day cards exist for one day only, and the page says so */
+function CounterMonth({ v }: { v: View }) {
+  const p = v.from.slice(0, 7), to = useAsk<GM>("dunkin_orc_group_months", { p_kind: "order_type" }), pay = useAsk<GM>("dunkin_orc_group_months", to.d || to.err ? { p_kind: "tender" } : null), { d: P } = usePeriodData(v), T = P ? total(P, H.stores.map((s) => s.code)) : null;
+  if (!to.d) return to.err ? <Oops t="Oracle's months couldn't be read just now" again={to.again} /> : <><Wait h={90} /><Wait h={300} /></>;
+  const types = (to.d.rows || []).filter((r) => r[0] === p).map((r) => ({ name: String(r[1]), net: Number(r[3]) || 0, checks: Number(r[4]) || 0, avg_check: r[5] == null ? null : Number(r[5]) })).filter((x) => x.net || x.checks).sort((a, b) => b.net - a.net), tenders = (pay.d?.rows || []).filter((r) => r[0] === p).map((r) => ({ name: String(r[1]), amount: Number(r[2]) || 0, count: Number(r[3]) || 0 })).filter((x) => x.amount || x.count).sort((a, b) => b.amount - a.amount), sum = (to.d.totals || []).find((r) => r[0] === p), net = sum ? Number(sum[1]) : null, tx = sum ? Number(sum[2]) : null, months = (to.d.periods || []).slice().sort(), last = months[months.length - 1];
+  const read: Why[] = [["Read", "Oracle's own totals for " + v.label + ", all stores together" + (to.d.read_at ? ", read at " + clock(to.d.read_at) : "") + "."]], odd = OFF.includes(p), tag = <>{odd ? <Tag>In question</Tag> : null}<Tag icon="calendar">Whole month, from Oracle</Tag></>, left = new Map<string, string>(((pay.d as any)?.left_out || []).map((x: [string, string]) => [x[0], x[1]]));
+  if (!types.length) return <Card title={"The counter, " + v.label}><None icon="clock" t="Not on file for this month" s={months.length ? "Oracle's months go from " + md(months[0] + "-01").split(" ")[0] + " " + months[0].slice(0, 4) + " to " + md(last + "-01").split(" ")[0] + " " + last.slice(0, 4) + "." : undefined} /></Card>;
+  return <>
+    <Note about="this month" more={["Oracle's monthly totals, all stores together" + (S.scope.type === "all" ? "." : ", so they don't follow the state picked."), ["Kept for one day only", "Sales every 15 minutes, discounts and voids by name, what sold by group and top sellers: Oracle gives those cards one business day at a time. Pick a day to see them."], odd && ["In question", "Oracle's totals for " + v.label + " run high against Crunchtime's, so read them with care."]]}><b className="font-medium text-foreground">{v.label}</b>{S.scope.type === "all" ? "" : ", all stores together"}</Note>
+    <Stats items={[["Net sales", net == null ? "Not in yet" : money(net), "From Oracle"], ["Checks", tx == null ? "Not in yet" : num(tx)], ["Average check", net != null && tx ? cents(net / tx) : "Not in yet"], ["Labor of net sales", T?.pct == null ? "Not in yet" : T.pct.toFixed(1) + "%", "From Crunchtime"]]} />
+    <OrderTypes types={types} title="How orders came in" tags={tag} read={read} />
+    {tenders.length ? <Paid tenders={tenders} total={tenders.reduce((t, x) => t + x.amount, 0)} count={tenders.reduce((t, x) => t + x.count, 0)} title="How it was paid" tags={tag} read={read} /> : pay.d ? <Card title="How it was paid"><None icon="clock" t={"Not shown for " + v.label} s={left.get(p) ? "Oracle's payments for this month don't agree with its sales." : "Payments aren't on file for this month."} /></Card> : <Wait h={300} />}
+    <PeriodHours v={v} codes={null} />
+    <Card title="Every 15 minutes, discounts, voids and what sold" tags={<Tag icon="calendar">One day at a time</Tag>}><None icon="calendar" t="Oracle keeps these for one day, not a month" s="Pick a day at the top, or open the latest one." /><Button variant="outline" size="sm" className="mb-3 self-center" onClick={() => set({ day: v.last })}>Open {wd(v.last, "long")}, {md(v.last)}</Button></Card>
+  </>;
+}
+export const CounterPage = ({ v }: { v: View }) => (v.k === "month" ? <CounterMonth v={v} /> : <CounterDay />);
+function CounterDay() {
   // the day picked at the top; or, for a day Oracle has closed that the picker can't reach yet (Crunchtime's sales for it aren't in), that day until the picker moves
   useS(); const [own, setOwn] = React.useState<{ day: string; from: string } | null>(null), day = own && own.from === S.day ? own.day : S.day, q = useAsk<On>("dunkin_orc_on", day ? { p_day: day } : null), d = q.d;
   const goTo = (x: string) => { if (H.all.includes(x)) { setOwn(null); set({ day: x }); } else setOwn({ day: x, from: S.day }); };

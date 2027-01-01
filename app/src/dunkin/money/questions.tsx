@@ -7,26 +7,28 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, Chip, Chips, Drawer, Fold, Insight, Tag, type Why } from "@/components/kit";
+import { Card, Chip, Chips, Drawer, Fold, Insight, Seg, Tag, type Why } from "@/components/kit";
 import { BLUE } from "@/lib/palette";
 import { k } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { H, cents, db, go, money, p1, reread, useAsk } from "@/dunkin/core";
+import { H, cents, db, go, money, p1, reload, reread, useAsk } from "@/dunkin/core";
 import { Meter, None, Oops, Wait } from "@/dunkin/parts";
-import { HOURS, KIND, LOOKS, STATES, evidence, lent, order, plain, type HoursKind, type Lent, type Q, type QList, type QState, type Sign } from "@/dunkin/questions";
+import { HOURS, KIND, LOOKS, STATES, evidence, lent, order, paidAnswer, plain, typedOnly, type HoursKind, type PaidPick, type Lent, type Q, type QList, type QState, type Sign } from "@/dunkin/questions";
 import { city, nm } from "@/dunkin/money/parts";
 
 const day = (t: string | null) => (t ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" }) : ""), full = (c: string) => nm(c) + (city(c) ? ", " + city(c) : ""), PALE = "color-mix(in srgb, " + BLUE + " 38%, transparent)";
 /** Every question, once a visit. wait: hold the read until something else has answered */
 export const useQuestions = (wait = false) => useAsk<QList>("dunkin_questions", wait ? null : { p_what: "list" });
-const WHY: Record<string, string> = { question: "Type a question of 5 letters or more, 300 at most.", why: "That is too long. 400 letters at most.", who: "That is too long. 120 letters at most.", answer: "Type an answer first, 2,000 letters at most.", stores: "One of those stores isn't on file.", hours: "Hours can only be kept on a labor question about one store.", hours_kind: "Say whose hours they are.", changed: "Someone else just changed this question. Close it and open it again to see theirs.", gone: "That question isn't on file." };
+const WHY: Record<string, string> = { question: "Type a question of 5 letters or more, 300 at most.", why: "That is too long. 400 letters at most.", who: "That is too long. 120 letters at most.", answer: "Type an answer first, 2,000 letters at most.", stores: "One of those stores isn't on file.", hours: "Hours can only be kept on a labor question about one store.", hours_kind: "Say whose hours they are.", changed: "Someone else just changed this question. Close it and open it again to see theirs.", gone: "That question isn't on file.", paid: "Say paid or not paid for each store." };
 /** Saves, then reads the list and the count again. The words to show when it didn't work, or nothing */
 async function save(p: Record<string, unknown>, q?: Q): Promise<string> {
   try {
     const { data, error } = await db.rpc("dunkin_question_save", { p: q ? { ...p, seen: q.updated } : p, p_id: q ? q.id : null }), d = data as { saved?: boolean; why?: string; most?: number } | null;
     if (error || !d) return "It didn't save. Try again in a minute.";
-    if (!d.saved) { if (d.why === "changed") reread("dunkin_questions"); return d.why === "hours_over" ? "This store has only about " + d.most + " hours a week on file." : WHY[d.why || ""] || "It didn't save. Check what you typed."; }
-    reread("dunkin_questions"); return "";
+    if (!d.saved) { if (d.why === "changed") reread("dunkin_questions"); return d.why === "hours_over" ? "This store has only about " + d.most + " hours a week of labor." : WHY[d.why || ""] || "It didn't save. Check what you typed."; }
+    // a change in what payroll said moves labor on every page, so everything is read again
+    if (q?.clock && (p.paid !== undefined || (q.paid && (p.state !== undefined || p.away !== undefined)))) setTimeout(reload, 0); else reread("dunkin_questions");
+    return "";
   } catch { return "It didn't save. Check your connection."; }
 }
 const myName = { get: () => { try { return localStorage.getItem("ft-name") || ""; } catch { return ""; } }, set: (t: string) => { try { localStorage.setItem("ft-name", t); } catch { /* only this time */ } } };
@@ -50,7 +52,7 @@ type Want = { q?: Q; /** what a new one starts with */ start?: { kind?: string; 
 /** One question: read it, answer it, edit it. With no question it is a new one */
 function Panel({ want, d, close }: { want: Want; d: QList; close: () => void }) {
   const q = want.q ? d.rows.find((x) => x.id === want.q!.id) || want.q : undefined, [mode, setMode] = React.useState<"read" | "edit" | "answer">(want.mode || (q ? "read" : "edit")), [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(""), [name, setName] = React.useState(myName.get);
-  const [f, setF] = React.useState({ question: q?.question || "", why: q?.why || "", who: q?.who || "", kind: q?.kind || want.start?.kind || "other", stores: q?.stores || want.start?.stores || [] }), [a, setA] = React.useState({ answer: q?.answer || "", hours: q?.hours ? String(q.hours) : "", kind: (q?.hours_kind || "manager") as HoursKind });
+  const [f, setF] = React.useState({ question: q?.question || "", why: q?.why || "", who: q?.who || "", kind: q?.kind || want.start?.kind || "other", stores: q?.stores || want.start?.stores || [] }), [pick, setPick] = React.useState<Record<string, PaidPick>>(() => Object.fromEntries((q?.stores || []).map((c) => [c, q?.paid?.[c] === "paid" ? "Paid" : q?.paid?.[c] === "not_paid" ? "Not paid" : "Don't know"]))), [a, setA] = React.useState({ answer: q?.clock ? typedOnly(q.answer || "") : q?.answer || "", hours: q?.hours ? String(q.hours) : "", kind: (q?.hours_kind || "manager") as HoursKind });
   const run = async (p: Record<string, unknown>, then?: () => void) => { setBusy(true); setErr(""); const n = name.trim(); myName.set(n); const t = await save(n ? { ...p, name: n } : p, q); setBusy(false); if (t) setErr(t); else (then || close)(); };
   const canHours = !!q && q.kind === "labor" && q.stores.length === 1, hrs = parseFloat(a.hours), one = q?.stores.length === 1 ? q.stores[0] : "", others = q ? d.rows.filter((x) => x.id !== q.id) : [], see = canHours && hrs > 0 ? lent(one, others.concat({ ...q!, state: "answered", away: false, hours: hrs, hours_kind: a.kind }), d.labor[one]) : null;
   const Name = <Field l="Your name, shown next to it"><Line v={name} on={setName} max={60} hint="Optional" /></Field>;
@@ -62,22 +64,22 @@ function Panel({ want, d, close }: { want: Want; d: QList; close: () => void }) 
     <Field l="Who could answer"><Line v={f.who} on={(who) => setF({ ...f, who })} max={120} hint="Optional" /></Field>{Name}<Bad t={err} /></Drawer>;
   if (!q) return null;
   const Head = <div><p className="text-[14px] text-muted-foreground">{KIND[q.kind]}</p><p className="text-[17px] font-medium leading-snug text-foreground">{q.question}</p></div>;
-  if (mode === "answer") return <Drawer open wide onClose={close} title="The answer" sub={q.stores.length === 1 ? full(one) : undefined} foot={<><Button variant="outline" onClick={() => { setMode("read"); setErr(""); }}>Cancel</Button><Button disabled={busy || (!a.answer.trim() && !(canHours && hrs > 0))} onClick={() => run({ answer: a.answer, state: "answered", ...(canHours ? (hrs > 0 ? { hours: hrs, hours_kind: a.kind } : { hours: null }) : {}) }, () => setMode("read"))}>{busy ? "Saving" : "Save the answer"}</Button></>}>
-    {Head}<Field l="What they said"><Text v={a.answer} on={(answer) => setA({ ...a, answer })} max={2000} rows={4} /></Field>
+  if (mode === "answer") return <Drawer open wide onClose={close} title="The answer" sub={q.stores.length === 1 ? full(one) : undefined} foot={<><Button variant="outline" onClick={() => { setMode("read"); setErr(""); }}>Cancel</Button><Button disabled={busy || (!a.answer.trim() && !(canHours && hrs > 0) && !(q.clock && Object.values(pick).some((v) => v !== "Don't know")))} onClick={() => run({ state: "answered", ...(q.clock ? paidAnswer(a.answer, pick, nm) : { answer: a.answer }), ...(canHours ? (hrs > 0 ? { hours: hrs, hours_kind: a.kind } : { hours: null }) : {}) }, () => setMode("read"))}>{busy ? "Saving" : "Save the answer"}</Button></>}>
+    {Head}{q.clock ? <div className="flex flex-col gap-3 rounded-xl bg-fu-track p-3.5">{q.stores.map((c) => <div key={c} role="group" aria-label={"Are these hours paid at " + nm(c)}><p className="mb-1.5 text-[14px] text-muted-foreground">{nm(c)}</p><Seg o={["Don't know", "Paid", "Not paid"]} v={pick[c]} on={(v) => setPick({ ...pick, [c]: v as PaidPick })} /></div>)}<p className="text-[14px] leading-snug text-fu-body">Paid: the cost goes back into that store's labor on every page. Not paid: it stays out, and the tag says confirmed.</p></div> : null}<Field l="What they said"><Text v={a.answer} on={(answer) => setA({ ...a, answer })} max={2000} rows={4} /></Field>
     {canHours ? <div className="flex flex-col gap-3 rounded-xl bg-fu-track p-3.5"><Field l="Hours a week that belong to other stores"><Line num v={a.hours} on={(hours) => setA({ ...a, hours })} max={5} hint="Leave empty if none" /></Field>
       {hrs > 0 ? <><Chips label="Whose hours" o={Object.values(HOURS)} v={HOURS[a.kind]} on={(t) => setA({ ...a, kind: (Object.keys(HOURS) as HoursKind[]).find((x) => HOURS[x] === t)! })} />{see ? <p role="status" className="text-[14px] leading-snug text-fu-body">At this store's average of {cents(see.pay)} an hour, that is {money(see.day)} a day.{see.over != null ? (see.all ? " It covers all of the " + money(see.over) + " over usual." : " " + money(see.left) + " of the " + money(see.over) + " over usual would be left.") : ""}</p> : null}</> : null}</div> : null}{Name}<Bad t={err} /></Drawer>;
   return <Drawer open wide onClose={close} title={q.stores.length === 1 ? nm(one) : q.stores.length ? q.stores.length + " stores" : "All stores"} sub={q.stores.length === 1 ? city(one) : undefined} foot={q.away ? <Button disabled={busy} onClick={() => run({ away: false })}>Bring it back</Button> : <>
       <Button variant="ghost" className="mr-auto px-3" disabled={busy} onClick={() => run({ away: true })}>Put away</Button>{q.state === "open" ? <Button variant="outline" disabled={busy} onClick={() => run({ state: "asked" })}>Mark asked</Button> : <Button variant="outline" disabled={busy} onClick={() => run({ state: "open" }, () => undefined)}>Reopen</Button>}<Button disabled={busy} onClick={() => setMode("answer")}>{q.state === "answered" ? "Change it" : "Answer"}</Button></>}>
     {Head}<div className="flex flex-wrap items-center gap-1.5"><StateTag q={q} />{q.asked && q.state === "asked" ? <span className="text-[14px] text-muted-foreground">since {day(q.asked)}</span> : null}{q.away ? <Tag>Put away</Tag> : null}</div>
     {q.answer || q.hours ? <div className="rounded-xl bg-fu-track px-3.5 py-3"><p className="text-[14px] text-muted-foreground">{q.state === "answered" ? "The answer" : "The answer before it was reopened"}</p>{q.answer ? <p className="whitespace-pre-line text-[15px] leading-snug text-foreground [overflow-wrap:anywhere]">{q.answer}</p> : null}{q.hours ? <p className="mt-1 text-[15px] leading-snug text-foreground">{q.hours} hours a week belong to other stores. {HOURS[q.hours_kind!]}.</p> : null}<p className="mt-1 text-[14px] text-muted-foreground">Typed by {q.by}, {day(q.answered)}</p></div> : null}
-    {q.number ? <Said l="On file right now">{q.number}</Said> : null}{q.why ? <Said l="Why it matters">{q.why}</Said> : null}{q.who ? <Said l="Who could answer">{q.who}</Said> : null}
+    {q.number ? <Said l="On file right now">{q.number}</Said> : null}{q.clock ? <Button size="sm" variant="outline" className="self-start" onClick={() => { close(); go("money", "labor"); }}>See what was taken out</Button> : null}{q.why ? <Said l="Why it matters">{q.why}</Said> : null}{q.who ? <Said l="Who could answer">{q.who}</Said> : null}
     {q.stores.length > 1 ? <Said l="Stores"><span className="mt-1 flex flex-wrap gap-1.5">{q.stores.map((c) => <button key={c} type="button" onClick={() => go("store", c)} className="h-9 rounded-full border border-input bg-card px-3 text-[14px] text-fu-body hover:bg-accent">{nm(c)}</button>)}</span></Said> : null}
     <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setMode("edit")}>Edit the question</Button>{one ? <Button size="sm" variant="outline" onClick={() => go("store", one)}>Open store</Button> : null}</div>
     <Bad t={err} /><Fold l="What has changed" n={q.log.length}><ul className="flex flex-col gap-1.5 text-[14px] leading-snug text-fu-body">{q.log.map(([at, by, what, had], i) => <li key={i}>{what}, {day(at)}, by {by}{had ? <span className="block text-muted-foreground [overflow-wrap:anywhere]">It said: {had}</span> : null}</li>)}</ul></Fold></Drawer>;
 }
 const StateTag = ({ q }: { q: Q }) => <Tag icon={q.state === "answered" ? "check" : q.state === "asked" ? "clock" : undefined}>{STATES[q.state]}</Tag>;
 /** Opens the panel from any of the lists */
-function usePanel(d: QList | null): [(w: Want) => void, React.ReactNode] { const [w, setW] = React.useState<Want | null>(null), n = React.useRef(0); return [(x) => { n.current++; setW(x); }, w && d ? <Panel key={n.current} want={w} d={d} close={() => setW(null)} /> : null]; }
+export function usePanel(d: QList | null): [(w: Want) => void, React.ReactNode] { const [w, setW] = React.useState<Want | null>(null), n = React.useRef(0); return [(x) => { n.current++; setW(x); }, w && d ? <Panel key={n.current} want={w} d={d} close={() => setW(null)} /> : null]; }
 
 // ---- rows: a question once, and under it each store it was asked about
 const short = (q: Q) => (q.usd ? k(q.usd) + " a year" + (q.kind === "labor" ? " over usual" : q.kind === "broke" ? " of sales" : "") : q.number || "");

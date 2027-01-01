@@ -11,6 +11,7 @@ import { HourHeat, type DayHours } from "@/dunkin/heat";
 import { LaborTime } from "@/dunkin/LaborTime";
 import { Held, PeriodTags, barL, barL2, barName, byOf, countRuns, heldWhy, openBar, pctOf, per, ptsOf, scopedOf, type By, type Runs } from "@/dunkin/between";
 import { weekStart } from "@/dunkin/period";
+import { ClockTag } from "@/dunkin/clock";
 
 const TABS = [{ k: "week", l: "Overview" }, { k: "overtime", l: "Overtime" }, { k: "hours", l: "Busy hours" }];
 const MINE: Why[] = ["Read from Crunchtime.", ["No names", "Store totals only. No names or employee numbers are kept."], ["Not judged", "No labor targets are set, so nothing here is red or green."]];
@@ -74,7 +75,7 @@ function Overtime({ p }: { p: View }) {
   return <>
     <Tags><PeriodTags p={p} missing={d.missing}><Since d={d} p={p} />{off.length ? <Tag>{names(d.ot_states)} only</Tag> : null}</PeriodTags><Info t="overtime on file" className="-my-1" b={[why, heldWhy(p, SAME), "No names are kept."]} /></Tags>
     <Stats items={[["Overtime hours", hrs(ot), <Held key="a" p={p} prev={a && pctOf(a[3], a[4])} year={y && pctOf(y[3], y[4])} />], ["Stores with overtime", L.length + " of " + R.length, "with any in " + (p.k === "day" ? "the day" : "these days")], ["Share of all hours", p1(share), <Held key="c" p={p} pts prev={a && ptsOf(per(a[3], a[1]), per(a[4], a[2]))} year={y && ptsOf(per(y[3], y[1]), per(y[4], y[2]))} />], ["A store a day", hrs(ot / Math.max(1, add(R, 1))), "hours, " + count(R.length, "store")]]} />
-    <Card title="Overtime by store" sub={"Hours each " + box + ", most first"} info={["Overtime hours for each store, " + p.label + ". A darker box is more hours; an empty box is none. Tap a store to open it.", ["Hours, not pay", "Crunchtime gives overtime in hours for each store and day. Overtime pay isn't split out from labor dollars, so it isn't shown."], box === "day" ? "" : "A " + box + " cut by the start or the end of the days picked counts only the days inside.", "Shown, not judged. No names are kept."]}>{L.length ? <WeekRows cols={cols.map((c) => (box === "day" ? wd(c) : box === "week" ? md(c < p.from ? p.from : c) : barL("month", c, p)))} fmt={hrs} rows={L.map((r) => ({ k: r[0], name: H.by[r[0]]?.short || r[0], sub: H.by[r[0]] ? where(H.by[r[0]]) : undefined, t: hrs(r[3]) + " h", v: cols.map((c) => cell[r[0]]?.[c] || 0), run: () => set({ peek: r[0] }) }))} /> : <None t="No overtime hours on file for these days" />}</Card>
+    <Card title="Overtime by store" sub={"Hours each " + box + ", most first"} info={["Overtime hours for each store, " + p.label + ". A darker box is more hours; an empty box is none. Tap a store to open it.", ["Hours, not pay", "Crunchtime gives overtime in hours for each store and day. Overtime pay isn't split out from labor dollars, so it isn't shown."], box === "day" ? "" : "A " + box + " cut by the start or the end of the days picked counts only the days inside.", "Shown, not judged. No names are kept."]}>{L.length ? <WeekRows cols={cols.map((c) => (box === "day" ? wd(c) : box === "week" ? md(c < p.from ? p.from : c) : barL("month", c, p)))} fmt={hrs} rows={L.map((r) => ({ k: r[0], name: H.by[r[0]]?.short || r[0], sub: H.by[r[0]] ? where(H.by[r[0]]) + (H.adjusted.has(r[0]) ? ". Clock left out" : "") : undefined, t: hrs(r[3]) + " h", v: cols.map((c) => cell[r[0]]?.[c] || 0), run: () => set({ peek: r[0] }) }))} /> : <None t="No overtime hours on file for these days" />}</Card>
     {B.length > 1 ? <Card title={"Overtime hours by " + by} sub={"Tap a bar to go into that " + by} info={["Every " + by + " in " + p.label + "."]}><Columns height={innerWidth < 640 ? 190 : 220} name="Overtime hours" fmt={(v) => num(v) + " h"} onSel={(i) => openBar(by, B[i][0])} data={B.map((b) => ({ l: barL(by, b[0], p), l2: barL2(by, b[0]), t: barName(by, b[0], p), v: perBar(b[0]), f: hrs(perBar(b[0])) + " h" }))} /></Card> : null}
   </>;
 }
@@ -95,6 +96,6 @@ function BusyHours({ p }: { p: View }) {
 }
 export function Labor() {
   useS(); const p = usePeriod(), cur = S.sub === "overtime" || S.sub === "hours" ? S.sub : "week", key = p.from + p.to;
-  return <Page title="Labor" info={MINE} sub={(S.scope.type === "all" ? "" : scopeLabel() + ". ") + (p.k === "day" ? wd(p.to, "long") + ", " + mdY(p.to) : p.label)} tabs={<SubTabs page="labor" cur={cur} tabs={TABS} />}>{cur === "overtime" ? <Overtime key={key} p={p} /> : cur === "hours" ? <BusyHours key={key} p={p} /> : <Week p={p} />}</Page>;
+  return <Page title="Labor" info={MINE} tags={cur === "hours" ? undefined : <ClockTag />} sub={(S.scope.type === "all" ? "" : scopeLabel() + ". ") + (p.k === "day" ? wd(p.to, "long") + ", " + mdY(p.to) : p.label)} tabs={<SubTabs page="labor" cur={cur} tabs={TABS} />}>{cur === "overtime" ? <Overtime key={key} p={p} /> : cur === "hours" ? <BusyHours key={key} p={p} /> : <Week p={p} />}</Page>;
 }
 

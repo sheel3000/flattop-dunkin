@@ -2,21 +2,23 @@
 // orders in DonutOrders.tsx. Every tab follows the day, week, month or range picked; what can't says "By week", "By month" or "Latest".
 import * as React from "react";
 import { Heat, Trend } from "@/components/charts";
-import { Card, Info, Key, Page, Pager, Seg, SubTabs, Tag, Tile, Tiles, type Why } from "@/components/kit";
+import { Card, Info, Insight, Key, Page, Pager, Seg, SubTabs, Tag, Tile, Tiles, type Why } from "@/components/kit";
 import { BLUE, PINK } from "@/lib/palette";
-import { H, S, count, fmtD, md, mdY, money, num, set, useAsk, usePeriod, useS, wd, where, street, type View } from "@/dunkin/core";
+import { H, S, count, fmtD, go, md, mdY, money, num, set, useAsk, usePeriod, useS, wd, where, street, type View } from "@/dunkin/core";
 import { Find, None, Pending, Shade, SortTable, Stats, Wait, shade, type TC } from "@/dunkin/parts";
 import { Pairs, REST, SOFT, Stack, Strip, TableCard, Tags } from "@/dunkin/parts2";
 import { Fixed, Held, PeriodTags, barL, barName, byOf, datesOf, heldWhy, openBar, per, ptsOf, runs, type Runs } from "@/dunkin/between";
 import { MoneyBack } from "@/dunkin/pages/MoneyBack";
 import { DonutOrders } from "@/dunkin/pages/DonutOrders";
+import { DonutCount } from "@/dunkin/pages/DonutCount";
+import { DonutPilot } from "@/dunkin/pages/DonutPilot";
 import { Billed, ByStore, PiecePrices, Products } from "@/dunkin/pages/DonutsPeriod";
 
 export type StoreD = { code: string; name: string | null; days?: { day: string; total: number; units: number; store_changes: number | null }[]; products?: { name: string; category: string | null; units: number; total: number; price: number | null }[]; invoices?: { invoice_date: string; total: number }[]; fees?: { name: string; total: number }[] };
 const SUB = "Orders from the central kitchen";
 /** What is behind the page's "i" on every tab: where it comes from */
 const ABOUT = (): Why[] => ["Supplyit is where the stores order donuts from the central kitchen; National DCP is for everything else.", S.scope.type === "all" ? "" : "All stores on Supplyit together: they are all in Illinois.", "Nothing is judged."];
-const TABS = [{ k: "", l: "Overview" }, { k: "orders", l: "Orders" }, { k: "day", l: "Overview" }, { k: "stores", l: "Stores" }, { k: "rung", l: "Delivered and rung up" }, { k: "products", l: "Products and fees" }, { k: "prices", l: "Prices" }, { k: "back", l: "Money back" }];
+const TABS = [{ k: "", l: "Overview" }, { k: "orders", l: "Orders" }, { k: "day", l: "Overview" }, { k: "stores", l: "Stores" }, { k: "rung", l: "Delivered and rung up" }, { k: "count", l: "Count the case" }, { k: "pilot", l: "Pilot" }, { k: "products", l: "Products and fees" }, { k: "prices", l: "Prices" }, { k: "back", l: "Money back" }];
 export const dname = (s: { code: string; name: string | null }) => (H.by[s.code] ? H.by[s.code].short : street(s.name || s.code));
 /** A price for one piece: cents matter here, so up to four places */
 export const each = (v: number | null | undefined) => (v == null ? "Not in" : "$" + (Math.abs(v) < 1 ? String(Math.round(v * 10000) / 10000).padEnd(4, "0") : v.toFixed(2)));
@@ -122,8 +124,13 @@ function PricesByMonth() {
   return <TableCard title="Price for one piece, by month" sub={monYs(M[0].month.slice(0, 7)) + " to " + monYs(M[M.length - 1].month.slice(0, 7))} tags={<Fixed t="By month" />} right={pages > 1 ? <Pager at={pg} of={pages} what="stretch of months" on={(n) => setPg(Math.max(0, Math.min(pages - 1, pg + n)))} /> : null} info={["Every month on file, whatever days are picked. Use the arrows to go back.", "A dash means it wasn't billed that month. Two prices mean stores were charged differently, or it changed partway.", "Shown, not judged."]} tools={<Find v={find} on={setFind} t="Find a product" />}>
     <SortTable key={t + pg} rows={list} cols={cols} id={(r) => r.name} name={(r) => r.name} sub={(r) => r.category || ""} nameL="Product" first="name" show={12} word="products" /></TableCard>;
 }
+/** Count the case and the pilot keep their own days, so they don't ask the top bar for any */
 export function Donuts() {
+  useS(); const own = S.sub === "count" || S.sub === "pilot" ? S.sub : ""; if (!own) return <ByPeriod />;
+  return <Page title="Donuts" sub={own === "count" ? "What is in the case, morning and close" : "Counts, what sells by kind, and the pilot"} tabs={<SubTabs page="donuts" tabs={TABS} cur={own} />}>{own === "count" ? <DonutCount /> : <DonutPilot />}</Page>;
+}
+function ByPeriod() {
   useS(); const p = usePeriod(), sub = TABS.some((t) => t.k === S.sub) ? S.sub : "", tabs = <SubTabs page="donuts" tabs={TABS} cur={sub} />, key = p.from + p.to, tag = S.scope.type === "all" ? null : <Tags><Tag icon="store">All stores together</Tag></Tags>, head = { title: "Donuts", sub: (sub === "orders" ? "" : SUB + ", ") + (p.k === "day" ? wd(p.to, "long") + ", " + mdY(p.to) : p.label), tabs };
   if (sub === "orders") return <Page {...head} sub={SUB + ", through Supplyit"} info={["What each store ordered, what was changed and what came, from Supplyit. Nothing can be ordered or changed here.", "Nothing is judged."]}><DonutOrders /></Page>;
-  return <Page {...head} info={ABOUT()} tags={tag}>{sub === "rung" ? <SellThrough key={key} p={p} /> : sub === "back" ? <MoneyBack p={p} /> : sub === "prices" ? <><PiecePrices key={key} p={p} /><PricesByMonth /></> : sub === "stores" ? <ByStore key={key} p={p} /> : sub === "products" ? <Products key={key} p={p} /> : <Billed key={key} p={p} />}</Page>;
+  return <Page {...head} info={ABOUT()} tags={tag}>{sub === "rung" ? <><Card className="py-1 sm:py-1.5"><Insight icon="calendar-check" t="Count what's left" sub="What is really on the shelf at close" onClick={() => go("donuts", "count")} /></Card><SellThrough key={key} p={p} /></> : sub === "back" ? <MoneyBack p={p} /> : sub === "prices" ? <><PiecePrices key={key} p={p} /><PricesByMonth /></> : sub === "stores" ? <ByStore key={key} p={p} /> : sub === "products" ? <Products key={key} p={p} /> : <Billed key={key} p={p} />}</Page>;
 }

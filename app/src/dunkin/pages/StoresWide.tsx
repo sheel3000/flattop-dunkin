@@ -14,18 +14,21 @@ import { cn } from "@/lib/utils";
 import { H, S, STATE, cents, chg, fmtD, hrs, ids, md, money, num, p1, set, useAsk, useS, wd, where } from "@/dunkin/core";
 import { BOOK } from "@/dunkin/worth";
 import { read as readMonths, type SM } from "@/dunkin/pages/Months";
+import { Part, prevWord, rowOf, why } from "@/dunkin/PeriodCards";
+import { hasOtIn, total, type PData } from "@/dunkin/periodData";
+import type { View } from "@/dunkin/core";
 
 type Span = { from: string; to: string };
-type Periods = { d28?: Span; d7?: Span; year?: Span; prior7?: Span; cash?: Span; donuts?: Span; month?: { month: string; through: string | null; stores: number }; oracle_month?: string | null; oracle_stores?: number | null; voids?: Span };
+type Periods = { /** set (and empty) when the days picked aren't one day: every column but the monthly ones stands on them, so only those say their period */ label?: string; d28?: Span; d7?: Span; year?: Span; prior7?: Span; cash?: Span; donuts?: Span; month?: { month: string; through: string | null; stores: number }; oracle_month?: string | null; oracle_stores?: number | null; voids?: Span };
 export type Wide = { allowed?: boolean; day?: string | null; periods?: Periods; columns?: string[]; rows?: any[][]; middle?: any[]; notes?: { overtime?: { none_on_file?: string[]; on_file?: string[] } } };
 
 const mon = (p?: string | null) => (p ? fmtD(p.slice(0, 7) + "-01", { month: "short" }) : ""), monY = (p?: string | null) => (p ? fmtD(p.slice(0, 7) + "-01", { month: "long", year: "numeric" }) : "");
 const dY = (d: string) => fmtD(d, { month: "short", day: "numeric", year: "numeric" }), list = (a: string[]) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1), pct = (v: number) => p1(v), shortOver = (v: number) => (Math.abs(v) < 0.5 ? "Even" : money(Math.abs(v)) + (v < 0 ? " short" : " over"));
 type Col = { k: string; g: string; l: string; /** a shorter heading for a phone */ s?: string; /** the period, said in the heading */ p: (P: Periods) => string; fmt: (v: number) => string; /** what the number is, for the Columns list */ what: string };
-const D28 = () => "28 days", D7 = () => "7 days", FM = (P: Periods) => mon(P.month?.month), OM = (P: Periods) => mon(P.oracle_month);
+const D28 = (P: Periods) => P.label ?? "28 days", D7 = () => "7 days", FM = (P: Periods) => P.label ?? mon(P.month?.month), OM = (P: Periods) => mon(P.oracle_month);
 /** Every column the function gives that the table may show, in the order it reads across. The two donut columns that need the registers' item lines are left out: the Donuts page has them */
-const COLS: Col[] = [
+const COLS0: Col[] = [
   { k: "net_28", g: "Sales", l: "Net sales", p: D28, fmt: money, what: "Net sales in the 28 days ending on the day picked" },
   { k: "net_vs_year_pct", g: "Sales", l: "On a year ago", s: "On a year ago", p: D28, fmt: chg, what: "Sales against the same weekdays a year ago, only days both years have" },
   { k: "checks_28", g: "Sales", l: "Checks", p: D28, fmt: num, what: "The registers' own count of checks" },
@@ -42,7 +45,7 @@ const COLS: Col[] = [
   { k: "bills_pct", g: "Food cost", l: "All bills", p: FM, fmt: pct, what: "Every vendor bill dated in the month, as a share of its net sales" },
   { k: "donuts_delivered_7", g: "Donuts", l: "Donuts delivered", s: "Donuts", p: D7, fmt: num, what: "Pieces the donut kitchen billed. Munchkins are not counted" },
   { k: "cash_over_short", g: "Cash", l: "Over or short", p: D28, fmt: shortOver, what: "Cash over or short, on days a deposit was keyed" },
-  { k: "cash_days_keyed", g: "Cash", l: "Days a deposit was keyed", s: "Days keyed", p: () => "of 28", fmt: num, what: "How many of the 28 days had a deposit keyed" },
+  { k: "cash_days_keyed", g: "Cash", l: "Days a deposit was keyed", s: "Days keyed", p: (P) => P.label ?? "of 28", fmt: num, what: "How many of the days had a deposit keyed" },
   { k: "share_drive_thru", g: "How people order", l: "Drive-thru", p: OM, fmt: pct, what: "Share of the month's net sales rung as drive-thru" },
   { k: "share_mobile", g: "How people order", l: "Mobile", p: OM, fmt: pct, what: "Share rung as a mobile order, picked up inside or at the window" },
   { k: "share_delivery", g: "How people order", l: "Delivery apps", s: "Delivery", p: OM, fmt: pct, what: "Share rung through a delivery app" },
@@ -50,18 +53,29 @@ const COLS: Col[] = [
   { k: "voids_count", g: "Offers and voids", l: "Voids", p: D28, fmt: num, what: "How many voids, as Crunchtime counts them" },
   { k: "voids_amount", g: "Offers and voids", l: "Void dollars", p: D28, fmt: money, what: "Dollars voided in the 28 days" },
 ];
+/** The columns that exist by the month only, from the table's own read */
+const MONTHLY = ["share_drive_thru", "share_mobile", "share_delivery"];
+/** A stretch in the shape the table reads: the same columns, every one over the days picked. Donuts delivered is a 7-day number and is left out */
+function wideOf(v: View, d: PData, m: Wide | null): Wide {
+  const K = ["net_28", "net_vs_year_pct", "net_vs_prior7_pct", "checks_28", "avg_check_28", "labor_pct_28", "sales_per_labor_hour", "hours_28", "ot_hours_28", "pay_per_hour", "food_pct", "food_paper_pct", "bills_pct", "cash_over_short", "cash_days_keyed", "voids_count", "voids_amount"], ix = MONTHLY.map((k) => (m?.columns || []).indexOf(k)), by = new Map((m?.rows || []).map((r) => [String(r[0]), r] as [string, any[]]));
+  const rows = Object.keys(d.stores.cur).map((c) => { const t = total(d, [c])!, r = rowOf(d, c), q = by.get(c); return [c, r.net, r.year, r.prev, r.checks, r.ticket, r.pct, r.perHour, r.hours, hasOtIn(d, c) ? r.ot : null, t?.pay ?? null, t?.foodPct ?? null, t?.bothPct ?? null, t?.billsPct ?? null, t?.cash_days ? t.cash : null, t?.days ? t.cash_days : null, t?.days ? t.void_count : null, t?.days ? t.voids : null, ...ix.map((i) => (q && i >= 0 ? q[i] : null))]; });
+  const C = ["store", ...K, ...MONTHLY], P = m?.periods || {};
+  return { allowed: true, day: v.last, periods: { label: "", oracle_month: P.oracle_month, oracle_stores: P.oracle_stores }, columns: C, rows, middle: C.map((_, i) => (i ? middle(rows.map((r) => r[i]).filter((x) => x != null).map(Number)) : null)) };
+}
 /** The one column that does not come from the table's own read: discounts by store, from Oracle's store months */
 const GK = "offers_pct_of_sales";
-const GROUPS = Array.from(new Set(COLS.map((c) => c.g))), START = ["net_28", "net_vs_year_pct", "checks_28", "avg_check_28", "labor_pct_28", "sales_per_labor_hour", "food_pct", "cash_over_short"], KEY = "ft-stores-cols";
+const COLS = COLS0, GROUPS = Array.from(new Set(COLS.map((c) => c.g))), START = ["net_28", "net_vs_year_pct", "checks_28", "avg_check_28", "labor_pct_28", "sales_per_labor_hour", "food_pct", "cash_over_short"], KEY = "ft-stores-cols";
 const kept = (): string[] => { try { const a = JSON.parse(localStorage.getItem(KEY) || "null"); return Array.isArray(a) && a.length ? a.filter((k) => COLS.some((c) => c.k === k)) : START; } catch { return START; } };
 /** The middle of the numbers on file: half the stores above, half below */
 const middle = (v: number[]) => { if (!v.length) return null; const a = v.slice().sort((x, y) => x - y), m = (a.length - 1) / 2, lo = Math.floor(m), hi = Math.ceil(m); return (a[lo] + a[hi]) / 2; };
 type Row = { code: string; name: string; sub: string; v: Record<string, number | null> };
 
-export function WideTable() {
-  useS(); const q = useAsk<Wide>("dunkin_stores_table", S.day ? { p_day: S.day } : null), d = q.d;
+export function WideTable({ per }: { per?: { v: View; d: PData } }) {
+  useS(); const COLS = React.useMemo(() => (per ? COLS0.filter((c) => c.k !== "net_7" && c.k !== "donuts_delivered_7").map((c) => (c.k === "net_vs_prior7_pct" ? { ...c, l: prevWord(per.v), s: "On before", p: D28, what: "Sales against " + per.v.prev.label + ", only days both have" } : c)) : COLS0), [per]); // eslint-disable-line react-hooks/exhaustive-deps
   const [on, setOn] = React.useState<string[]>(kept), [by, setBy] = React.useState<{ k: string; d: 1 | -1 }>({ k: "net_28", d: -1 }), [pick, setPick] = React.useState(false), [all, setAll] = React.useState(false), [ph, setPh] = React.useState<[string, string]>(["net_28", "labor_pct_28"]);
-  const save = (a: string[]) => { setOn(a); try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* only this visit */ } };
+  // a stretch comes from its own answer; the table's own read is asked only for the columns Oracle has by the month
+  const monthly = MONTHLY.some((k) => on.includes(k) || ph.includes(k)), q = useAsk<Wide>("dunkin_stores_table", S.day && (!per || monthly) ? { p_day: S.day } : null), d = React.useMemo(() => (per ? wideOf(per.v, per.d, q.d) : q.d), [per?.d, q.d]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = (a0: string[]) => { /* a column this view doesn't have stays picked for the day view */ const a = a0 === START ? a0 : a0.concat(on.filter((k) => !a0.includes(k) && !COLS.some((c) => c.k === k))); setOn(a); try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* only this visit */ } };
   // given away, by store: from Oracle's store months (a large answer), asked only while that column is on, and after the table itself has answered
   const wantG = on.includes(GK) || ph.includes(GK), gq = useAsk<SM>("dunkin_orc_store_months", wantG && (q.d || q.err) ? { p_code: null } : null), GR = React.useMemo(() => readMonths(gq.d), [gq.d]);
   if (!d) return q.err ? <Card title="Every store"><None icon="alert" t="The wider table couldn't be read just now" s="Day or week, above, still has sales and labor for every store." again={q.again} /></Card> : <Card><div role="status" aria-label="Loading" className="h-[420px] animate-pulse rounded-lg bg-fu-track-soft" /></Card>;
@@ -70,7 +84,7 @@ export function WideTable() {
   const gMonth = d.day ? GR.periods.filter((x) => x.p <= d.day!.slice(0, 7) && x.disc != null).map((x) => x.p).pop() || "" : "", gOf = (code: string): number | null => { const c = gMonth ? GR.by.get(code)?.get(gMonth) : null; return c && c.disc != null && c.gross != null && c.gross > 0 ? (100 * c.disc) / c.gross : null; }, gStores = gMonth ? [...GR.by.keys()].filter((c) => gOf(c) != null) : [];
   const P = { ...P0, given_month: gMonth } as Periods;
   const every: Row[] = (d.rows || []).filter((r) => view.has(String(r[0]))).map((r) => { const code = String(r[0]), st = H.by[code]; return { code, name: st ? st.short : code, sub: st ? where(st) : "", v: Object.fromEntries(COLS.map((c) => { if (c.k === GK) return [c.k, gOf(code)]; const i = ix.get(c.k), x = i == null ? null : r[i]; return [c.k, x == null ? null : Number(x)]; })) }; });
-  const rows = every.filter((r) => COLS.some((c) => r.v[c.k] != null)), none = every.length - rows.length, has = (k: string) => k === GK || (d.rows || []).some((r) => { const i = ix.get(k); return i != null && r[i] != null; });
+  const rows = every.filter((r) => COLS.some((c) => r.v[c.k] != null)), none = every.length - rows.length, has = (k: string) => k === GK || (!!per && MONTHLY.includes(k)) || (d.rows || []).some((r) => { const i = ix.get(k); return i != null && r[i] != null; });
   const can = COLS.filter((c) => has(c.k)), notIn = COLS.filter((c) => !has(c.k)), cols = can.filter((c) => on.includes(c.k)), shown = cols.length ? cols : can.filter((c) => START.includes(c.k));
   if (!d.day || !rows.length) return <Card title="Every store"><None icon="clock" t="Not in yet" s="Nothing is on file for the stores in view on this day." /></Card>;
   // the middle store: the function's own row for every store; for a state, the middle of the stores in view, worked out the same way
@@ -82,11 +96,14 @@ export function WideTable() {
   const groups = GROUPS.map((g) => ({ g, n: shown.filter((c) => c.g === g).length })).filter((x) => x.n), arrow = (k: string) => (by.k === k ? <Icon name="chevron-down" size={14} className={cn("shrink-0", by.d > 0 && "rotate-180")} /> : null);
   const ot = d.notes?.overtime?.none_on_file || [], st = (a: string[]) => list(a.map((s) => STATE[s] || s));
   const phone = ph.map((k) => can.find((c) => c.k === k) || can[0]), setP = (i: 0 | 1, k: string) => { const n: [string, string] = [ph[0], ph[1]]; n[i] = k; setPh(n); setBy({ k, d: -1 }); };
-  const opt = (i: 0 | 1) => <Select value={phone[i].k} onValueChange={(k) => setP(i, k)}><SelectTrigger aria-label={i ? "Second column" : "First column"} className="min-w-0 flex-1 text-[15px] [&>span]:truncate"><SelectValue>{(phone[i].s || phone[i].l) + ", " + phone[i].p(P)}</SelectValue></SelectTrigger><SelectContent className="max-h-[60vh]">{GROUPS.map((g) => can.some((c) => c.g === g) ? <SelectGroup key={g}><SelectLabel>{g}</SelectLabel>{can.filter((c) => c.g === g).map((c) => <SelectItem key={c.k} value={c.k}>{c.l + ", " + c.p(P)}</SelectItem>)}</SelectGroup> : null)}</SelectContent></Select>;
+  /** a column's own period, after its name */
+  const said = (c: Col) => (c.p(P) ? ", " + c.p(P) : "");
+  const opt = (i: 0 | 1) => <Select value={phone[i].k} onValueChange={(k) => setP(i, k)}><SelectTrigger aria-label={i ? "Second column" : "First column"} className="min-w-0 flex-1 text-[15px] [&>span]:truncate"><SelectValue>{(phone[i].s || phone[i].l) + said(phone[i])}</SelectValue></SelectTrigger><SelectContent className="max-h-[60vh]">{GROUPS.map((g) => can.some((c) => c.g === g) ? <SelectGroup key={g}><SelectLabel>{g}</SelectLabel>{can.filter((c) => c.g === g).map((c) => <SelectItem key={c.k} value={c.k}>{c.l + said(c)}</SelectItem>)}</SelectGroup> : null)}</SelectContent></Select>;
   const midName = S.scope.type === "all" ? "Middle store" : "Middle store in view";
   const info: Why[] = [
-    "Each heading says its own period. " + (byCol ? "The number in front of a store is its place on " + byCol.l.toLowerCase() + ", " + byCol.p(P) + ". " : "") + "Tap a heading to sort, a store to open it. Nothing is judged.",
+    (per ? "Every column is added up over " + per.v.label + ", except the ones Oracle has by the month, which say so. " : "Each heading says its own period. ") + (byCol ? "The number in front of a store is its place on " + byCol.l.toLowerCase() + said(byCol) + ". " : "") + "Tap a heading to sort, a store to open it. Nothing is judged.",
     !!none && ["Nothing on file", none + (none === 1 ? " store has" : " stores have") + " nothing on file and " + (none === 1 ? "is" : "are") + " left out."],
+    ...(per ? why(per.v, per.d, rows.map((r) => r.code)) : []),
     P.d28 && P.d7 && ["Periods", "28 days: " + md(P.d28.from) + " to " + dY(P.d28.to) + ". 7 days: " + md(P.d7.from) + " to " + md(P.d7.to) + (P.prior7 ? ", against " + md(P.prior7.from) + " to " + md(P.prior7.to) : "") + "." + (P.year ? " A year ago: the same weekdays, " + dY(P.year.from) + " to " + dY(P.year.to) + ", counting only days both years have sales, and left blank under 14 such days." : "") + (P.cash ? " Cash: the days a deposit was keyed, " + md(P.cash.from) + " to " + md(P.cash.to) + "; a day with none keyed is left out." : "")],
     P.month?.month && ["Food cost", "Bills dated in " + monY(P.month.month) + (P.month.through ? " (sales through " + md(P.month.through) + ")" : "") + " as a share of that month's net sales, for the " + num(P.month.stores) + " stores whose month is whole. " + BOOK + " It isn't held against the 28% line in this table."],
     ["How people order", P.oracle_month ? "Oracle's order types for " + monY(P.oracle_month) + ", on file for " + num(P.oracle_stores) + " of " + num(H.stores.length) + " stores so far; the rest are loading one store at a time. A mobile order picked up at the window counts as mobile." : "Oracle's order types by month aren't on file yet."],
@@ -98,7 +115,7 @@ export function WideTable() {
   const see = phone.concat(shown), part = see.some((c) => c.p === OM && c.g === "How people order") && P.oracle_month && Number(P.oracle_stores) < H.stores.length, gOff = wantG && !!gMonth && GR.off.has(gMonth);
   return <>
     <Card className="overflow-hidden p-0 sm:p-0" data-wide-table>
-      <CardHead className="p-4 sm:px-5" title="Every store" sub={num(rows.length) + (rows.length === 1 ? " store" : " stores") + ", to " + wd(d.day) + ", " + md(d.day)} tags={d.day !== S.day || part || gOff ? <>{d.day !== S.day ? <Tag icon="calendar">Latest day with sales</Tag> : null}{part ? <Tag>Order types: {num(P.oracle_stores)} of {num(H.stores.length)} stores</Tag> : null}{gOff ? <Tag>{mon(gMonth)} discounts in question</Tag> : null}</> : undefined} info={info} right={
+      <CardHead className="p-4 sm:px-5" title="Every store" sub={num(rows.length) + (rows.length === 1 ? " store" : " stores") + (per ? ", " + per.v.label : ", to " + wd(d.day) + ", " + md(d.day))} tags={per || d.day !== S.day || part || gOff ? <>{per ? <Part v={per.v} d={per.d} labor /> : null}{!per && d.day !== S.day ? <Tag icon="calendar">Latest day with sales</Tag> : null}{part ? <Tag>Order types: {num(P.oracle_stores)} of {num(H.stores.length)} stores</Tag> : null}{gOff ? <Tag>{mon(gMonth)} discounts in question</Tag> : null}</> : undefined} info={info} right={
         <Button variant="outline" size="sm" className="max-sm:hidden" onClick={() => setPick(true)}><Icon name="settings" size={16} />Columns, {shown.length} of {can.length}</Button>} />
       <div className="flex items-center gap-2 px-4 pb-3 sm:hidden">{opt(0)}{opt(1)}</div>
       {/* a phone: the store and the two columns picked */}
@@ -120,7 +137,7 @@ export function WideTable() {
       <div className="flex flex-col gap-5">{GROUPS.map((g) => <section key={g}><h3 className="mb-1 text-[13px] font-medium text-muted-foreground">{g}</h3>
         {COLS.filter((c) => c.g === g).map((c) => { const ok = can.includes(c), is = ok && shown.includes(c); return <button key={c.k} type="button" role="checkbox" aria-checked={is} disabled={!ok} onClick={() => { const cur = shown.map((x) => x.k); save(is ? cur.filter((k) => k !== c.k) : COLS.filter((x) => cur.includes(x.k) || x.k === c.k).map((x) => x.k)); }} className="flex w-full items-start gap-3 border-b border-border py-2.5 text-left last:border-b-0 disabled:opacity-60">
           <span className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-[6px] border", is ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card")}>{is ? <Icon name="check" size={14} /> : null}</span>
-          <span className="min-w-0"><span className="block text-[15px] font-medium text-foreground">{c.l}<span className="font-normal text-muted-foreground">, {ok ? c.p(P) : "not in yet"}</span></span><span className="block text-[14px] leading-snug text-muted-foreground">{c.what}</span></span></button>; })}</section>)}</div>
+          <span className="min-w-0"><span className="block text-[15px] font-medium text-foreground">{c.l}<span className="font-normal text-muted-foreground">{ok ? said(c) : ", not in yet"}</span></span><span className="block text-[14px] leading-snug text-muted-foreground">{c.what}</span></span></button>; })}</section>)}</div>
     </Drawer>
   </>;
 }

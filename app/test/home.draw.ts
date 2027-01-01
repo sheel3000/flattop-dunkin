@@ -48,10 +48,14 @@ function answer(fn: string, body: any): unknown {
   if (fn === "dunkin_food") return body?.p_store ? read("dunkin_food_" + body.p_store) : read("dunkin_food_" + body?.p_what) || read("dunkin_food");
   // Oracle's store months: the one saved answer holds every store; a store's own question gets only its rows, as the function gives it
   if (fn === "dunkin_orc_store_months") { const a = read(fn) as any; return a && body?.p_code ? { ...a, store: body.p_code, rows: (a.rows || []).filter((r: any[]) => r[0] === body.p_code) } : a; }
+  // weather and holidays: weather_<first day>.json for every store, _<store> for one, _some for a state. No file: the pages show no weather
+  if (fn === "dunkin_weather") return read("weather_" + body?.p_from + (!body?.p_codes ? "" : body.p_codes.length === 1 ? "_" + body.p_codes[0] : "_some"));
   if (fn === "dunkin_orc_month") return read("dunkin_orc_month_" + body?.p_kind);
   // Crunchtime's months for a store's page: dunkin_years_months_<store>.json
   if (fn === "dunkin_use") return read("dunkin_use" + (body?.p_store ? "_" + body.p_store : "")) || { allowed: true, none: true };   // no saved answer: the card is left out
   if (fn === "dunkin_years") return read("dunkin_years_" + body?.p_what + (body?.p_store ? "_" + body.p_store : ""));
+  // manager clocks taken out of labor. No file: none
+  if (fn === "dunkin_labor_clock") return read(fn) || { allowed: true, stores: [], days: [], group: null, question: null };
   // questions to ask: how many are open for Home, the whole list for a store's page. No file: none on file
   if (fn === "dunkin_questions") { const a = read(fn) as any, n = (x: string) => (a?.rows || []).filter((q: any) => !q.away && q.state === x).length; return body?.p_what === "count" ? { allowed: true, open: n("open"), asked: n("asked"), answered: n("answered") } : a || { allowed: true, rows: [], labor: {}, from: null, to: null }; }
   return (body?.p_what && read(fn + "_" + body.p_what + (body.p_store ? "_" + body.p_store : ""))) || read(fn);   // a question with parts has one file for each: dunkin_insights_list.json, dunkin_streaks_card.json

@@ -5,7 +5,7 @@
 // "Yesterday at the counter" is Oracle's closing read for the same day (email_counter_data), all stores together: it is drawn only
 // when the database hands over a closed read for that day (otherwise the email is exactly as before). Its labor share is
 // Crunchtime's, the same one as at the top: Oracle's own is not used, because people who never clock out there swell its hours and pay.
-import { addDays, card, change, esc, FOOT, has, holiday, hrs, INK, int, isDay, list, long, type Mail, md, missing, moved, NO_FILE, note, NOT_IN, num, otNote, p1, page, para, pct, place, plainText, rows, s_, share, short, small, stack, states, T, td, tiles, usd, usd2, weekday, year } from "./look.ts";
+import { addDays, card, change, clockNote, esc, FOOT, has, holiday, hrs, INK, int, isDay, list, long, type Mail, md, missing, moved, NO_FILE, note, NOT_IN, num, otNote, p1, page, para, pct, place, plainText, rows, s_, share, short, small, stack, states, T, td, tiles, usd, usd2, weekday, withClock, year } from "./look.ts";
 
 /** The donut note, word for word as on the Donuts page */
 export const GAP_NOTE = "The gap is what was thrown out, given away, or rung up under another button (a combo or an offer). It is the most that could have been wasted, not what was.";
@@ -64,6 +64,7 @@ export function dailyEmail(d: D): Mail {
     under.push("Labor share is labor cost over net sales, at stores with hours worked and at least $100 in sales. Hours and cost are store totals from clock-ins.");
     const out = Number(L.left_out) || 0; if (out > 0) under.push(`${s_(out, "store")} did not have both that day and ${out === 1 ? "is" : "are"} left out of it.`);
     if (otNote(L.ot_states, L.ot_none)) under.push(otNote(L.ot_states, L.ot_none));
+    if (clockNote(L.clock, "that day")) under.push(clockNote(L.clock, "that day"));
   }
   const numbers = top + labor + note(under.join(" "));
 
@@ -79,7 +80,7 @@ export function dailyEmail(d: D): Mail {
   const ot = d.overtime ?? [], otIn = states(L.ot_states), otGone = states(L.ot_none) ? ` Overtime is not on file for ${states(L.ot_none)}.` : "";
   const overtime = card("Most overtime", `Overtime hours clocked on ${esc(short(day))}. Store totals only.`,
     // deno-lint-ignore no-explicit-any
-    !anyLabor ? missing("Clock-ins for this day are not on file.") : !has(L.ot) ? para(otGone.trim()) : ot.length ? rows([{ h: "Store" }, { h: "Overtime hours", w: 100 }, { h: "All hours", w: 70 }], ot.map((r: any) => [place(r.name, r.city), hrs(r.ot), hrs(r.hours)])) + note(`${int(L.ot_stores)} of ${int(L.ot_base)}${otIn ? " " + otIn : ""} stores had overtime.${otGone}`) : para(`No${otIn ? " " + otIn : ""} store clocked overtime.${otGone}`));
+    !anyLabor ? missing("Clock-ins for this day are not on file.") : !has(L.ot) ? para(otGone.trim()) : ot.length ? rows([{ h: "Store" }, { h: "Overtime hours", w: 100 }, { h: "All hours", w: 70 }], ot.map((r: any) => [place(r.name, withClock(r.city, r.clock)), hrs(r.ot), hrs(r.hours)])) + note(`${int(L.ot_stores)} of ${int(L.ot_base)}${otIn ? " " + otIn : ""} stores had overtime.${otGone}`) : para(`No${otIn ? " " + otIn : ""} store clocked overtime.${otGone}`));
 
   // ---- voids, comps and cash
   const V = d.voids ?? {}, K = d.discounts ?? {}, H = d.cash ?? {};

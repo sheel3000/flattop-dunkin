@@ -1,14 +1,18 @@
 // The home page: the day on screen for the stores in view, what is worth a look, every store in one table, and the week around it.
 import * as React from "react";
+import { ClockTag } from "@/dunkin/clock";
 import { Blocks, BLUE, Columns, Heat, Trend, type Col } from "@/components/charts";
 import type { IconName } from "@/components/ui/icons";
 import { Card, CardHead, Insight, Key, Page, See, Seg, SubTabs, Tag, Tile, Tiles } from "@/components/kit";
 import { k } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { H, S, STATE, addD, agg, before, cents, chg, codesArg, count, go, hour, hrs, ids, md, mdY, monday, money, num, p1, range, scopeLabel, scoped, set, states, useAsk, useS, versus, wd, type Agg } from "@/dunkin/core";
+import { H, S, STATE, addD, agg, before, cents, chg, codesArg, count, go, hour, hrs, ids, md, mdY, monday, money, num, p1, range, scopeLabel, scoped, set, states, useAsk, usePeriod, useS, versus, wd, type Agg } from "@/dunkin/core";
 import { Move, None, Ranked, Shade, StoreTable } from "@/dunkin/parts";
+import { DayLine, fact, useWeather } from "@/dunkin/weatherparts";
 import { SoFarPage } from "@/dunkin/pages/SoFar";
 import { CounterPage } from "@/dunkin/pages/Counter";
+import { PeriodGaps, PeriodGrid, PeriodHead, PeriodLine, PeriodStates, PeriodTable, usePicked } from "@/dunkin/PeriodCards";
+import { PeriodDeliveries, PeriodHours, PeriodItems } from "@/dunkin/PeriodMore";
 
 const TABS = [{ k: "", l: "Overview" }, { k: "counter", l: "The counter" }, { k: "sofar", l: "Today so far" }];
 
@@ -19,12 +23,12 @@ export function byHour(d: Hours | null, codes: string[], what: 3 | 4 = 4): numbe
 /** The hours worth drawing: from the first one with sales to the last */
 export const open = (...v: (number[] | null)[]) => { const any = (h: number) => v.some((x) => x && x[h] > 0); let a = 0, z = 23; while (a < 23 && !any(a)) a++; while (z > a && !any(z)) z--; return any(a) ? Array.from({ length: z - a + 1 }, (_, i) => a + i) : ([] as number[]); };
 function Hero() {
-  useS(); const [m, setM] = React.useState<M>("Sales"), [view, setView] = React.useState("7 days"), I = ids(), d = agg(I, S.day), mon = monday(S.day), wk = agg(I, mon, S.day), was = before(I, S.day), day = wd(S.day, "long"), last = "the " + day + " before";
+  useS(); const { by: sky } = useWeather(),  [m, setM] = React.useState<M>("Sales"), [view, setView] = React.useState("7 days"), I = ids(), d = agg(I, S.day), mon = monday(S.day), wk = agg(I, mon, S.day), was = before(I, S.day), day = wd(S.day, "long"), last = "the " + day + " before";
   const g = versus(I, S.day), gtx = versus(I, S.day, S.day, "tx"), gwk = versus(I, mon, S.day), dt = d.ticket != null && was?.ticket ? (d.ticket / was.ticket - 1) * 100 : null, dl = d.pct != null && was?.pct != null ? d.pct - was.pct : null, dc = d.compPct != null && was && was.compPct != null ? d.compPct - was.compPct : null, pt = (v: number) => (Math.abs(v) < 0.05 ? "0.0 pts" : Math.abs(v).toFixed(1) + " pts");
   const tiles: { m: M; v: string; c: React.ReactNode }[] = [{ m: "Sales", v: d.days ? money(d.net) : "Not in", c: <Move v={g} /> }, { m: "Checks", v: num(d.tx), c: <Move v={gtx} /> }, { m: "Average check", v: cents(d.ticket), c: <Move v={dt} /> }, { m: "Week to date", v: wk.days ? money(wk.net) : "Not in", c: <Move v={gwk} /> }, { m: "Labor", v: p1(d.pct), c: dl == null ? null : <Move v={dl} t={pt(dl)} /> }, { m: "Comps", v: p1(d.compPct), c: dc == null ? null : <Move v={dc} t={pt(dc)} /> }];
   const get = (a: Agg) => ({ Sales: a.net, "Week to date": a.net, Checks: a.tx, "Average check": a.ticket, Labor: a.pct, Comps: a.compPct })[m], fmt = (v: number) => (m === "Sales" || m === "Week to date" ? k(v) : m === "Checks" ? num(v) : m === "Average check" ? "$" + v.toFixed(2) : v.toFixed(1) + "%"), exact = (v: number) => (m === "Sales" || m === "Week to date" ? money(v) : fmt(v));
   const week = view === "7 days", list = (week ? range(addD(S.day, -6), 7) : [35, 28, 21, 14, 7, 0].map((x) => addD(S.day, -x))).filter((x) => H.sales[x] && get(agg(I, m === "Week to date" ? monday(x) : x, x)) != null);
-  const col = (x: string): Col => { const a = agg(I, m === "Week to date" ? monday(x) : x, x), b = m === "Sales" && week ? before(I, x) : null; return { l: week ? wd(x) : md(x), l2: week ? String(Number(x.slice(8))) : "", t: wd(x) + ", " + md(x), f: exact(get(a) || 0), mf: b ? money(b.net) : undefined, v: get(a) || 0, mark: b ? b.net : null }; };
+  const col = (x: string): Col => { const a = agg(I, m === "Week to date" ? monday(x) : x, x), b = m === "Sales" && week ? before(I, x) : null; return { l: week ? wd(x) : md(x), l2: week ? String(Number(x.slice(8))) : "", t: wd(x) + ", " + md(x) + fact(sky, x), f: exact(get(a) || 0), mf: b ? money(b.net) : undefined, v: get(a) || 0, mark: b ? b.net : null }; };
   const hrOn = view === "By hour", now = useAsk<Hours>("dunkin_hours", hrOn && H.checks[S.day] ? { p_from: S.day } : null), prev = useAsk<Hours>("dunkin_hours", hrOn && H.checks[addD(S.day, -7)] ? { p_from: addD(S.day, -7) } : null), hn = byHour(now.d, I), hp = byHour(prev.d, I), hs = hn ? open(hn, hp) : [];
   return <Card className="overflow-hidden p-0 sm:p-0"><CardHead className="px-4 pt-4 sm:px-5" title={day + ", " + mdY(S.day)} sub={was ? "Change is against " + wd(addD(S.day, -7)) + ", " + md(addD(S.day, -7)) : md(addD(S.day, -7)) + " isn't on file to compare with"} info={[["Source", "Crunchtime, which has each day the morning after."], ["The small number", was ? "The change on " + last + ", " + md(addD(S.day, -7)) + ". Labor and comps show the change in points." : "It would be the change on " + last + ", but " + md(addD(S.day, -7)) + " isn't on file, so there is nothing to hold this day against."], ["No red or green", "Shown, not judged: no targets are set for these numbers."], "Tap a number to chart it. Tap a bar to move to that day."]} />
     <div role="tablist" aria-label="What to chart" className="grid grid-cols-3 gap-2 p-3 pb-0 sm:p-5 sm:pb-0 xl:grid-cols-6">{tiles.map((t) => <button key={t.m} type="button" role="tab" aria-selected={m === t.m} onClick={() => { setM(t.m); if (t.m !== "Sales" && view === "By hour") setView("7 days"); }} className={cn("flex min-w-0 flex-col items-start justify-start rounded-[12px] bg-fu-track px-2.5 py-2.5 text-left transition-shadow sm:px-3.5 sm:py-3", m === t.m ? "ring-2 ring-inset ring-[var(--fu-blue)]" : "hover:ring-1 hover:ring-inset hover:ring-fu-line-strong")}><span className="max-w-full truncate whitespace-nowrap text-[13px] text-muted-foreground sm:text-[15px]">{t.m === "Comps" ? <>Comps <span className="sm:hidden">%</span><span className="max-sm:hidden">(% sales)</span></> : t.m === "Average check" ? <><span className="sm:hidden">Avg check</span><span className="max-sm:hidden">Average check</span></> : t.m}</span><span className="mt-0.5 block text-[17px] font-medium leading-tight tracking-[-0.03em] tabular-nums text-foreground max-[23.4rem]:text-[15px] sm:text-[21px]">{t.v}</span><span className="flex min-h-6 items-center">{t.c}</span></button>)}</div>
@@ -86,13 +90,24 @@ function SoFar() {
     <div className="pt-3"><Ranked wide first={innerWidth < 640 ? 4 : 6} whole={{ n: "All stores" }} word="stores" rows={rows.map((r) => ({ k: r.code, name: H.by[r.code] ? H.by[r.code].short : r.name, sub: [r.city, num(r.checks) + " checks", r.avg != null ? cents(r.avg) : ""].filter(Boolean).join(", "), t: money(r.net), v: r.net, store: H.by[r.code] ? r.code : undefined }))} /></div></Card>;
 }
 export function Today() {
-  useS(); const all = S.scope.type === "all", many = all && states().length > 1, today = wd(S.day, "long") + ", " + mdY(S.day);
+  useS(); const all = S.scope.type === "all", many = all && states().length > 1, today = wd(S.day, "long") + ", " + mdY(S.day), v = usePeriod(S.sub === "sofar" ? ["day"] : S.sub === "counter" ? ["day", "month"] : undefined), on = S.sub !== "sofar" && S.sub !== "counter" && v.k !== "day", { d: P, wait } = usePicked(on ? v : { ...v, k: "day" });
   const tabs = <SubTabs page="today" tabs={TABS} cur={S.sub === "sofar" ? "sofar" : S.sub === "counter" ? "counter" : ""} />;
-  if (S.sub === "counter") return <Page title="Today" sub="One business day at the counter" info={["One business day at the counter: how orders came in, sales through the day, payments, what sold and the day's hours.", ["Source", "Oracle, all stores together. This reading isn't split by store. Hours and labor come from Crunchtime."]]} tabs={tabs}><CounterPage /></Page>;
+  if (S.sub === "counter") return <Page title="Today" sub={v.k === "month" ? v.label + " at the counter" : "One business day at the counter"} info={["One business day at the counter: how orders came in, sales through the day, payments, what sold and the day's hours. Or a month: how orders came in and how they were paid.", ["Source", "Oracle, all stores together. This reading isn't split by store. Hours and labor come from Crunchtime."]]} tabs={tabs}><CounterPage v={v} /></Page>;
   if (S.sub === "sofar") return <Page title="Today" sub={"So far, from the registers" + (all ? "" : ", " + scopeLabel())} tabs={tabs}><SoFarPage /></Page>;
   if (!H.LATEST) return <Page title="Today" sub="Read from Crunchtime"><Card><None t="No sales days are on file yet" /></Card></Page>;
+  if (on) return <Page title={v.label} sub={all ? "All stores" : scopeLabel()} info={[["Source", "Crunchtime, added up over " + v.label + ". Sales by hour and items are on file for fewer days; their cards say how many."], ["Today as it happens", "On the Today so far tab, read from Oracle."]]} tabs={tabs}>
+    {!P ? wait || <Card><None icon="clock" t={"Nothing on file for " + v.label} /></Card> : <>
+      <PeriodHead v={v} d={P} codes={ids()} title="Added up" />
+      <PeriodLine v={v} d={P} />
+      <PeriodHours v={v} />
+      <PeriodTable v={v} d={P} />
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{many ? <PeriodStates v={v} d={P} /> : null}<PeriodDeliveries v={v} /><PeriodItems v={v} state={S.scope.type === "state" ? S.scope.value : null} /></div>
+      <PeriodGrid v={v} />
+      <PeriodGaps v={v} d={P} /></>}
+  </Page>;
   const latest = S.day === H.LATEST;
-  return <Page title={latest ? "Today" : today} sub={latest ? (all ? today : today + ", " + scopeLabel()) : all ? "Picked from the calendar" : scopeLabel()} info={[["Source", "Crunchtime, which has each day the morning after. The latest day on file is " + wd(H.LATEST, "long") + ", " + mdY(H.LATEST) + "."], ["Today as it happens", "On the Today so far tab, read from Oracle. Its sales by store and kitchen screen times follow the day picked; the rest only has today."]]} tabs={tabs}>
+  return <Page title={latest ? "Today" : today} tags={<ClockTag />} sub={latest ? (all ? today : today + ", " + scopeLabel()) : all ? "Picked from the calendar" : scopeLabel()} info={[["Source", "Crunchtime, which has each day the morning after. The latest day on file is " + wd(H.LATEST, "long") + ", " + mdY(H.LATEST) + "."], ["Today as it happens", "On the Today so far tab, read from Oracle. Its sales by store and kitchen screen times follow the day picked; the rest only has today."]]} tabs={tabs}>
+    <DayLine />
     {latest ? <SoFar /> : null}
     <Hero />
     <WorthALook />

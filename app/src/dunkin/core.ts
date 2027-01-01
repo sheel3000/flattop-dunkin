@@ -50,6 +50,8 @@ export const stepTo = (v: Period, by: 1 | -1) => step(v.k === "month" || v.k ===
 const live = new Map<object, { at: string; can: Kind[] }>(), last: Record<string, Kind[]> = {}, here = () => S.page + "/" + S.sub;
 /** The kinds the page on screen can show, or null when nothing on it asks */
 export function canNow(): Kind[] | null { const L = [...live.values()].filter((x) => x.at === here()); return L.length ? (["day", "week", "month", "range"] as Kind[]).filter((k) => L.some((x) => x.can.includes(k))) : last[here()] || null; }
+/** What the page on screen shows, for a piece that is on every page (a store's panel): it asks for nothing and doesn't touch the picker */
+export const shown = (): View => view(S.per, H.all, canNow() || ["day"]);
 /** What is picked, as this page can show it. can: the kinds it knows; leave it out when it knows them all. Calling it also puts the picker in the top bar.
  *  from and to never run past the latest day on file. prev and year are what to hold it against; instead says so when the page shows something near the pick, not the pick */
 export function usePeriod(can?: Kind[]): View {
@@ -76,7 +78,7 @@ export const street = (n: string | null | undefined) => String(n || "").replace(
 
 // ---- every store and every loaded day, kept so any day, week or group of stores can be added up here
 type Day<T> = Record<string, Record<string, T>>;
-export const H = { stores: [] as Store[], by: {} as Record<string, Store>, /** [net, gross, voids, void count, comps] */ sales: {} as Day<number[]>, /** [hours, overtime hours, dollars, people, punches still open] */ labor: {} as Day<number[]>, /** [checks, dollars] */ checks: {} as Day<number[]>, /** the days whose store rows have been read, oldest first */ days: [] as string[], /** every day with sales on file, read or not: the days that can be picked */ all: [] as string[], /** the stretches whose store rows have been read */ win: [] as [string, string][], itemDays: [] as string[], /** the first and the latest day on file */ FROM: "", LATEST: "" };
+export const H = { stores: [] as Store[], by: {} as Record<string, Store>, /** [net, gross, voids, void count, comps] */ sales: {} as Day<number[]>, /** [hours, overtime hours, dollars, people, punches still open] */ labor: {} as Day<number[]>, /** [checks, dollars] */ checks: {} as Day<number[]>, /** the days whose store rows have been read, oldest first */ days: [] as string[], /** every day with sales on file, read or not: the days that can be picked */ all: [] as string[], /** the stretches whose store rows have been read */ win: [] as [string, string][], itemDays: [] as string[], /** stores whose labor is shown without a manager clock that never stops (clock.tsx) */ adjusted: new Set<string>(), /** the first and the latest day on file */ FROM: "", LATEST: "" };
 type Rows = { sales?: any[][]; labor?: any[][]; checks?: any[][] };
 /** Store rows into what is kept, for the stores on file */
 function put(d: Rows) { const one = (o: Day<number[]>, rows: any[][] | undefined) => { for (const r of rows || []) if (H.by[r[0]]) (o[r[1]] ||= {})[r[0]] = r.slice(2).map((x) => Number(x) || 0); }; one(H.sales, d.sales); one(H.labor, d.labor); one(H.checks, d.checks); otFor = null; H.days = Object.keys(H.sales).sort(); }

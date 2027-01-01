@@ -48,10 +48,10 @@ const settled = (q: { d: unknown; err: string }) => !!q.d || !!q.err;
  * ones are asked one at a time, each only after the one before it has answered, and only when the screen asks for them:
  * donuts, then the food cost months, then food cost by store, then vendor prices. Never all at once.
  */
-export function useWorth(o: { months?: boolean; stores?: boolean; prices?: boolean } = {}) {
-  const day = S.day, latest = !!day && day === H.LATEST;
+export function useWorth(o: { months?: boolean; stores?: boolean; prices?: boolean; /** a month or a range is picked: the 7-day list isn't asked for, and the bills don't wait for it */ off?: boolean } = {}) {
+  const day = o.off ? "" : S.day, latest = !!day && day === H.LATEST;
   const w = useAsk<Worth>("dunkin_worth", day ? { p_day: day } : null);
-  const dn = useAsk<DonutsMore>("dunkin_worth_more", latest && settled(w) ? { p_what: "donuts", p_day: null } : null), s1 = settled(w) && (!latest || settled(dn));
+  const dn = useAsk<DonutsMore>("dunkin_worth_more", latest && settled(w) ? { p_what: "donuts", p_day: null } : null), s1 = !!o.off || (settled(w) && (!latest || settled(dn)));
   const om = FOOD_ALL && !!o.months, os = FOOD_ALL && !!o.stores;
   const fm = useAsk<Food>("dunkin_food", om && s1 ? { p_what: "months", p_store: null } : null), s2 = s1 && (!om || settled(fm));
   const fs = useAsk<Food>("dunkin_food", os && s2 ? { p_what: "stores", p_store: null } : null), s3 = s2 && (!os || settled(fs));
@@ -68,10 +68,10 @@ export function useWorth(o: { months?: boolean; stores?: boolean; prices?: boole
   return { w, dn, pr: { d: pr.d || KEPT.prices, err: pr.err, again: pr.again }, fd: { d: fd, err: fm.err || fs.err, again: () => { fm.again(); fs.again(); } }, latest, ready, asked: { stores: !!o.stores || !!KEPT.stores, prices: !!o.prices || !!KEPT.prices } };
 }
 /** One store's answers, one after another: the short list, donuts, then this store's own food cost and price steps (both small) */
-export function useStoreWorth(id: string | null) {
+export function useStoreWorth(id: string | null, /** a week, a month or a range is picked: the short list isn't asked for */ off = false) {
   const day = S.day, latest = !!day && day === H.LATEST;
-  const w = useAsk<Worth>("dunkin_worth", day && id ? { p_day: day } : null);
-  const dn = useAsk<DonutsMore>("dunkin_worth_more", id && latest && settled(w) ? { p_what: "donuts", p_day: null } : null), s1 = settled(w) && (!latest || settled(dn));
+  const w = useAsk<Worth>("dunkin_worth", day && id && !off ? { p_day: day } : null), s0 = off || settled(w);
+  const dn = useAsk<DonutsMore>("dunkin_worth_more", id && latest && s0 ? { p_what: "donuts", p_day: null } : null), s1 = s0 && (!latest || settled(dn));
   const fd = useAsk<Food>("dunkin_food", id && s1 ? { p_what: "all", p_store: id } : null), s2 = s1 && settled(fd);
   const sq = useAsk<Prices>("dunkin_prices", id && s2 ? { p_what: "steps", p_vendor: null, p_store: id, p_item: null } : null), s3 = s2 && settled(sq);
   return { w, dn, fd, sq, latest, next: s3 };
@@ -164,7 +164,7 @@ const monthDays = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number
 
 // ---- one row of the list
 export type Look = {
-  id: string; kind: string; code: string | null; /** the store, or "All stores" */ where: string; title: string; /** the dollars, with what they are */ val: string; /** Estimate, Upper limit: said next to the dollars */ tag?: string;
+  id: string; kind: string; code: string | null; /** the store, or "All stores" */ where: string; title: string; /** what it is in a few words, where the kind's own words don't fit */ what?: string; /** the dollars, with what they are */ val: string; /** Estimate, Upper limit: said next to the dollars */ tag?: string;
   /** the numbers in one line */ line: string; /** how it was worked out, with its dates */ math: string[]; usdWeek: number; usd: number; /** where the page that explains it is */ to?: { page: string; sub?: string; l: string };
 };
 export const KINDS: Record<string, string> = { labor: "Labor", overtime: "Overtime", voids: "Voids", comps: "Comps", over_short: "Over or short", donuts: "Donuts", prices: "Prices", lists: "Price lists", food: "Food cost" };
