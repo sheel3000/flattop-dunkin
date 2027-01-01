@@ -86,6 +86,10 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
   over/short; Average Drive Thru Time is 0 everywhere (no drive-thru timer feeds Oracle).
 - Read one MONTH per store by its dates into `orc_store_month`. It is slow for Oracle (see the cost note above), so it is used
   only where a split by store is wanted; the group's mix by month comes from the all-stores answer below.
+- On file by store: adjustments (voids, manager voids, returns, cancels, error corrects) for December 2026, every store that traded: 107
+  requests, about 9 seconds each, 10 or so in a look. Checked against Crunchtime's voids for the month: within 1% for the group, most
+  stores to the dollar. Oracle gives voids and returns as minus dollars, cancels and error corrects as plus dollars. Order types and
+  tenders by store are on file for part of the stores only.
 
 ### Daily Operations, all stores together for a month : the group's order types and tenders, LOADED (24 months)
 
