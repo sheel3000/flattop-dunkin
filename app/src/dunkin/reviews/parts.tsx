@@ -1,6 +1,7 @@
-// What the Reviews pages share with Home and the store page: the stars, one review with its reply box, and the two small cards.
+// What the Reviews pages share with Home and the store page: the stars, one review with its reply box, and the small cards.
 //   <HomeReviews />            on Home
 //   <StoreReviews code={id} /> on a store's page
+//   <FoodReviews />            on Delivery, Food quality (App.tsx puts it in qualitySlot.reviews)
 // Red is for one and two stars and for what is waiting, because those ask for something. Nothing else here is judged.
 import * as React from "react";
 import { OVER_WASH } from "@/components/charts";
@@ -10,10 +11,10 @@ import { Card, Chips, See, Tag, Tile, Tiles } from "@/components/kit";
 import { BLUE, ORANGE, YELLOW } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import { H, db, fmtD, go, ids, md, num, useAsk } from "@/dunkin/core";
-import { None, Wait } from "@/dunkin/parts";
+import { None, Ranked, Wait } from "@/dunkin/parts";
 import { replyDraft } from "@/dunkin/reviews/drafts";
 import { CAN_POST, googleLink } from "@/dunkin/reviews/google";
-import { needs, rating, rowsFor, type Over } from "@/dunkin/reviews/model";
+import { needs, rating, rowsFor, topicSums, type Over } from "@/dunkin/reviews/model";
 import { TOPICS, topicName } from "@/dunkin/reviews/topics";
 import { WHY, next, stateName, waiting, type Act, type State } from "@/dunkin/reviews/work";
 
@@ -112,5 +113,13 @@ export function StoreReviews({ code, onSettled }: { code: string; /** called onc
     <Tiles n={4}><Tile l="Google rating" v={r1(d.rating)} d={num(d.count) + " reviews"} /><Tile l="New reviews" v={n >= 5 ? r1(avg) : n ? "Too few" : "None"} d={n + " in half a year"} /><Tile l="Low, 30 days" v={num(d.low30)} d={"of " + num(d.n30)} bad={(d.low30 || 0) >= 3} /><Tile l="To answer" v={num(d.waiting)} d="3 stars or fewer, 90 days" /></Tiles>
     <div className="mt-4"><StarBar low={s[0] + s[1]} three={s[2]} high={s[3] + s[4]} label="Last half-year" /></div>
     {d.topics && d.topics.length ? <p className="mt-3 flex flex-wrap gap-1.5">{d.topics.map(([k, c]) => <Tag key={k}>{lowName(k) + ", " + c}</Tag>)}</p> : null}</Card>;
+}
+/** Delivery, Food quality: how often guests write that the food or the drink was wrong, and where. A review that says both is in both counts, so the two are never added */
+export function FoodReviews() {
+  const q = useAsk<Over>("dunkin_reviews", { p_what: "overview" }), o = q.d; if (!o) return q.err ? null : <Wait h={240} />;
+  const T = topicSums(o, new Set(ids()), "low"), f = T.find((t) => t.k === "food"), d = T.find((t) => t.k === "drink"), L = (f?.stores || []).filter((s) => s.n), dn = new Map((d?.stores || []).map((s) => [s.code, s.n])); if (!o.on_file.reviews) return null;
+  return <Card title="What guests say about the food" sub="Google reviews of 1 to 3 stars, last 90 days" right={<See onClick={() => go("reviews", "topics")} label="Open what reviews are about">Open</See>} info={["Found by plain word rules in reviews of 1 to 3 stars: stale, cold, burnt or hard food, and drinks that were weak, too sweet or mostly ice.", "A review that says both is in both counts. Most guests never write a review, so this shows where to taste, not how often it goes wrong."]}>
+    <Tiles n={2}>{([["Stale, cold or burnt food", f], ["Drink not right", d]] as const).map(([l, t]) => <Tile key={l} l={l} v={num(t?.now || 0)} d={num(t?.was || 0) + " in the 90 days before"} />)}</Tiles>
+    {L.length ? <div className="mt-3"><Ranked word="stores" first={5} rows={L.map((s) => ({ k: s.code, name: nm(s.code), sub: city(s.code), side: dn.get(s.code) ? dn.get(s.code) + " on drinks" : undefined, t: num(s.n) + " on food", v: s.n, run: () => go("reviews", s.code) }))} /></div> : null}</Card>;
 }
 export { Chips, fmtD };

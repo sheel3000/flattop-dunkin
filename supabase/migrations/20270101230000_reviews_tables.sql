@@ -143,7 +143,7 @@ set search_path to ''
 as $function$
 declare
   n integer := case when jsonb_typeof(p_reviews) = 'array' then jsonb_array_length(p_reviews) else 0 end;
-  p public.gr_places; v_first boolean; v_old timestamptz; v_new integer; v_rep integer; v_back integer; v_miss text[]; v_gone integer := 0; v_note text;
+  p public.gr_places; v_first boolean; v_old timestamptz; v_new integer; v_rep integer; v_back integer; v_miss text[]; v_gone integer := 0; v_note text; v_in jsonb;
 begin
   select * into p from public.gr_places x where x.code = p_code and x.place_id is not null;
   if p.code is null then return jsonb_build_object('ok', false, 'why', 'no listing for that store'); end if;
@@ -153,27 +153,26 @@ begin
     return jsonb_build_object('ok', false, 'why', 'the answer held no reviews');
   end if;
   v_first := p.last_read_at is null;
-  create temp table if not exists gr_in (id text, stars smallint, body text, body_en text, at timestamptz, edited timestamptz, who text, link text, photos integer,
-    food smallint, service smallint, atmosphere smallint, reply text, reply_at timestamptz, reply_when text) on commit drop;
-  truncate pg_temp.gr_in;
-  insert into pg_temp.gr_in
-  select distinct on (e->>'id') e->>'id', (e->>'stars')::numeric::smallint, nullif(btrim(e->>'body'), ''), nullif(btrim(e->>'body_en'), ''), (e->>'at')::timestamptz, (e->>'edited')::timestamptz,
-    nullif(e->>'who', ''), case when e->>'link' like 'https://www.google.com/%' then e->>'link' end, (e->>'photos')::integer,
-    (e->>'food')::numeric::smallint, (e->>'service')::numeric::smallint, (e->>'atmosphere')::numeric::smallint, nullif(btrim(e->>'reply'), ''), (e->>'reply_at')::timestamptz, nullif(e->>'reply_when', '')
-  from jsonb_array_elements(p_reviews) e where coalesce(e->>'id', '') <> '' and e->>'at' is not null and (e->>'stars')::numeric between 1 and 5;
-  select min(i.at) into v_old from pg_temp.gr_in i;
+  -- the answer, tidied, held in one value: no scratch table, so nothing is left behind and nothing has to be cleared, however often this runs in one go
+  select coalesce(jsonb_agg(to_jsonb(q)), '[]') into v_in from (
+    select distinct on (e->>'id') e->>'id' as id, (e->>'stars')::numeric::smallint as stars, nullif(btrim(e->>'body'), '') as body, nullif(btrim(e->>'body_en'), '') as body_en, (e->>'at')::timestamptz as at, (e->>'edited')::timestamptz as edited,
+      nullif(e->>'who', '') as who, case when e->>'link' like 'https://www.google.com/%' then e->>'link' end as link, (e->>'photos')::integer as photos,
+      (e->>'food')::numeric::smallint as food, (e->>'service')::numeric::smallint as service, (e->>'atmosphere')::numeric::smallint as atmosphere, nullif(btrim(e->>'reply'), '') as reply, (e->>'reply_at')::timestamptz as reply_at, nullif(e->>'reply_when', '') as reply_when
+    from jsonb_array_elements(p_reviews) e where coalesce(e->>'id', '') <> '' and e->>'at' is not null and (e->>'stars')::numeric between 1 and 5) q;
+  select min(i.at) into v_old from jsonb_to_recordset(v_in) as i(at timestamptz);
   select count(*) filter (where r.review_id is null), count(*) filter (where i.reply is not null and r.review_id is not null and r.reply is null), count(*) filter (where r.gone_at is not null)
-    into v_new, v_rep, v_back from pg_temp.gr_in i left join public.gr_reviews r on r.review_id = i.id;
+    into v_new, v_rep, v_back from jsonb_to_recordset(v_in) as i(id text, reply text) left join public.gr_reviews r on r.review_id = i.id;
   insert into public.gr_reviews as r (review_id, code, stars, body, body_en, reviewed_at, edited_at, reviewer, link, photos, food, service, atmosphere, reply, reply_at, reply_when, reply_seen_at, topics, first_seen, last_seen)
   select i.id, p_code, i.stars, i.body, i.body_en, i.at, i.edited, i.who, i.link, i.photos, i.food, i.service, i.atmosphere, i.reply, i.reply_at, i.reply_when,
-    case when i.reply is not null and not v_first then p_at end, public.gr_topics(coalesce(i.body_en, i.body), i.stars), p_at, p_at from pg_temp.gr_in i
+    case when i.reply is not null and not v_first then p_at end, public.gr_topics(coalesce(i.body_en, i.body), i.stars), p_at, p_at
+  from jsonb_to_recordset(v_in) as i(id text, stars smallint, body text, body_en text, at timestamptz, edited timestamptz, who text, link text, photos integer, food smallint, service smallint, atmosphere smallint, reply text, reply_at timestamptz, reply_when text)
   on conflict (review_id) do update set stars = excluded.stars, body = excluded.body, body_en = excluded.body_en, reviewed_at = excluded.reviewed_at, edited_at = excluded.edited_at, reviewer = excluded.reviewer,
     link = coalesce(excluded.link, r.link), photos = excluded.photos, food = excluded.food, service = excluded.service, atmosphere = excluded.atmosphere, reply = excluded.reply,
     reply_at = coalesce(excluded.reply_at, case when excluded.reply is not null then r.reply_at end), reply_when = excluded.reply_when,
     reply_seen_at = case when excluded.reply is null then null when r.reply is null then p_at else r.reply_seen_at end, topics = excluded.topics, last_seen = p_at, gone_at = null
   where r.code = excluded.code;
   -- a reading holds the newest 100. Anything on file newer than its oldest should be in it; under 100, everything should
-  select array_agg(r.review_id) into v_miss from public.gr_reviews r where r.code = p_code and r.gone_at is null and (n < 100 or r.reviewed_at > v_old) and not exists (select 1 from pg_temp.gr_in i where i.id = r.review_id);
+  select array_agg(r.review_id) into v_miss from public.gr_reviews r where r.code = p_code and r.gone_at is null and (n < 100 or r.reviewed_at > v_old) and not exists (select 1 from jsonb_to_recordset(v_in) as i(id text) where i.id = r.review_id);
   v_gone := coalesce(cardinality(v_miss), 0);
   if v_gone > greatest(3, n / 5) then v_note := v_gone || ' reviews were missing at once, which looks like a bad answer: none marked as gone'; v_gone := 0;
   elsif v_gone > 0 then update public.gr_reviews set gone_at = p_at where review_id = any (v_miss); end if;

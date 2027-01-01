@@ -3,20 +3,22 @@
 // compared with read "Not in yet" and the email says how many days are missing, instead of comparing seven days with four.
 // Food cost is the one number with a line to read it against (the owner's 28 percent), and only for stores whose bills from
 // both suppliers are on file. Store totals only. Nothing is called good or bad.
-import { card, change, esc, FOOT, has, holiday, hrs, int, isDay, list, type Mail, md, missing, moved, note, NOT_IN, num, p1, page, para, pct, plainText, rows, s_, share, short, small, span, store, T, td, tiles, usd, usd2, year } from "./look.ts";
+import { card, change, esc, FOOT, has, holiday, hrs, int, isDay, list, type Mail, md, missing, moved, NO_FILE, note, NOT_IN, num, otNote, p1, page, para, pct, plainText, rows, s_, share, short, small, span, store, T, td, tiles, usd, usd2, year } from "./look.ts";
 
 // deno-lint-ignore no-explicit-any
 type D = any;
-type DayRow = { day: string; stores: number; tx_stores: number; labor_stores: number };
+type DayRow = { day: string; stores: number; tx_stores: number; labor_stores: number; /** stores that sold at least $100, and how many of those had hours worked too */ sal_stores: number; both_stores: number };
 const sum = <X>(a: X[], f: (x: X) => number) => a.reduce((t, x) => t + f(x), 0);
 const n0 = (x: unknown) => Number(x) || 0;
 /** "Delivery Fee (Delivery Fee)" is written once */
 const feeName = (s: unknown) => { const t = String(s ?? "").trim(), m = /^(.+?)\s*\((.+)\)$/.exec(t); return m && m[1].toLowerCase() === m[2].toLowerCase() ? m[1] : t || "Fee"; };
 
+/** The share of a store's days at $100 or more that need hours worked before its labor share is shown (the middle store on the Labor page goes by the same) */
+const ENOUGH = 0.8;
 /** Which of a week's seven days are on file. A day is in when at least nine in ten of the busiest day's stores have sales, or it is Thanksgiving or Christmas */
 export function whole(days: DayRow[], most: number) {
   const inDay = (x: DayRow) => (most > 0 && n0(x.stores) >= 0.9 * most) || !!holiday(x.day);
-  const sales = days.filter(inDay), tx = sales.filter((x) => n0(x.tx_stores) >= 0.9 * n0(x.stores)), labor = sales.filter((x) => n0(x.labor_stores) >= 0.9 * n0(x.stores));
+  const sales = days.filter(inDay), tx = sales.filter((x) => n0(x.tx_stores) >= 0.9 * n0(x.stores)), labor = sales.filter((x) => n0(x.both_stores) >= 0.9 * n0(x.sal_stores));
   return { sales: sales.length, tx: tx.length, labor: labor.length, all: days.length === 7 && sales.length === 7 && most > 0, allTx: days.length === 7 && tx.length === 7 && most > 0, allLabor: days.length === 7 && labor.length === 7 && most > 0, out: days.filter((x) => !inDay(x)).map((x) => x.day) };
 }
 
@@ -39,7 +41,7 @@ export function weeklyEmail(d: D): Mail {
   const txOk = cur.allTx && n0(ws.tx) > 0, tp = txOk && bef.allTx ? ST.filter((r) => n0(r.tx) > 0 && n0(r.ptx) > 0 && r.tx_days === r.days && r.ptx_days === r.pdays) : [];
   const txNow = sum(tp, (r) => n0(r.tx)), txWas = sum(tp, (r) => n0(r.ptx)), txChg = tp.length ? change(txNow, txWas) : null, checkChg = tp.length && txNow > 0 && txWas > 0 ? change(sum(tp, (r) => n0(r.net)) / txNow, sum(tp, (r) => n0(r.pnet)) / txWas) : null;
   const labOk = cur.allLabor && n0(wl.stores) > 0, lp = labOk && bef.allLabor ? ST.filter((r) => n0(r.ldays) > 0 && n0(r.pldays) > 0 && n0(r.lnet) > 0 && n0(r.plnet) > 0) : [];
-  const lWas = lp.length ? { share: share(sum(lp, (r) => n0(r.pcost)), sum(lp, (r) => n0(r.plnet))), ot: sum(lp, (r) => n0(r.pot)) } : null;
+  const lWas = lp.length ? { share: share(sum(lp, (r) => n0(r.pcost)), sum(lp, (r) => n0(r.plnet))), ot: lp.some((r) => has(r.pot)) ? sum(lp, (r) => n0(r.pot)) : null } : null;
 
   // ---- the first lines
   const headline = `Week of ${esc(span(start, end, true))}: ${usd(ws.net)} in net sales at ${s_(n0(ws.stores), "store")}.`;
@@ -57,7 +59,7 @@ export function weeklyEmail(d: D): Mail {
   ]);
   const labor = tiles([
     { label: "Labor share of sales", value: p1(lShare), under: lShare == null ? "" : lWas && lWas.share != null ? `${p1(lWas.share)} ${md(ps)} to ${md(pe)}` : wasNot },
-    { label: "Overtime hours", value: labOk ? hrs(wl.ot) : NOT_IN, under: !labOk ? "" : lWas ? `${hrs(lWas.ot)} ${md(ps)} to ${md(pe)}` : wasNot },
+    { label: "Overtime hours", value: !labOk ? NOT_IN : has(wl.ot) ? hrs(wl.ot) : NO_FILE, under: !labOk || !has(wl.ot) ? "" : lWas && lWas.ot != null ? `${hrs(lWas.ot)} ${md(ps)} to ${md(pe)}` : wasNot },
     { label: "Labor hours", value: labOk ? hrs(wl.hours) : NOT_IN, under: "" },
   ]);
   const under: string[] = [];
@@ -66,24 +68,28 @@ export function weeklyEmail(d: D): Mail {
   else if (!bef.allTx) under.push(`Transactions for ${bw} are on file for ${bef.tx} of 7 days, so they are not compared yet.`);
   if (!labOk) under.push(`Clock-ins are on file for ${cur.labor} of the week's 7 days, so labor is not in yet.`);
   else if (!bef.allLabor) under.push(`Clock-ins for ${bw} are on file for ${bef.labor} of 7 days, so labor is not compared yet.`);
-  if (labOk) under.push("Labor share is labor cost over net sales, store totals from clock-ins.");
+  if (labOk) {
+    const out = n0(wl.left_out);
+    under.push("Labor share is labor cost over net sales, store totals from clock-ins. It counts each store's days with hours worked and at least $100 in sales." + (out > 0 ? ` ${s_(out, "store day")} of the week's ${int(wl.store_days)} did not have both and ${out === 1 ? "is" : "are"} left out.` : ""));
+    if (otNote(wl.ot_states, wl.ot_none)) under.push(otNote(wl.ot_states, wl.ot_none));
+  }
   const numbers = top + labor + note(under.join(" "));
 
   // ---- by store. A column is only there when the week has it for every day; the gray number under each is the week before
   const showWas = { sales: bef.all, tx: txOk && bef.allTx, labor: labOk && bef.allLabor };
   const cell = (now: string, was: string | null) => `<td align="right">${now}${was != null ? `<br><span class="w">${was}</span>` : ""}</td>`;
   const byRows = ST.map((r) => {
-    const lab = n0(r.ldays) >= n0(r.days) ? share(r.cost, r.lnet) : null, plab = n0(r.pldays) > 0 && n0(r.pldays) >= n0(r.pdays) ? share(r.pcost, r.plnet) : null, hadBefore = n0(r.pdays) > 0;
+    const lab = n0(r.bdays) >= ENOUGH * n0(r.sdays) ? share(r.cost, r.lnet) : null, plab = n0(r.pbdays) >= ENOUGH * n0(r.psdays) ? share(r.pcost, r.plnet) : null, noOt = r.ot_on_file === false, hadBefore = n0(r.pdays) > 0;
     return `<tr><td class="n"><b style="font-weight:600">${esc(store(r.name))}</b>${r.city ? `<br><span class="w">${esc(r.city)}</span>` : ""}</td>` +
       cell(usd(r.net), showWas.sales ? (hadBefore ? usd(r.pnet) : NOT_IN) : null) +
       (txOk ? cell(r.tx_days === r.days ? int(r.tx) : NOT_IN, showWas.tx ? (hadBefore && r.ptx_days === r.pdays ? int(r.ptx) : NOT_IN) : null) : "") +
-      (labOk ? cell(p1(lab), showWas.labor ? p1(plab) : null) + cell(n0(r.ldays) > 0 ? hrs(r.ot) : NOT_IN, showWas.labor ? (n0(r.pldays) > 0 ? hrs(r.pot) : NOT_IN) : null) : "") + "</tr>";
+      (labOk ? cell(p1(lab), showWas.labor ? p1(plab) : null) + cell(noOt ? NO_FILE : n0(r.ldays) > 0 ? hrs(r.ot) : NOT_IN, showWas.labor && !noOt ? (n0(r.pldays) > 0 ? hrs(r.pot) : NOT_IN) : null) : "") + "</tr>";
   }).join("");
   const byHead = `<tr><th class="n" align="left">Store</th><th align="right">Sales</th>${txOk ? '<th align="right">Trans.</th>' : ""}${labOk ? '<th align="right">Labor</th><th align="right">OT hrs</th>' : ""}</tr>`;
   const anyWas = showWas.sales || showWas.tx || showWas.labor, gone: string[] = [];
   if (!txOk) gone.push("transactions"); if (!labOk) gone.push("labor share and overtime");
   const byStore = card("By store", `Every store with sales in the week, largest first. ${anyWas ? `The top number is ${wk}. The gray number under it is ${bw}.` : `The week before (${bw}) is not in yet, so one week is shown.`}` + (gone.length ? ` Not in yet for this week: ${list(gone)}.` : ""),
-    `<table role="presentation" class="by" width="100%" cellpadding="0" cellspacing="0" border="0">${byHead}${byRows}</table>` + note("Labor is labor cost as a share of the store's net sales. OT hrs is overtime hours clocked. Trans. is transactions."));
+    `<table role="presentation" class="by" width="100%" cellpadding="0" cellspacing="0" border="0">${byHead}${byRows}</table>` + note("Labor is labor cost as a share of the store's net sales, on days with both on file. OT hrs is overtime hours clocked. Trans. is transactions."));
 
   // ---- the donut kitchen's bill
   const K = d.kitchen ?? {}, kw = K.week, kb = K.before;

@@ -5,6 +5,8 @@
 
 export const APP = "https://flattop-dunkin.netlify.app";
 export const NOT_IN = "Not in yet";
+/** Overtime in a state where Crunchtime carries none: it will not come in later, and it is not a zero */
+export const NO_FILE = "Not on file";
 export const INK = "#171717", MUTE = "#666666", LINE = "#ECECEC", SOFT = "#F7F7F7";
 const F = "font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
 
@@ -45,8 +47,14 @@ export const span = (a: string, z: string, full = false) => { const m: Intl.Date
 export const addDays = (d: string, n: number) => { const x = at(d); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 /** Thanksgiving and Christmas: most stores close, so a short day is expected */
 export const holiday = (d: string): string => (d.slice(5) === "12-25" ? "Christmas Day" : d.slice(5, 7) === "11" && at(d).getUTCDay() === 4 && Number(d.slice(8)) >= 22 && Number(d.slice(8)) <= 28 ? "Thanksgiving" : "");
-/** "900001 - 100 Sample St" is shown as its street */
-export const store = (name: unknown) => { const m = /^\s*\d+\s*-\s*(.+)$/.exec(String(name ?? "")); return (m ? m[1] : String(name ?? "")).trim() || "A store"; };
+/** "900001 - 100 Sample St" is shown as its street. The space a vendor left out after the house number is put back ("100Sample Street"), on screen only:
+ *  the same rule as street() in app/src/dunkin/core.ts */
+export const store = (name: unknown) => String(name ?? "").replace(/^\s*\d+\s*-\s*/, "").trim().replace(/^(\d+)([A-Z][a-z]{2,})/, "$1 $2") || "A store";
+const STATE: Record<string, string> = { IL: "Illinois", IN: "Indiana", MI: "Michigan", WI: "Wisconsin", MO: "Missouri", OH: "Ohio", IA: "Iowa", KY: "Kentucky" };
+/** ["IN", "MI"] is "Indiana and Michigan" */
+export const states = (a: unknown) => list((Array.isArray(a) ? a : []).map((s) => STATE[s] ?? String(s)));
+/** Which states overtime is counted for, when it is not all of them. The states come from the data, so one joins by itself once it has any on file */
+export const otNote = (on: unknown, none: unknown) => (!states(none) ? "" : states(on) ? `Overtime is for ${states(on)} stores only. It is not on file for ${states(none)}.` : `Overtime is not on file for ${states(none)}.`);
 /** "a", "a and b", "a, b and c" */
 export const list = (a: string[]) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 
@@ -64,7 +72,7 @@ export type Tile = { label: string; value: string; under?: string };
 /** up to three big numbers side by side. They stay side by side on a phone, in smaller type */
 export function tiles(a: Tile[]) {
   const w = Math.floor(100 / a.length), gap = `<td width="8" style="width:8px;font-size:1px;line-height:1px">&nbsp;</td>`;
-  const one = (t: Tile) => `<td class="tile" width="${w}%" style="padding:12px 12px;background-color:${SOFT};border-radius:10px;vertical-align:top"><div style="font-size:13px;line-height:18px;color:${MUTE}">${esc(t.label)}</div><div class="big" style="font-size:${t.value === NOT_IN ? 16 : 22}px;line-height:28px;font-weight:600;white-space:nowrap">${esc(t.value)}</div>${t.under ? `<div style="font-size:13px;line-height:18px;color:${MUTE}">${t.under}</div>` : ""}</td>`;
+  const one = (t: Tile) => `<td class="tile" width="${w}%" style="padding:12px 12px;background-color:${SOFT};border-radius:10px;vertical-align:top"><div style="font-size:13px;line-height:18px;color:${MUTE}">${esc(t.label)}</div><div class="big" style="font-size:${t.value === NOT_IN || t.value === NO_FILE ? 16 : 22}px;line-height:28px;font-weight:600;white-space:nowrap">${esc(t.value)}</div>${t.under ? `<div style="font-size:13px;line-height:18px;color:${MUTE}">${t.under}</div>` : ""}</td>`;
   return T(`<tr>${a.map(one).join(gap)}</tr>`, "margin-top:8px");
 }
 

@@ -4,7 +4,7 @@
 // Needs the function secret MONID_API_KEY. Without it: one line in gr_runs saying "no key", and nothing else happens.
 // Body: { all: true } reads every open listing; otherwise the third whose turn it is (gr_due).
 const env = (k: string) => (Deno.env.get(k) ?? "").trim();
-const MONID = "https://api.monid.ai/v1", PRICE = 0.00015, AT_ONCE = 5, STOP_AT = 120000;   // no new store is started after two minutes: the rest wait for the next reading
+const MONID = "https://api.monid.ai/v1", PRICE = 0.00015, AT_ONCE = 8, STOP_AT = 120000;   // no new store is started after two minutes: the rest wait for the next reading
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const service = () => ({ apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: "Bearer " + env("SUPABASE_SERVICE_ROLE_KEY"), "content-type": "application/json" });
 async function rest(path: string, method: string, body: unknown, prefer = "return=representation") {
@@ -62,4 +62,4 @@ export async function handle(req: Request): Promise<Response> {
   await rest("gr_runs?id=eq." + run.id, "PATCH", { status, finished_at: now(), got, new_reviews: fresh, new_replies: replies, gone, usd: Math.round(usd * 1e6) / 1e6, note }, "return=minimal");
   return Response.json({ ok: got > 0, status, asked: due.length, got, new: fresh, new_replies: replies, gone, usd });
 }
-if (import.meta.main) Deno.serve(handle);
+if (!env("REVIEWS_PULL_TEST")) Deno.serve(handle);   // the test file calls handle() itself

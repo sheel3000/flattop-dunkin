@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Find, None, NotLoaded, Only, Ranked, Shade, SortTable, Stats, Wait, shade, tiny, type TC } from "@/dunkin/parts";
 import { Facts, Pairs, REST, SOFT, Stack, Steps, Strip, TableCard, Tags } from "@/dunkin/parts2";
 import { readAt } from "@/dunkin/pages/Dcp";
+import { MoneyBack } from "@/dunkin/pages/MoneyBack";
 
 type Wk = { invoice_date: string; total: number; stores: number };
 type St = { code: string; name: string | null; state?: string | null; total: number | null; units?: number | null; orders?: number | null; invoices?: { invoice_date: string; total: number }[] };
@@ -20,7 +21,7 @@ export type StoreD = { code: string; name: string | null; days?: { day: string; 
 const SUB = "Orders from the central kitchen";
 /** What is behind the page's "i" on every tab: where it comes from and how far back the kitchen's orders are whole */
 const about = (d: Over | null): Why[] => ["Supplyit is where the stores order donuts from the central kitchen; National DCP is for everything else.", !!d?.days?.length && ["How far back the orders go", kitchenLoad(d.days)], "The day picker moves the By day tab only.", S.scope.type === "all" ? "" : "All stores on Supplyit together: this isn't split by state.", "Nothing is judged."];
-const TABS = [{ k: "", l: "Overview" }, { k: "day", l: "By day" }, { k: "stores", l: "Stores" }, { k: "rung", l: "Delivered and rung up" }, { k: "products", l: "Products and fees" }, { k: "prices", l: "Prices" }];
+const TABS = [{ k: "", l: "Overview" }, { k: "day", l: "By day" }, { k: "stores", l: "Stores" }, { k: "rung", l: "Delivered and rung up" }, { k: "products", l: "Products and fees" }, { k: "prices", l: "Prices" }, { k: "back", l: "Money back" }];
 export const dname = (s: { code: string; name: string | null }) => (H.by[s.code] ? H.by[s.code].short : street(s.name || s.code));
 const day = (d: string) => String(d).slice(0, 10), wk = (d: string) => fmtD(day(d), { month: "short", day: "numeric" }), sum = <T,>(a: T[], f: (x: T) => number | null | undefined) => a.reduce((t, x) => t + (Number(f(x)) || 0), 0);
 /** A price for one piece: cents matter here, so up to four places */
@@ -228,6 +229,7 @@ export function Donuts() {
   useS(); const sub = TABS.some((t) => t.k === S.sub) ? S.sub : "", needs = sub === "" || sub === "stores" || sub === "products", q = useAsk<Over>("dunkin_donuts", needs ? { p_what: "overview", p_store: null, p_day: null } : null), d = q.d, tabs = <SubTabs page="donuts" tabs={TABS} cur={sub} />, head = SUB + ", through Supplyit", info = about(d), tag = S.scope.type === "all" ? null : <Tags><Tag icon="store">All stores together</Tag></Tags>;
   if (sub === "day") return <Page title="Donuts" sub={wd(S.day, "long") + ", " + mdY(S.day)} info={info} tags={tag} tabs={tabs}><ByDay /></Page>;
   if (sub === "rung") return <Page title="Donuts" sub={head} info={info} tags={tag} tabs={tabs}><SellThrough /></Page>;
+  if (sub === "back") return <Page title="Donuts" sub={head} info={info} tags={tag} tabs={tabs}><MoneyBack /></Page>;
   if (sub === "prices") return <Page title="Donuts" sub={head} info={info} tags={tag} tabs={tabs}><Prices /></Page>;
   if (!d && !q.err) return <Page title="Donuts" sub={head} info={info} tabs={tabs}><Wait h={320} /></Page>;
   if (!d || (!(d.days || []).length && !(d.weeks || []).length)) return <Page title="Donuts" sub={head} info={info} tabs={tabs}><NotLoaded title="Donut orders" what="They show here once Supplyit has been read." /></Page>;

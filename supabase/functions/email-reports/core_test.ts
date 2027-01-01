@@ -5,7 +5,7 @@ import { handle, NO_KEY, ORIGIN, RESEND, scrub } from "./core.ts";
 import { A, ADDR, B, C, client, counterData, D, dailyData, GONE, KEY, post, type Row, weeklyData, world, type World } from "./fake.ts";
 import { dailyEmail, GAP_NOTE, LEFT_NOTE } from "./daily.ts";
 import { weeklyEmail } from "./weekly.ts";
-import { APP, NOT_IN } from "./look.ts";
+import { APP, NO_FILE, NOT_IN, store } from "./look.ts";
 
 const eq = (a: unknown, b: unknown, what: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(what + ": got " + JSON.stringify(a) + ", wanted " + JSON.stringify(b)); };
 const yes = (c: unknown, what: string) => { if (!c) throw new Error(what); };
@@ -196,13 +196,14 @@ Deno.test("the daily email: the day first, every comparison named, the donut not
   for (const t of ["Net sales", "Transactions", "Average check", "Labor hours", "Overtime hours", "Labor share of sales", "Furthest above", "Furthest below", "Most overtime", "Voids", "Comps and discounts", "Over or short", "Delivered", "Rung up", "$8.00", "20.0%", "100 Sample St"]) yes(m.html.includes(t), "has " + t);
   yes(!/90000\d/.test(m.html), "stores are shown by street, not by number");
 });
-Deno.test("the daily email: donuts split into alone, in boxes, in combos and not accounted for", () => {
+Deno.test("the daily email: donuts split into paid, free on an offer, in boxes and left", () => {
   const m = dailyEmail(dailyData({ split: true })); clean(m.html);
-  for (const t of ["Rung up alone", "In boxes", "In combos", "Not accounted for", "1,200 delivered", "2,000 delivered", ">520<", ">280<", "23.3%", "42.5%", LEFT_NOTE, "No combo with a donut or Munchkins in it was rung up.", "they are already counted"]) yes(m.html.includes(t), "in the split: " + t);
+  for (const t of ["Rung up alone, paid", "Free on an offer", "In boxes", "Left, not accounted for", "1,200 delivered", "2,000 delivered", ">490<", ">30<", ">195<", ">15<", ">280<", "40.8%", "2.5%", "23.3%", "42.5%", "#4D98FE", "#FF72AB", "#1B4F9C", "#E0E0E0", LEFT_NOTE, "counted once, as free"]) yes(m.html.includes(t), "in the split: " + t);
   yes(!m.html.includes(GAP_NOTE) && !m.html.includes("Counts these buttons"), "the older note is for the older table only");
+  yes(!m.html.includes(">520<"), "the free ones are taken out of the ones rung up alone"); yes(!/combo/i.test(m.html.split("Donuts and Munchkins: delivered")[1].split("What is and is not in")[0].replace(LEFT_NOTE, "")), "no combo was rung up: combos are not mentioned");
   const d = dailyData({ split: true }); Object.assign(d.donuts, { donuts_combos: 20, donuts_left: 260, combos_open: 2 }); const c = dailyEmail(d); clean(c.html);
-  yes(c.html.includes(">20<") && c.html.includes("2 combos rung up do not say how many pieces are inside, so they are not counted.") && !c.html.includes("No combo with"), "combos are shown when there are some, and never guessed at");
-  const o = dailyEmail(dailyData()); yes(o.html.includes(GAP_NOTE) && !o.html.includes("Not accounted for"), "without the split the table is as before");
+  yes(c.html.includes(">20<") && c.html.includes("2 combos rung up do not say how many pieces are inside, so they are not counted.") && c.html.includes("In combos"), "combos are shown when there are some, and never guessed at");
+  const o = dailyEmail(dailyData()); yes(o.html.includes(GAP_NOTE) && !o.html.includes("not accounted for") && !o.html.includes("Free on an offer"), "without the split the table is as before");
 });
 Deno.test("the daily email: what is missing reads Not in yet, never a zero", () => {
   const m = dailyEmail(dailyData({ prev: false, labor: false, tx: false, donuts: false, deposits: false })); clean(m.html);
@@ -255,4 +256,29 @@ Deno.test("food cost: only from real bills and sales, and marked only when over 
   yes(over.html.includes("Over the 28% line") && over.html.includes(">30.0%<"), "over"); yes(under.html.includes("The line is 28%") && !under.html.includes("Over the 28% line"), "under");
   yes(noSales.html.includes("Sales are on file for 5 of the 7 days from Feb 23 to Mar 1, so food cost cannot be worked out"), "sales missing"); yes(noBill.html.includes("is not on file (the latest is dated Sat, Feb 15)"), "bill missing");
   yes(under.html.includes("1 store is not on the Supplyit login that is read"), "and why the other stores have none");
+});
+
+// ---------- the site's rules: labor's share, overtime by state, street names
+Deno.test("labor share: stores without both hours and $100 in sales are left out, and the email says how many", () => {
+  const all = dailyEmail(dailyData()); yes(!all.html.includes("left out of it"), "nobody left out: nothing is said");
+  const d = dailyData(); Object.assign(d.labor, { left_out: 1, share_stores: 3, cost: 1500, net: 6000 }); const m = dailyEmail(d); clean(m.html);
+  yes(m.html.includes("25.0%"), "the share is over the sales of the stores that count, not of every store"); yes(m.html.includes("at stores with hours worked and at least $100 in sales") && m.html.includes("1 store did not have both that day and is left out of it."), "and says so");
+  const w = weeklyData(); Object.assign(w.week.labor, { left_out: 3 }); const k = weeklyEmail(w); clean(k.html); yes(k.html.includes("3 store days of the week's 28 did not have both and are left out."), "the weekly counts store days");
+});
+Deno.test("the weekly: a store with too few days with hours has no labor share, and a day's labor is in by the stores that sold", () => {
+  const w = weeklyData(); w.stores[0].bdays = 5; yes(weeklyEmail(w).text.split(NOT_IN).length === weeklyEmail(weeklyData()).text.split(NOT_IN).length + 1, "5 of 7 days is under eight in ten");
+  w.stores[0].bdays = 6; eq(weeklyEmail(w).text, weeklyEmail(weeklyData()).text, "6 of 7 is enough");
+  const h = weeklyData(); Object.assign(h.days[13], { labor_stores: 2, sal_stores: 2, both_stores: 2 }); yes(!/Clock-ins are on file for/.test(weeklyEmail(h).html), "stores that were shut do not make a day's clock-ins missing");
+  const g = weeklyData(); Object.assign(g.days[13], { both_stores: 1 }); yes(weeklyEmail(g).html.includes("Clock-ins are on file for 6 of the week's 7 days, so labor is not in yet."), "a day when most stores that sold have no hours is missing");
+});
+Deno.test("overtime: only states where it is on file are counted, the others read Not on file, never 0", () => {
+  const m = dailyEmail(dailyData()); clean(m.html);
+  yes(m.html.includes("2 of 3 Illinois stores had overtime. Overtime is not on file for Indiana and Michigan."), "x of y is out of the stores that report it"); yes(m.html.includes("Overtime is for Illinois stores only. It is not on file for Indiana and Michigan."), "and under the big numbers");
+  const d = dailyData(); Object.assign(d.labor, { ot: null, ot_stores: 0, ot_base: 0, ot_states: [], ot_none: ["IN"] }); d.labor.both.ot = d.labor.both.ot_was = null; d.overtime = []; const n = dailyEmail(d); clean(n.html);
+  yes(n.html.includes(">" + NO_FILE + "<") && n.html.includes("Overtime is not on file for Indiana.") && !/>0\.0</.test(n.html), "no state with overtime: not on file");
+  const a = dailyData(); Object.assign(a.labor, { ot_none: [], ot_states: ["IL", "IN"], ot_base: 4 }); yes(dailyEmail(a).html.includes("2 of 4 Illinois and Indiana stores had overtime.") && !dailyEmail(a).html.includes("not on file for"), "a state joins once it has some");
+  const k = weeklyEmail(weeklyData()); clean(k.html); eq(k.html.split(">" + NO_FILE + "<").length - 1, 1, "the one store in Indiana, once: no week before under it"); yes(k.html.includes("Overtime is for Illinois stores only. It is not on file for Indiana."), "the weekly says so too"); yes(k.html.includes("6.0 Feb 17 to Feb 23"), "the week before is added up over the same stores");
+});
+Deno.test("a store's street gets the space its vendor left out, as on the site", () => {
+  for (const [a, b] of [["900001 - 100Sample Route 59", "100 Sample Route 59"], ["900001 - 100 Sample St", "100 Sample St"], ["900001 - 100 95th St", "100 95th St"], ["900001 - 11th St", "11th St"], ["100N Main St", "100N Main St"], ["", "A store"]]) eq(store(a), b, a);
 });
