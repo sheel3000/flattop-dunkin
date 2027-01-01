@@ -25,6 +25,8 @@
 //   that named period whatever date is sent). Two more choices inside ask_again, added Jan 1, 2027, nothing changes without them:
 //   each_location: true asks once for EACH store of `locations` (up to 40) instead of all of them together, and
 //   partial: true keeps the answers already received when time runs short in the middle of a date.
+//   margin: 1.1 to 1.5 (inside ask_again; 1.5 without it): how much time must be left, as a multiple of the slowest answer so far,
+//   before another request is sent. Added Jan 1, 2027; nothing changes without it.
 //   fill_text { input name: word or date }, set_checks { name: choice } chooses a radio or ticks a box of a report filter, tick: [label] ticks a box by its label,
 //   column_spec: "..." writes the column list of an export into its Column Specification box,
 //   press: "Search" | "Go" | "Apply" | "Build Report"; with post_form: true the form's answer is asked for the way the button would
@@ -34,6 +36,10 @@
 //   up to `rows` of its lines, with a heading row inside it (a category) kept as ["#", its text]. Added Jan 1, 2027; nothing else changes without it.
 //   pick_first: true chooses the pick_option pickers right after the page opens, BEFORE any click (a store chosen, then an invoice
 //   clicked), and not again afterwards; if a picker cannot be chosen the run stops there. Added Jan 1, 2027; nothing else changes without it.
+//   skip_tables: ["BILL TO", "SHIP TO"] leaves out, whole, every table whose FIRST heading is one of these (any letter case): it is
+//   dropped inside the browser run, before anything is returned or kept, and did.skipped_tables says how many were left out. The other
+//   tables come back exactly as without it. With it, the loose text of a popped window or of a posted form's answer is left out too.
+//   Added Jan 1, 2027; nothing else changes without it.
 //   values: [path part] (oracle only) returns the text of a report's answer,
 //   each: { name, from, count, press, once: [picker names chosen once before the walk] } walks a picker's options (choosing the other
 //   pickers, typing and pressing at each if asked) and reads the tables,
@@ -94,7 +100,7 @@ await context.route("**/*", (route) => { const rq = route.request(), m = rq.meth
 `;
 type Each = { name: string; from: number; count: number; wait: number; press: boolean; once: string[] } | null;
 type Again = { dates: string[]; only: string[]; system: string | null; type: number; locations: string[]; pause: number; max: number; until: number } | null;
-type Opt = { values: string[]; pickOpt: Record<string, string>; press: string; rows: number; textCap: number; each: Each; more: string[]; dates: string[]; compact: boolean; texts: Record<string, string>; settle: number; eachClick: { start: string; labels: string[] } | null; vclicks: string[]; checks: Record<string, string>; ticks: string[]; form: boolean; spec: string; find: string; named: Record<string, string>; again: Again; first: boolean; lineTable: string; againEach: boolean; againPartial: boolean };
+type Opt = { values: string[]; pickOpt: Record<string, string>; press: string; rows: number; textCap: number; each: Each; more: string[]; dates: string[]; compact: boolean; texts: Record<string, string>; settle: number; eachClick: { start: string; labels: string[] } | null; vclicks: string[]; checks: Record<string, string>; ticks: string[]; form: boolean; spec: string; find: string; named: Record<string, string>; again: Again; first: boolean; lineTable: string; againEach: boolean; againPartial: boolean; againMargin: string; skip: string[] };
 // the page code for ask_again: empty unless it was asked for
 const AGAINCODE = (o: Opt) => !o.again ? "" : `
 // a report the page has just run, asked for again for other business dates: the page's own request at the same named address, with only the date (and the stores, if asked) changed
@@ -105,7 +111,7 @@ const askAgain = async () => { const mine = seenAsks.filter((s) => !AGAIN.only.l
   const us = (d) => d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4);
   let slow = 6000;
   outer: for (const d of AGAIN.dates) ${o.againEach ? "for (const loc of AGAIN.locations) " : ""}{ calls = []; const got = [];
-    for (const s of mine) { if (Date.now() - T0 + slow * 1.5 > AGAIN.until) { note.stopped = "out of time before " + d${o.againEach ? ' + " " + loc' : ""};${o.againPartial ? ` if (got.length) { await page.waitForTimeout(400); out.push({ again: d,${o.againEach ? " location: loc," : ""} partial: true, got, at: where(), calls: calls.slice(0, 40) }); }` : ""} break outer; } const t1 = Date.now();
+    for (const s of mine) { if (Date.now() - T0 + slow * ${o.againMargin} > AGAIN.until) { note.stopped = "out of time before " + d${o.againEach ? ' + " " + loc' : ""};${o.againPartial ? ` if (got.length) { await page.waitForTimeout(400); out.push({ again: d,${o.againEach ? " location: loc," : ""} partial: true, got, at: where(), calls: calls.slice(0, 40) }); }` : ""} break outer; } const t1 = Date.now();
       const j = JSON.parse(s.body), b = j.businessDateSelection, ends = d.split("..");
       b.selectionValues = [ends]; b.selectionDisplay = [ends.map(us).join(" - ")]; if (AGAIN.type) b.selectionValueTypes = [AGAIN.type]; if (AGAIN.system !== null) b.selectionSystemTypes = [AGAIN.system];
       ${o.againEach ? "if (j.locationSelection) j.locationSelection.locationIdList = [[loc]];" : "if (AGAIN.locations.length && j.locationSelection) j.locationSelection.locationIdList = [AGAIN.locations];"}
@@ -156,6 +162,10 @@ const FIRST = {}; { calls = []; const WANT = ${JSON.stringify(o.pickOpt)};
   out.push({ picked: FIRST, at: where(), calls: calls.slice(0, 12) });
   // a store that could not be chosen stops the run here, so nothing is read under another store
   const miss = Object.keys(FIRST).find((k) => !/^chose option /.test(FIRST[k])); if (miss) return { out, stopped: "pick_first: " + miss + ": " + FIRST[miss], blocked: [...new Set(blocked)].slice(0, 40) }; }`;
+// the page code for skip_tables: empty unless it was asked for. Tables are dropped here, inside the browser run, by their first heading.
+const SKIPCODE = (o: Opt) => !o.skip.length ? "" : `const SKIP = ${JSON.stringify(o.skip)}; let skippedN = 0;
+const dropT = (list) => (Array.isArray(list) ? list : []).filter((x) => { const k = String((x && x.head && x.head[0]) || "").trim().toLowerCase(); if (SKIP.includes(k)) { skippedN++; return false; } return true; });
+`;
 // the page code for line_table: empty unless it was asked for
 const LINECODE = (o: Opt) => !o.lineTable ? "" : `.concat([...document.querySelectorAll("table")].filter((x) => x.rows.length > 1 && x.querySelectorAll("th").length && (x.offsetParent || x.getClientRects().length)).slice(6).filter((x) => [...x.querySelectorAll("th")].some((h) => t(h).toLowerCase().includes(${JSON.stringify(o.lineTable.toLowerCase())}))).slice(0, 4).map((x) => { const first = [...x.rows].find((r) => r.querySelectorAll("th").length && !r.querySelectorAll("td").length), head = first ? [...first.cells].map((h) => t(h).slice(0, 30)) : [], lines = [...x.rows].filter((r) => r !== first && r.cells.length), body = lines.filter((r) => r.querySelectorAll("td").length);
     return { head, whole: true, total: body.length, sections: lines.length - body.length, rows: lines.slice(0, body.length > n ? lines.indexOf(body[n]) : lines.length).map((r) => r.querySelectorAll("td").length ? [...r.cells].map((c, i) => HIDE.test(head[i] || "") ? "(hidden)" : t(c).replace(/\\S+@\\S+/g, "(email)").slice(0, 64)) : ["#", t(r).replace(/\\S+@\\S+/g, "(email)").slice(0, 64)]) }; }))`;
@@ -206,17 +216,17 @@ for (const label of ${JSON.stringify(clicks)}) {
 if (${o.settle} > 0) { calls = []; await page.waitForTimeout(${o.settle}); out.push({ settled: ${o.settle}, at: where(), calls: calls.slice(0, 40) }); }
 // reading what a page lists: choose an option in a named picker, set report choices, type dates or a search word, press its button, read the tables
 const PICK = ${JSON.stringify(o.first ? {} : o.pickOpt)}, PRESS = ${JSON.stringify(o.press)}, ROWS = ${o.rows}, EACH = ${JSON.stringify(o.each)}, MORE = ${JSON.stringify(o.more)}, DATES = ${JSON.stringify(o.dates)}, TEXTS = ${JSON.stringify(o.texts)}, EC = ${JSON.stringify(o.eachClick)}, VCLICKS = ${JSON.stringify(o.vclicks)}, CHECKS = ${JSON.stringify(o.checks)}, TICKS = ${JSON.stringify(o.ticks)}, FORM = ${o.form}, SPEC = ${JSON.stringify(o.spec)}, CAP = ${o.compact ? 300000 : 3000}, did = {};${o.first ? " did.pick_first = FIRST;" : ""}${o.again ? " await askAgain();" : ""}
-const readTables = async (n) => { const all = []; for (const f of everywhere()) { try { const got = await f.evaluate((n) => { const t = (b) => (b.innerText || b.textContent || "").trim().replace(/\\s+/g, " "), HIDE = /user|email|phone|driver|employee|signed|received by|delivered by|posted by|server|cashier|buyer|entered by/i;
+${SKIPCODE(o)}const readTables = async (n) => { const all = []; for (const f of everywhere()) { try { const got = await f.evaluate((n) => { const t = (b) => (b.innerText || b.textContent || "").trim().replace(/\\s+/g, " "), HIDE = /user|email|phone|driver|employee|signed|received by|delivered by|posted by|server|cashier|buyer|entered by/i;
   return [...document.querySelectorAll("table")].filter((x) => x.rows.length > 1 && x.querySelectorAll("th").length && (x.offsetParent || x.getClientRects().length)).slice(0, 6).map((x) => { const head = [...x.querySelectorAll("th")].map((h) => t(h).slice(0, 30)), body = [...x.rows].filter((r) => r.querySelectorAll("td").length);
     return { head, total: body.length, rows: body.slice(0, n).map((r) => [...r.cells].map((c, i) => HIDE.test(head[i] || "") ? "(hidden)" : t(c).replace(/\\S+@\\S+/g, "(email)").slice(0, 64))) }; })${LINECODE(o)}; }, n);
-  if (got.length) all.push({ at: (() => { try { const u = new URL(f.url()); return u.hostname + u.pathname; } catch { return null; } })(), tables: got }); } catch {} } return all; };
+  if (got.length) all.push({ at: (() => { try { const u = new URL(f.url()); return u.hostname + u.pathname; } catch { return null; } })(), tables: ${o.skip.length ? "dropT(got)" : "got"} }); } catch {} } return all; };
 // a window the site opens (a built report): its tables and text are read, then it is closed
 const readPops = async () => { const got = []; for (const p of pops.splice(0)) { try { await p.waitForLoadState("domcontentloaded", { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(2500); let at = null; try { const u = new URL(p.url()); at = u.hostname + u.pathname; } catch {}
   if (!at || OFF.test(at)) { await p.close().catch(() => {}); continue; }
   const r = await p.evaluate(([n, cap]) => { const t = (c) => (c.textContent || "").trim().replace(/\\s+/g, " "), HIDE = /user|email|phone|driver|employee|signed|server|cashier|buyer|\\bby$/i;
     const tables = [...document.querySelectorAll("table")].map((x) => { const rs = [...x.rows]; if (rs.length < 2) return null; const head = [...rs[0].cells].map((c) => t(c).slice(0, 30)); return { head, total: rs.length - 1, rows: rs.slice(1, n + 1).map((r) => [...r.cells].map((c, i) => HIDE.test(head[i] || "") ? "(hidden)" : t(c).replace(/\\S+@\\S+/g, "(email)").slice(0, 64))) }; }).filter(Boolean).slice(0, 60);
     return { title: document.title.slice(0, 80), tables, text: (document.body ? document.body.innerText || "" : "").replace(/\\S+@\\S+/g, "(email)").slice(0, cap) }; }, [ROWS || 30, CAP]).catch((e) => ({ err: String(e).slice(0, 100) }));
-  got.push({ at, ...r }); await p.close().catch(() => {}); } catch (e) { got.push({ err: String(e).slice(0, 100) }); } } return got; };
+  ${o.skip.length ? 'if (r && r.tables) { r.tables = dropT(r.tables); r.text = ""; } ' : ""}got.push({ at, ...r }); await p.close().catch(() => {}); } catch (e) { got.push({ err: String(e).slice(0, 100) }); } } return got; };
 // dates are chosen the way a person does: through the calendar's own widget when the page exposes it, otherwise by opening the calendar and picking the day
 const fillDates = async () => { if (!DATES.length) return "none"; const errs = []; for (const f of everywhere()) { try {
   const r = await f.evaluate(async (dates) => { const ins = [...document.querySelectorAll("input[id^='dp'], input.hasDatepicker")]; if (ins.length < dates.length) return null;
@@ -269,7 +279,7 @@ const postForm = async () => { if (!/^(search|go|view|find|refresh|apply|build r
       out.tables = [...doc.querySelectorAll("table")].map((x) => { const rs = [...x.rows].map((r) => [...r.cells].map((c) => c.textContent || "")); return rs.length < 2 ? null : shape(rs[0], rs.slice(1)); }).filter(Boolean).slice(0, 80);
       const title = (doc.title || "").slice(0, 60); out.title = title; out.text = /console|relocate/i.test(title) ? "(the site's home page, not a report)" : (doc.querySelector(".validation-summary-errors, .alert, .error") || doc.body || { textContent: "" }).textContent.replace(/\\s+/g, " ").replace(/\\S+@\\S+/g, "(email)").slice(0, out.tables.length ? 600 : Math.min(cap, 1500)); return out; }
     if (/^text\\/|json/i.test(kind)) out.text = body.replace(/\\S+@\\S+/g, "(email)").slice(0, cap); return out; }, [PRESS, ROWS || 30, CAP]);
-  if (r) return r; } catch (e) { return { err: String(e).slice(0, 140) }; } } return { err: "button not found" }; };
+  if (r) ${o.skip.length ? '{ if (r.tables) { r.tables = dropT(r.tables); if (typeof r.text === "string") r.text = ""; } return r; }' : "return r;"} } catch (e) { return { err: String(e).slice(0, 140) }; } } return { err: "button not found" }; };
 const pickAll = async (skip) => { for (const name of Object.keys(PICK)) { if (skip && skip.includes(name)) continue; for (const f of everywhere()) { try { const sel = f.locator("select[name=" + JSON.stringify(name) + "]").first(); if (!(await sel.count())) continue;
   const opts = await sel.locator("option").allTextContents(), want = PICK[name], i = /^#\\d+$/.test(want) ? Number(want.slice(1)) : opts.findIndex((x) => x.trim().toLowerCase().startsWith(want.toLowerCase()));
   if (i < 0 || i >= opts.length) { did[name] = "no such option"; break; } await sel.selectOption({ index: i }); did[name] = "chose option " + i + " of " + opts.length; await page.waitForTimeout(4500); break; } catch (e) { did[name] = String(e).slice(0, 100); } } } };
@@ -289,7 +299,7 @@ const visit = async (u, option) => { try { calls = []; posted = null; await page
 if (EC) { for (const label of EC.labels) { try { await page.goto(EC.start, { waitUntil: "domcontentloaded", timeout: 30000 }); await page.waitForTimeout(2500); await clickOn(label); await page.waitForTimeout(4000); } catch (e) { sets.push({ option: label, err: String(e).slice(0, 100) }); continue; }
   if (!MORE.length) sets.push({ option: label, at: where(), tables: await readTables(ROWS) }); for (const u of MORE) await visit(u, label); } }
 else for (const u of MORE) await visit(u);
-return { out, did, tables, sets, posted: first || undefined, pops: popped && popped.length ? popped : undefined, at: where(), end: end ? { heads: end.heads, menu: end.menu, fields: end.fields, found: end.found, outline: end.outline, tail: end.tail } : null, after: calls.slice(0, 14), blocked: [...new Set(blocked)].slice(0, 40) };
+${o.skip.length ? "did.skipped_tables = skippedN;\n" : ""}return { out, did, tables, sets, posted: first || undefined, pops: popped && popped.length ? popped : undefined, at: where(), end: end ? { heads: end.heads, menu: end.menu, fields: end.fields, found: end.found, outline: end.outline, tail: end.tail } : null, after: calls.slice(0, 14), blocked: [...new Set(blocked)].slice(0, 40) };
 `;
 /** Opens a page of the site, borrows the headers its own data calls carry, and asks for the named GET addresses the same way. */
 const GETS = (hosts: string, allow: Allow[], start: string, paths: string[], pick: string[]) => `${GUARD(hosts, allow)}
@@ -347,6 +357,8 @@ Deno.serve(async (req) => {
       const specAsked = String(body.column_spec ?? ""), spec = /^[\w\s\[\]{}()":,.|=\/-]{1,2500}$/.test(specAsked) && !/mail|phone|password|user/i.test(specAsked) ? specAsked : "";
       const find = /^[\w ]{3,30}$/.test(String(body.find ?? "")) ? String(body.find) : "";
       const first = body.pick_first === true && Object.keys(pickOpt).length > 0, lineTable = /^[\w .#]{3,30}$/.test(String(body.line_table ?? "")) ? String(body.line_table) : "";
+      const skip = (Array.isArray(body.skip_tables) ? body.skip_tables : []).map((s: unknown) => String(s).trim().toLowerCase()).filter((s: string) => /^[\w .#&\/-]{2,30}$/.test(s)).slice(0, 8);
+      const againMargin = again && typeof ag.margin === "number" && ag.margin >= 1.1 && ag.margin <= 1.5 ? String(Math.round(ag.margin * 100) / 100) : "1.5";
       const press = String(body.press ?? "").replace(/[^A-Za-z ]/g, "").slice(0, 20), rows = Math.min(Math.max(Number(body.rows) || 0, 0), keep ? 20000 : 30);
       const dates = (Array.isArray(body.fill_dates) ? body.fill_dates : []).map(String).filter((d: string) => /^\d{2}\/\d{2}\/\d{4}$/.test(d)).slice(0, 2);
       const e = body.each, each: Each = keep && e && pname(String(e.name)) ? { name: String(e.name), from: Math.max(Number(e.from) || 0, 0), count: Math.min(Math.max(Number(e.count) || 1, 1), 12), wait: Math.min(Math.max(Number(e.wait) || 6000, 2000), 9000), press: e.press === true && !!press, once: (Array.isArray(e.once) ? e.once : []).map(String).filter(pname).slice(0, 4) } : null;
@@ -354,7 +366,7 @@ Deno.serve(async (req) => {
       const ec = body.each_click, eachClick = ec && fine(String(ec.start)) && Array.isArray(ec.labels) ? { start: String(ec.start), labels: ec.labels.map(String).filter(label).slice(0, 12) } : null;
       const vclicks = (Array.isArray(body.visit_clicks) ? body.visit_clicks : []).map(String).filter(label).slice(0, 4);
       const settle = Math.min(Math.max(Number(body.settle) || 0, 0), 60000);
-      const o: Opt = { values, pickOpt, press, rows, textCap: keep ? 9000000 : 9000, each, more, dates, compact: !!keep, texts, settle, eachClick, vclicks, checks, ticks, form, spec, find, named, again, first, lineTable, againEach, againPartial };
+      const o: Opt = { values, pickOpt, press, rows, textCap: keep ? 9000000 : 9000, each, more, dates, compact: !!keep, texts, settle, eachClick, vclicks, checks, ticks, form, spec, find, named, again, first, lineTable, againEach, againPartial, againMargin, skip };
       const per = (press ? 11 : 4) + vclicks.length * 2 + Object.keys(pickOpt).length * 5 + (form ? 6 : 0) + (dates.length ? 6 : 0) + (ticks.length || Object.keys(checks).length ? 1 : 0) + Object.keys(named).length * 6;
       const budget = 60 + urls.length * 12 + clicks.length * (values.length ? 18 : 10) + settle / 1000 + (each ? each.count * (each.wait / 1000 + (each.press ? 12 : 1) + (dates.length ? 6 : 0)) : 0) + (eachClick ? eachClick.labels.length * (9 + more.length * per) : more.length * per) + (first ? Object.keys(pickOpt).length * 6 : 0);
       if (again) again.until = (Math.min(138, Math.round(budget + 80)) - 14) * 1000;
