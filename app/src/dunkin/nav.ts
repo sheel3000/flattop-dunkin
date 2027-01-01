@@ -31,7 +31,7 @@ export const GROUPS: Group[] = [
     { l: "Food cost", parts: [{ l: "Against 28%", at: ["home", "food"], words: "food cost 28% cogs bills" }, { l: "Should have used", at: ["use", ""], words: "recipes waste bacon portions expected usage shrink" }] }] },
   { k: "donuts", l: "Donuts", i: "chef-hat", was: ["Donuts"], tabs: [
     { l: "Overview", parts: [{ l: "All days", at: ["donuts", ""], words: "donuts supplyit kitchen billed" }, { l: "One day", at: ["donuts", "day"], words: "donuts by day" }, { l: "By store", at: ["donuts", "stores"], words: "donuts stores week invoice" }] },
-    one("Orders", "donuts", "orders", "donut orders order sheet standing order supplyit packs"),
+    { l: "Orders", parts: [{ l: "Suggested", at: ["donuts", "suggest"], words: "suggested donut order forecast what to order" }, { l: "What came", at: ["donuts", "orders"], words: "donut orders order sheet standing order supplyit packs" }] },
     one("Delivered and rung up", "donuts", "rung", "donuts left over waste munchkins sell through"),
     { l: "Prices and fees", parts: [{ l: "Products and fees", at: ["donuts", "products"], words: "donuts" }, { l: "Prices by month", at: ["donuts", "prices"], words: "donut prices" }] },
     one("Money back", "donuts", "back", "donuts too good to go leftover bags")] },
