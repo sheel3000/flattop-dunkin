@@ -31,7 +31,7 @@ export const GROUPS: Group[] = [
     { l: "Food cost", parts: [{ l: "Against 28%", at: ["home", "food"], words: "food cost 28% cogs bills" }, { l: "Should have used", at: ["use", ""], words: "recipes waste bacon portions expected usage shrink" }] }] },
   { k: "donuts", l: "Donuts", i: "chef-hat", was: ["Donuts"], tabs: [
     { l: "Overview", parts: [{ l: "Billed", at: ["donuts", ""], also: ["day"], words: "donuts supplyit kitchen billed by day" }, { l: "By store", at: ["donuts", "stores"], words: "donuts stores week invoice" }] },
-    one("Orders", "donuts", "orders", "donut orders order sheet standing order supplyit packs"),
+    { l: "Orders", parts: [{ l: "Suggested", at: ["donuts", "suggest"], words: "suggested donut order forecast what to order" }, { l: "What came", at: ["donuts", "orders"], words: "donut orders order sheet standing order supplyit packs" }] },
     { l: "Delivered and rung up", parts: [{ l: "Compare", at: ["donuts", "rung"], words: "donuts left over waste munchkins sell through" }, { l: "Count the case", at: ["donuts", "count"], words: "count what's left closing count morning opening donuts close" }, { l: "Pilot", at: ["donuts", "pilot"], words: "donut pilot who counted sold by kind waste" }] },
     { l: "Prices and fees", parts: [{ l: "Products and fees", at: ["donuts", "products"], words: "donuts" }, { l: "Price for one piece", at: ["donuts", "prices"], words: "donut prices" }] },
     one("Money back", "donuts", "back", "donuts too good to go leftover bags")] },

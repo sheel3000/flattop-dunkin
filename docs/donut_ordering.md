@@ -1,8 +1,8 @@
 # Ordering donuts better: what we hold, what is missing, and how to test an idea
 
-> Later on Jan 1: counting at close and in the morning exists (`docs/closing_count.md`). Once stores count, what was left and what sold by kind come from `donut_left_days()` and `donut_sold_days()`. Until then the gaps below stand.
+Written Jan 1, 2027. This page is the groundwork. **Suggested orders were built on it the same day: see `docs/donut_suggestions.md`.** They are only shown: nothing in this project places, changes or sends an order.
 
-Written Jan 1, 2027. **Nothing suggests an order yet, and nothing in this project places or changes one.** This page is the groundwork for that later.
+> Later on Jan 1: counting at close and in the morning exists (`docs/closing_count.md`). Once stores count, what was left and what sold by kind come from `donut_left_days()` and `donut_sold_days()`. Until then the gaps below stand.
 
 ## How an order works, as the data shows it
 

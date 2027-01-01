@@ -618,6 +618,14 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Nothing is counted and no pilot is running.** Every number in the pictures is made up.
 - `members.stores` is respected by the count functions only. Every other page still shows every store to every member.
 - Checks: `node app/test/donutcount.test.ts` (74) and `app/test/donutcount.draw.ts` (the whole walk: thumb only, a dropped connection, a lost answer, a photo waiting, the pilot started and judged).
+## Jan 1, 2027: suggested donut orders (branch `suggest`, database applied, not merged)
+
+- **Donuts > Orders** now opens on **Suggested** (`#/donuts/suggest`, `?day=`, `?store=`, `?cost=1..3`); the page that was there is the pill "What came" (`#/donuts/orders`, same address). Files: `pages/DonutSuggest.tsx`, `donutsuggest.ts`.
+- **It only shows.** No button orders, sends or saves.
+- **Database**: `20270102120000` to `20270102122500`. Morning job `kept-suggest`, 7:52 Central. The test is one command: `select public.donut_test();`.
+- **How it works, the test, what was tried and the gaps**: `docs/donut_suggestions.md`. No yearly dollar figure goes on the page until the test on days it never saw is in.
+- **Checks**: `node app/test/donutsuggest.test.ts`, and `app/test/donutsuggest.draw.ts`.
+
 ## Jan 1, 2027: Labor, Buying and Donuts by day, week, month or range (branch `period-ops`, not live)
 
 Every page under these three answers for the days in the top bar, next to the stretch before and the same stretch a year ago.

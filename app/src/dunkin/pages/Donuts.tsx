@@ -13,12 +13,13 @@ import { DonutOrders } from "@/dunkin/pages/DonutOrders";
 import { DonutCount } from "@/dunkin/pages/DonutCount";
 import { DonutPilot } from "@/dunkin/pages/DonutPilot";
 import { Billed, ByStore, PiecePrices, Products } from "@/dunkin/pages/DonutsPeriod";
+import { DonutSuggest } from "@/dunkin/pages/DonutSuggest";
 
 export type StoreD = { code: string; name: string | null; days?: { day: string; total: number; units: number; store_changes: number | null }[]; products?: { name: string; category: string | null; units: number; total: number; price: number | null }[]; invoices?: { invoice_date: string; total: number }[]; fees?: { name: string; total: number }[] };
 const SUB = "Orders from the central kitchen";
 /** What is behind the page's "i" on every tab: where it comes from */
 const ABOUT = (): Why[] => ["Supplyit is where the stores order donuts from the central kitchen; National DCP is for everything else.", S.scope.type === "all" ? "" : "All stores on Supplyit together: they are all in Illinois.", "Nothing is judged."];
-const TABS = [{ k: "", l: "Overview" }, { k: "orders", l: "Orders" }, { k: "day", l: "Overview" }, { k: "stores", l: "Stores" }, { k: "rung", l: "Delivered and rung up" }, { k: "count", l: "Count the case" }, { k: "pilot", l: "Pilot" }, { k: "products", l: "Products and fees" }, { k: "prices", l: "Prices" }, { k: "back", l: "Money back" }];
+const TABS = [{ k: "", l: "Overview" }, { k: "suggest", l: "Suggested" }, { k: "orders", l: "Orders" }, { k: "day", l: "Overview" }, { k: "stores", l: "Stores" }, { k: "rung", l: "Delivered and rung up" }, { k: "count", l: "Count the case" }, { k: "pilot", l: "Pilot" }, { k: "products", l: "Products and fees" }, { k: "prices", l: "Prices" }, { k: "back", l: "Money back" }];
 export const dname = (s: { code: string; name: string | null }) => (H.by[s.code] ? H.by[s.code].short : street(s.name || s.code));
 /** A price for one piece: cents matter here, so up to four places */
 export const each = (v: number | null | undefined) => (v == null ? "Not in" : "$" + (Math.abs(v) < 1 ? String(Math.round(v * 10000) / 10000).padEnd(4, "0") : v.toFixed(2)));
@@ -124,10 +125,13 @@ function PricesByMonth() {
   return <TableCard title="Price for one piece, by month" sub={monYs(M[0].month.slice(0, 7)) + " to " + monYs(M[M.length - 1].month.slice(0, 7))} tags={<Fixed t="By month" />} right={pages > 1 ? <Pager at={pg} of={pages} what="stretch of months" on={(n) => setPg(Math.max(0, Math.min(pages - 1, pg + n)))} /> : null} info={["Every month on file, whatever days are picked. Use the arrows to go back.", "A dash means it wasn't billed that month. Two prices mean stores were charged differently, or it changed partway.", "Shown, not judged."]} tools={<Find v={find} on={setFind} t="Find a product" />}>
     <SortTable key={t + pg} rows={list} cols={cols} id={(r) => r.name} name={(r) => r.name} sub={(r) => r.category || ""} nameL="Product" first="name" show={12} word="products" /></TableCard>;
 }
-/** Count the case and the pilot keep their own days, so they don't ask the top bar for any */
+/** Count the case, the pilot and the suggested orders keep their own days, so they don't ask the top bar for any */
 export function Donuts() {
-  useS(); const own = S.sub === "count" || S.sub === "pilot" ? S.sub : ""; if (!own) return <ByPeriod />;
-  return <Page title="Donuts" sub={own === "count" ? "What is in the case, morning and close" : "Counts, what sells by kind, and the pilot"} tabs={<SubTabs page="donuts" tabs={TABS} cur={own} />}>{own === "count" ? <DonutCount /> : <DonutPilot />}</Page>;
+  useS(); const tabs = <SubTabs page="donuts" tabs={TABS} cur={S.sub} />;
+  if (S.sub === "count") return <Page title="Donuts" sub="What is in the case, morning and close" tabs={tabs}><DonutCount /></Page>;
+  if (S.sub === "pilot") return <Page title="Donuts" sub="Counts, what sells by kind, and the pilot" tabs={tabs}><DonutPilot /></Page>;
+  if (S.sub === "suggest") return <Page title="Donuts" sub="What we would order, store by store" info={["Worked out each morning from what the register rang up, the store's checks, the weekday, holidays and snow. It is only shown here: nothing is ordered, changed or sent."]} tabs={tabs}><DonutSuggest /></Page>;
+  return <ByPeriod />;
 }
 function ByPeriod() {
   useS(); const p = usePeriod(), sub = TABS.some((t) => t.k === S.sub) ? S.sub : "", tabs = <SubTabs page="donuts" tabs={TABS} cur={sub} />, key = p.from + p.to, tag = S.scope.type === "all" ? null : <Tags><Tag icon="store">All stores together</Tag></Tags>, head = { title: "Donuts", sub: (sub === "orders" ? "" : SUB + ", ") + (p.k === "day" ? wd(p.to, "long") + ", " + mdY(p.to) : p.label), tabs };
