@@ -13,8 +13,8 @@ export const pctUp = (now: number | null | undefined, was: number | null | undef
 export const stateArg = () => (S.scope.type === "state" ? S.scope.value : null);
 
 /** One question asked twice: beside the stretch before, then beside a year before when the source goes back that far. d is the answer for the side picked */
-export function useSides<T extends { on_file?: { first?: string | null } | null }>(fn: string, p: View, args: Record<string, any>, ok: (d: T) => boolean) {
-  const base = { ...args, p_from: p.from, p_to: p.to }, a = useAsk<T>(fn, { ...base, p_cmp_from: p.prev.from, p_cmp_to: p.prev.to }), first = a.d?.on_file?.first, y = useAsk<T>(fn, a.d && first && p.year.to >= first ? { ...base, p_cmp_from: p.year.from, p_cmp_to: p.year.to } : null);
+export function useSides<T extends { on_file?: { first?: string | null } | null }>(fn: string, p: View, args: Record<string, any>, ok: (d: T) => boolean, /** the first day on file, when the answer itself doesn't say */ since?: string) {
+  const base = { ...args, p_from: p.from, p_to: p.to }, a = useAsk<T>(fn, { ...base, p_cmp_from: p.prev.from, p_cmp_to: p.prev.to }), first = a.d?.on_file?.first || since, y = useAsk<T>(fn, a.d && first && p.year.to >= first ? { ...base, p_cmp_from: p.year.from, p_cmp_to: p.year.to } : null);
   const [pick, setPick] = React.useState<Side>("prev"), has = { prev: !!a.d && ok(a.d), year: !!y.d && ok(y.d) }, side: Side | null = has[pick] ? pick : has.prev ? "prev" : has.year ? "year" : null;
   return { d: side === "year" ? y.d : a.d, err: a.err, again: a.again, side, with: side ? p[side] : null, both: has.prev && has.year, setPick };
 }
