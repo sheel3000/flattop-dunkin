@@ -1,4 +1,3 @@
--- DRAFT, NOT APPLIED (Jan 1, 2027). Waiting for a go from the coordinator and then the owner's approval card.
 -- dunkin_food, second version, and the two small tables it now reads. Additive: two new tables, one new function, one function replaced.
 -- Why: the first version read every bill line (1.8 million rows) on each call. It ran past the app's 8 second limit once all
 -- 18 months were loaded, and spilled to scratch files. Now the lines are added up once, a month at a time, by food_month_refresh(),
