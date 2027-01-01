@@ -1,20 +1,31 @@
-// A read-only look at a vendor site through a signed-in Kernel browser login. Sites: "oracle" (Oracle MICROS Simphony reporting,
-// Kernel login named oracle) and "ndcp" (National DCP, Kernel login named ndcp). The account owner signs in on Kernel's own page;
-// the login is never here.
+// A read-only look at a vendor site through a signed-in Kernel browser login. The sites are rows of the table look_sites
+// (today: oracle, ndcp, supplyit). The account owner signs in on Kernel's own page; the login is never here.
 // Held to reading:
 //   1. Every request the browser tries to send is checked before it leaves. GET passes unless its path holds a write word.
 //      A POST to the site passes only when its path holds a read word and no write word. PUT, PATCH, DELETE are stopped and listed.
-//      Named exceptions live in the table look_allow (site, host, path, why): a POST whose address starts with one passes. Today:
-//      Oracle's "generate" (runs a report) and National DCP's "changepc" (switches which store the session shows).
+//      Named exceptions live in the table look_allow (site, host, path, why): a request whose address starts with one passes.
 //   2. Never signs out: sign-out, session end and token revoke are stopped on any host.
 //   3. Addresses for employees, payroll, users, security, admin, cart, checkout and payment are refused and not recorded.
 //   4. Clicks are only on menu items, tabs and links named in the request; never one that saves, deletes, orders, pays or submits.
-// explore: what a page and its frames show (menu words, headings, a short outline of the text, form fields) and the shape of each
-//   data call (path, parameter names, field names, types). Extras: pick_option { picker name: option text or "#index" },
-//   press: "Search" | "Go", rows: N reads the first N rows of each table (columns that name a person are hidden),
+//      ("Add Locations" and "Select Locations" are allowed: they only choose which stores a report covers.)
+//      The only things ever typed are dates, a short search word, and the column list of an export (owner said yes, Dec 31), and the only
+//      buttons pressed are Search / Go / Apply / View / Find / Refresh / Build Report. A report is never asked for by email.
+// explore: what a page and its frames show (menu words, headings, an outline of the text without its pickers, form fields) and each
+//   data call (path, parameter names, field names, types; for a non-JSON answer just its kind). Extras:
+//   clicks: [label] (a label starting with ~ matches part of the text; ending in #2 takes the second match), settle: ms to wait after the last click, find: "word" returns the page text around that word,
+//   pick_option { picker name: option text or "#index" }, fill_dates: ["MM/DD/YYYY", ...] (chosen on the page's own calendar),
+//   fill_text { input name: word or date }, set_checks { name: choice } chooses a radio or ticks a box of a report filter, tick: [label] ticks a box by its label,
+//   column_spec: "..." writes the column list of an export into its Column Specification box,
+//   press: "Search" | "Go" | "Apply" | "Build Report"; with post_form: true the form's answer is asked for the way the button would
+//   (following the report address it names) and read as tables or the rows of a CSV, instead of pressing.
+//   rows: N reads the first N rows of each table (columns that name a person are hidden),
 //   values: [path part] (oracle only) returns the text of a report's answer,
-//   each: { name, from, count } walks a picker's options and reads the tables at each, more_urls: [...] reads the tables at each address,
-//   keep: "label" stores what was read in raw_pulls (site, what = label) and answers with counts only.
+//   each: { name, from, count, press, once: [picker names chosen once before the walk] } walks a picker's options (choosing the other
+//   pickers, typing and pressing at each if asked) and reads the tables,
+//   more_urls: [...] opens each address and reads it (visit_clicks: [labels] are clicked there first),
+//   each_click: { start, labels } opens start, clicks a label, then reads more_urls, for each label,
+//   keep: "label" stores what was read in raw_pulls (site, what = label) and answers with counts only. Kept report answers drop
+//   their display-only parts (formatting, classes) so a large report fits.
 // get: asks the site for one of its own GET addresses the way its page does, and answers with the shape; values come back only for
 //   the fields named in "pick", and never for a field that names a person, a login or a contact.
 // relogin: asks Kernel to sign in again with the credentials the owner saved on Kernel (owner said yes for Oracle, Dec 31). They never pass through here.
@@ -25,15 +36,18 @@ const KEY = "ct-test-8f3a1c7e52d94b06";   // a one-off word while this is being 
 const env = (k: string) => (Deno.env.get(k) ?? "").trim();
 const client = () => { const k = env("KERNEL_API_KEY"); if (!k) throw new Error("KERNEL_API_KEY is not set in this project's secrets"); return new Kernel({ apiKey: k }); };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
-const SITES: Record<string, { is: RegExp; hosts: string }> = {
-  oracle: { is: /oracle|micros|simphony/i, hosts: "(^|\\.)(oraclerestaurants\\.com|oracleindustry\\.com|oraclecloud\\.com|oracle\\.com)$" },
-  ndcp: { is: /ndcp|nationaldcp|national dcp/i, hosts: "(^|\\.)(nationaldcp\\.com|ndcp\\.com|natdcp\\.com|ndcpmarketplace\\.com)$" },
-};
 const OFF = "(employee|payroll|paycheck|workforce|bank|users?\\b|security|password|admin|w-?2|ssn|cart|checkout|payment|pay-?now|credit-?card|billing)";
 const off = new RegExp(OFF, "i");
 const PERSONFIELD = /user|email|phone|employee|owner|contact|password|token|ssn|secret/i;
+const NEVERCLICK = /save|delete|remove|submit|post|approve|send|email|sign ?out|log ?out|\badd\b|create|\bnew\b|edit|update|import|upload|schedule|reset|password|order now|place|checkout|cart|pay|buy|reorder|confirm|archive|generate|print/i;
 type Allow = { host: string; path: string };
+type Site = { is: RegExp; hosts: string };
 const dbHead = () => ({ apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: "Bearer " + env("SUPABASE_SERVICE_ROLE_KEY"), "content-type": "application/json" });
+async function siteOf(name: string): Promise<Site | null> {
+  try { const r = await fetch(env("SUPABASE_URL") + "/rest/v1/look_sites?select=match,hosts&site=eq." + encodeURIComponent(name), { headers: dbHead() }); const j = await r.json();
+    if (Array.isArray(j) && j[0] && typeof j[0].match === "string" && typeof j[0].hosts === "string") return { is: new RegExp(j[0].match, "i"), hosts: j[0].hosts }; } catch (_e) { /* no such site */ }
+  return null;
+}
 async function allowed(site: string): Promise<Allow[]> {
   try { const r = await fetch(env("SUPABASE_URL") + "/rest/v1/look_allow?select=host,path&site=eq." + encodeURIComponent(site), { headers: dbHead() });
     const j = await r.json(); return Array.isArray(j) ? j.filter((x) => typeof x.host === "string" && typeof x.path === "string" && x.path.length > 5 && !off.test(x.path)).slice(0, 12) : []; } catch (_e) { return []; }
@@ -53,79 +67,149 @@ const HOST = new RegExp(${JSON.stringify(hosts)}, "i"), ALLOW = ${JSON.stringify
 const shape = (v, d = 0) => v === null ? "null" : Array.isArray(v) ? (v.length ? ["(" + v.length + ")", d < 4 ? shape(v[0], d + 1) : "..."] : []) : typeof v === "object" ? (d < 4 ? Object.fromEntries(Object.entries(v).slice(0, 70).map(([k, x]) => [k, shape(x, d + 1)])) : "{}") : typeof v;
 const words = (p) => p.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 await context.route("**/*", (route) => { const rq = route.request(), m = rq.method(); let u; try { u = new URL(rq.url()); } catch { return route.abort(); }
-  const own = HOST.test(u.hostname), w = words(u.pathname), file = /\\.[a-z0-9]{2,5}$/i.test(u.pathname);
+  const own = HOST.test(u.hostname), w = words(u.pathname), file = /\\.[a-z0-9]{2,5}$/i.test(u.pathname), named = own && ALLOW.some((a) => u.hostname === a.host && u.pathname.startsWith(a.path));   // named: an exception from look_allow
   let ok;
   if (/log-?out|sign-?out|log-?off|end-?session|revoc|revoke/i.test(u.pathname + u.search)) ok = false;
-  else if (m === "GET" || m === "HEAD" || m === "OPTIONS") ok = file || !w.some((x) => WRITE.has(x));
+  else if (m === "GET" || m === "HEAD" || m === "OPTIONS") ok = file || named || !w.some((x) => WRITE.has(x));
   else if (m === "POST" && /(^|\\.)kernel\\.sh$/i.test(u.hostname)) ok = true;
-  else if (m === "POST" && own && ALLOW.some((a) => u.hostname === a.host && u.pathname.startsWith(a.path))) ok = true;   // a named exception from look_allow
+  else if (m === "POST" && named) ok = true;
   else if (m === "POST" && own) ok = !w.some((x) => WRITE.has(x)) && w.some((x) => READ.has(x)) && !/\\bmutation\\b/i.test((rq.postData() || "").slice(0, 4000));
   else ok = false;
   if (!ok) { blocked.push(m + " " + u.hostname + u.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{20,}|\\d{4,}/gi, "{id}")); return route.abort(); } return route.continue(); });
 `;
-type Each = { name: string; from: number; count: number; wait: number } | null;
-const EXPLORE = (hosts: string, allow: Allow[], urls: string[], clicks: string[], values: string[], pickOpt: Record<string, string>, press: string, rowsN: number, textCap: number, each: Each, more: string[]) => `${GUARD(hosts, allow)}
-const OFF = new RegExp(${JSON.stringify(OFF)}, "i"), VALUES = ${JSON.stringify(values)};
+type Each = { name: string; from: number; count: number; wait: number; press: boolean; once: string[] } | null;
+type Opt = { values: string[]; pickOpt: Record<string, string>; press: string; rows: number; textCap: number; each: Each; more: string[]; dates: string[]; compact: boolean; texts: Record<string, string>; settle: number; eachClick: { start: string; labels: string[] } | null; vclicks: string[]; checks: Record<string, string>; ticks: string[]; form: boolean; spec: string; find: string };
+const EXPLORE = (hosts: string, allow: Allow[], urls: string[], clicks: string[], o: Opt) => `${GUARD(hosts, allow)}
+const OFF = new RegExp(${JSON.stringify(OFF)}, "i"), VALUES = ${JSON.stringify(o.values)}, MINI = [${JSON.stringify(OFF)}, ${JSON.stringify(o.find)}];
 const sentOf = (v, k = "", d = 0) => v === null ? null : Array.isArray(v) ? v.slice(0, 6).map((x) => sentOf(x, k, d + 1)) : typeof v === "object" ? (d < 4 ? Object.fromEntries(Object.entries(v).slice(0, 40).map(([kk, x]) => [kk, sentOf(x, kk, d + 1)])) : "{}") : typeof v === "string" ? (/user|name|email|by$|comment|note|pass|token|secret/i.test(k) || v.length > 28 || /[@\\s]/.test(v) ? "text(" + v.length + ")" : v) : v;
+const strip = (v) => Array.isArray(v) ? v.map(strip) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== "formatting" && k !== "classes" && k !== "autoExpand").map(([k, x]) => [k, strip(x)])) : v;
 const out = []; let calls = [];
-page.on("response", async (rs) => { try { const rq = rs.request(), u = new URL(rs.url()); if (!HOST.test(u.hostname) || !/json/.test(rs.headers()["content-type"] || "")) return;
+page.on("response", async (rs) => { try { const rq = rs.request(), u = new URL(rs.url()); if (!HOST.test(u.hostname)) return; const ct = rs.headers()["content-type"] || "";
   if (/jet-composites|\\/translation\\//.test(u.pathname)) return;
   const at = u.hostname + u.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{20,}|\\d{4,}/gi, "{id}");
+  if (!/json/.test(ct)) { if (/^(xhr|fetch)$/.test(rq.resourceType()) || rq.method() === "POST") calls.push({ m: rq.method(), at, status: rs.status(), kind: ct.split(";")[0] || rq.resourceType(), q: [...new Set([...u.searchParams.keys()])].slice(0, 20) }); return; }
   if (OFF.test(u.pathname) || /oidc|oauth|token|idm|isloggedin/i.test(u.hostname + u.pathname)) { calls.push({ m: rq.method(), at: at.replace(/\\/[^/]*$/, "/(not recorded)"), status: rs.status() }); return; }
   let sent = null; try { const p = rq.postData(); if (p) sent = JSON.stringify(sentOf(JSON.parse(p))).slice(0, 900); } catch {}
-  let s = null, bytes = null, text = null; try { const t = await rs.text(); bytes = t.length; s = shape(JSON.parse(t)); if (VALUES.some((v) => u.pathname.includes(v))) text = t.slice(0, ${textCap}); } catch {}
+  let s = null, bytes = null, text = null; try { const t = await rs.text(); bytes = t.length; const j = JSON.parse(t); s = shape(j); if (VALUES.some((v) => u.pathname.includes(v))) { const c = ${o.compact} ? JSON.stringify(strip(j)) : t; text = c.length > ${o.textCap} ? null : c; if (text === null) s = { tooBig: c.length }; } } catch {}
   calls.push({ m: rq.method(), at, q: [...new Set([...u.searchParams.keys()])].slice(0, 30), sent, status: rs.status(), bytes, res: JSON.stringify(s).slice(0, 2200), text }); } catch {} });
-const look = async () => await page.evaluate((offSrc) => { const OFF = new RegExp(offSrc, "i"), t = (b) => (b.textContent || "").trim().replace(/\\s+/g, " "), seen = (e) => !!(e.offsetParent || e.getClientRects().length);
+// what a document shows: headings, menu words, form fields, and its text without pickers, scripts or people's names
+const mini = ([offSrc, find]) => { const OFF = new RegExp(offSrc, "i"), t = (b) => (b.textContent || "").trim().replace(/\\s+/g, " "), seen = (e) => !!(e.offsetParent || e.getClientRects().length);
   const PERSON = /profile|franchisee|welcome|hello|signed in|my account|\\bhi\\b/i;
-  const menu = [...new Set([...document.querySelectorAll("nav a, nav button, [role=menuitem], [role=tab], [role=treeitem], [role=link], a[href], button, input[type=submit], input[type=button]")].filter(seen).map((b) => (t(b) || b.value || "").slice(0, 44)).filter((x) => x && x.length > 1 && !OFF.test(x) && !PERSON.test(x) && !/@/.test(x)))].slice(0, 140);
-  const main = document.querySelector("main, [role=main], #main-content, #content, .region-content") || document.body;
-  return { title: document.title.split("|").map((x) => x.trim()).filter((x) => !/^[a-z]+\\d+$/i.test(x)).join(" | ").slice(0, 80), password: [...document.querySelectorAll("input[type=password]")].some(seen), captcha: [...document.querySelectorAll("iframe[src*=captcha],[class*=captcha],[id*=captcha]")].some(seen),
-    heads: [...new Set([...document.querySelectorAll("h1,h2,h3,h4,th,label,legend,[role=columnheader]")].filter(seen).map((b) => t(b).slice(0, 40)).filter((x) => x && !PERSON.test(x)))].slice(0, 80), menu,
-    outline: (main.innerText || "").replace(/\\S+@\\S+/g, "(email)").replace(/[A-Z][a-z]+ [A-Z][a-z]+, DD Franchisee/g, "(account)").replace(/\\s+/g, " ").trim().slice(0, 1100),
-    fields: [...document.querySelectorAll("select, input:not([type=hidden]):not([type=password]), textarea")].filter(seen).slice(0, 24).map((e) => ({ tag: e.tagName.toLowerCase(), name: String(e.name || e.id || e.getAttribute("aria-label") || e.placeholder || "").slice(0, 40), type: e.type || null, options: e.tagName === "SELECT" ? e.options.length : undefined })),
-    links: [...new Set([...document.querySelectorAll("a[href]")].map((a) => { try { const u = new URL(a.href, location.href); return u.hostname + u.pathname + u.hash.split("?")[0]; } catch { return null; } }).filter((x) => x && !OFF.test(x)))].slice(0, 160) }; }, ${JSON.stringify(OFF)}).catch(() => null);
-// the same look inside each frame of the page: some sites draw their whole tool in one
-const mini = () => { const t = (b) => (b.textContent || "").trim().replace(/\\s+/g, " "), seen = (e) => !!(e.offsetParent || e.getClientRects().length);
-  return { title: document.title.slice(0, 60), heads: [...new Set([...document.querySelectorAll("h1,h2,h3,h4,th,label,legend")].filter(seen).map((b) => t(b).slice(0, 40)).filter(Boolean))].slice(0, 80),
-    menu: [...new Set([...document.querySelectorAll("a, button, input[type=submit], input[type=button], [role=tab], [role=menuitem]")].filter(seen).map((b) => (t(b) || b.value || "").slice(0, 44)).filter((x) => x && x.length > 1 && !/@/.test(x)))].slice(0, 100),
-    fields: [...document.querySelectorAll("select, input:not([type=hidden]):not([type=password]), textarea")].filter(seen).slice(0, 24).map((e) => ({ tag: e.tagName.toLowerCase(), name: String(e.name || e.id || e.placeholder || "").slice(0, 40), type: e.type || null, options: e.tagName === "SELECT" ? e.options.length : undefined })),
-    links: [...new Set([...document.querySelectorAll("a[href]")].map((a) => { try { const u = new URL(a.href, location.href); return u.hostname + u.pathname; } catch { return null; } }).filter(Boolean))].slice(0, 60),
-    outline: (document.body ? document.body.innerText || "" : "").replace(/\\S+@\\S+/g, "(email)").replace(/\\s+/g, " ").trim().slice(0, 900) }; };
-const inside = async () => { const fs = []; for (const f of page.frames().slice(1, 5)) { let at = null; try { const u = new URL(f.url()); at = u.hostname + u.pathname.replace(/\\d{5,}/g, "{id}"); } catch {} if (!at || OFF.test(at) || /chromewebdata|^blank/.test(at)) continue; try { fs.push({ at, ...(await f.evaluate(mini)) }); } catch (e) { fs.push({ at, err: String(e).slice(0, 80) }); } } return fs; };
+  const main = document.querySelector("main, [role=main], #main-content, #content, .region-content") || document.body, c = main ? main.cloneNode(true) : null;
+  if (c) c.querySelectorAll("select, option, script, style, noscript").forEach((e) => e.remove());
+  const text = (c ? c.textContent || "" : "").replace(/\\S+@\\S+/g, "(email)").replace(/[A-Z][a-z]+ [A-Z][a-z]+, DD Franchisee/g, "(account)").replace(/Posted by [^.\\n]{2,40}/g, "Posted by (name)").replace(/Welcome \\w+/g, "Welcome (name)").replace(/\\s+/g, " ").trim();
+  let found; if (find && document.body) { const c2 = document.body.cloneNode(true); c2.querySelectorAll("script, style, noscript, nav, header").forEach((e) => e.remove()); const full = (c2.textContent || "").replace(/\\S+@\\S+/g, "(email)").replace(/\\s+/g, " "), low = full.toLowerCase(); found = []; let i = -1; while (found.length < 3 && (i = low.indexOf(find.toLowerCase(), i + 1)) >= 0) { found.push(full.slice(Math.max(0, i - 300), i + 1100)); i += 1100; } }
+  return { title: document.title.split("|").map((x) => x.trim()).filter((x) => !/^[a-z]+\\d+$/i.test(x)).join(" | ").slice(0, 80), password: [...document.querySelectorAll("input[type=password]")].some(seen), captcha: [...document.querySelectorAll("iframe[src*=captcha],[class*=captcha],[id*=captcha]")].some(seen), found,
+    heads: [...new Set([...document.querySelectorAll("h1,h2,h3,h4,th,label,legend,[role=columnheader]")].filter(seen).map((b) => t(b).slice(0, 40)).filter((x) => x && !PERSON.test(x)))].slice(0, 80),
+    menu: [...new Set([...document.querySelectorAll("nav a, nav button, [role=menuitem], [role=tab], [role=treeitem], [role=link], a[href], button, input[type=submit], input[type=button]")].filter(seen).map((b) => (t(b) || b.value || "").slice(0, 44)).filter((x) => x && x.length > 1 && !OFF.test(x) && !PERSON.test(x) && !/@/.test(x)))].slice(0, 150),
+    outline: text.slice(0, 1000), tail: text.length > 1000 ? text.slice(-600) : "",
+    fields: [...document.querySelectorAll("select, input:not([type=hidden]):not([type=password]), textarea")].filter((e) => seen(e) || (e.tagName === "TEXTAREA" && /specification/i.test(e.name || ""))).slice(0, 30).map((e) => ({ tag: e.tagName.toLowerCase(), name: String(e.name || e.id || e.getAttribute("aria-label") || e.placeholder || "").slice(0, 70), id: String(e.id || "").slice(0, 30), type: e.type || null, options: e.tagName === "SELECT" ? e.options.length : undefined, chosen: e.tagName === "SELECT" && e.selectedOptions[0] ? (e.selectedOptions[0].textContent || "").trim().slice(0, 30) : undefined, some: e.tagName === "SELECT" && e.options.length <= 14 ? [...e.options].map((x) => (x.textContent || "").trim().slice(0, 24)) : undefined, value: e.tagName === "TEXTAREA" && /specification/i.test(e.name || "") ? String(e.value).replace(/\\S+@\\S+/g, "(email)").slice(0, 1200) : e.tagName === "INPUT" && (/date/i.test(e.name || "") || /^dp/.test(e.id || "") || e.classList.contains("hasDatepicker")) ? String(e.value).slice(0, 12) : undefined, on: e.type === "radio" || e.type === "checkbox" ? e.checked : undefined })),
+    links: [...new Set([...document.querySelectorAll("a[href]")].map((a) => { try { const u = new URL(a.href, location.href); return /^https?:$/.test(u.protocol) ? u.hostname + u.pathname + u.hash.split("?")[0] : null; } catch { return null; } }).filter((x) => x && !OFF.test(x) && !/@/.test(x)))].slice(0, 170) }; };
+const look = async () => await page.evaluate(mini, MINI).catch(() => null);
+const inside = async () => { const fs = []; for (const f of page.frames().slice(1, 5)) { let at = null; try { const u = new URL(f.url()); at = u.hostname + u.pathname.replace(/\\d{5,}/g, "{id}"); } catch {} if (!at || OFF.test(at) || /chromewebdata|^blank/.test(at)) continue; try { fs.push({ at, ...(await f.evaluate(mini, MINI)) }); } catch (e) { fs.push({ at, err: String(e).slice(0, 80) }); } } return fs; };
 const where = () => { try { const u = new URL(page.url()); return u.hostname + u.pathname.replace(/\\d{4,}/g, "{id}") + u.hash.split("?")[0]; } catch { return null; } };
 const everywhere = () => [page, ...page.frames().slice(1)];
+const pops = []; context.on("page", (p) => { if (p !== page) pops.push(p); });
+const clickOn = async (label) => { const m = label.match(/^(.*)#(\\d)$/), nth = m ? Number(m[2]) - 1 : 0, raw = m ? m[1] : label, part = raw.startsWith("~"), want = part ? raw.slice(1) : raw; for (const f of everywhere()) { const all = f.getByText(want, { exact: !part }); if ((await all.count().catch(() => 0)) > nth) { await all.nth(nth).click({ timeout: 8000 }); return true; } } throw new Error("not on the page"); };
 for (const url of ${JSON.stringify(urls)}) {
   calls = []; let err = null;
-  try { await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 }); await page.waitForTimeout(${each || more.length ? 7000 : 12000}); } catch (e) { err = String(e).slice(0, 200); }
+  try { await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 }); await page.waitForTimeout(${o.each || o.more.length || o.eachClick ? 6000 : 12000}); } catch (e) { err = String(e).slice(0, 200); }
   const pg = await look(); out.push({ url, at: where(), err, page: pg, inside: await inside(), calls: calls.slice(0, 40) });
   if (pg && (pg.password || pg.captcha)) return { out, stopped: pg.password ? "asked for a password: signed out" : "captcha", blocked: [...new Set(blocked)].slice(0, 40) };
 }
-const NEVER = /save|delete|remove|submit|post|approve|send|email|sign ?out|log ?out|\\badd\\b|create|\\bnew\\b|edit|update|apply|import|upload|schedule|reset|password|order now|place|checkout|cart|pay|buy|reorder|confirm/i;
 for (const label of ${JSON.stringify(clicks)}) {
   calls = []; let err = null, did = false;
-  if (NEVER.test(label) || OFF.test(label)) { out.push({ click: label, err: "refused: not a reading click" }); continue; }
-  try { let el = null; for (const f of everywhere()) { const c = f.getByText(label, { exact: true }).first(); if (await c.count().catch(() => 0)) { el = c; break; } }
-    if (!el) throw new Error("not on the page"); await el.click({ timeout: 8000 }); did = true; await page.waitForTimeout(${values.length ? 16000 : 9000}); } catch (e) { err = String(e).slice(0, 160); }
+  try { await clickOn(label); did = true; await page.waitForTimeout(${o.values.length ? 16000 : 8000}); } catch (e) { err = String(e).slice(0, 160); }
   const pg = await look(); out.push({ click: label, did, at: where(), err, page: pg, inside: await inside(), calls: calls.slice(0, 40) });
   if (pg && (pg.password || pg.captcha)) break;
 }
-// reading what a page lists: choose an option in a named picker, press a named search button, then read the tables
-const PICK = ${JSON.stringify(pickOpt)}, PRESS = ${JSON.stringify(press)}, ROWS = ${rowsN}, EACH = ${JSON.stringify(each)}, MORE = ${JSON.stringify(more)}, did = {};
-const readTables = async (n) => { const all = []; for (const f of everywhere()) { try { const got = await f.evaluate((n) => { const t = (b) => (b.innerText || b.textContent || "").trim().replace(/\\s+/g, " "), HIDE = /contact|user|email|phone|driver|employee|signed|received by|server|cashier|buyer|entered by/i;
-  return [...document.querySelectorAll("table")].filter((x) => x.rows.length > 1 && x.querySelectorAll("th").length && (x.offsetParent || x.getClientRects().length)).slice(0, 4).map((x) => { const head = [...x.querySelectorAll("th")].map((h) => t(h).slice(0, 30)), body = [...x.rows].filter((r) => r.querySelectorAll("td").length);
+if (${o.settle} > 0) { calls = []; await page.waitForTimeout(${o.settle}); out.push({ settled: ${o.settle}, at: where(), calls: calls.slice(0, 40) }); }
+// reading what a page lists: choose an option in a named picker, set report choices, type dates or a search word, press its button, read the tables
+const PICK = ${JSON.stringify(o.pickOpt)}, PRESS = ${JSON.stringify(o.press)}, ROWS = ${o.rows}, EACH = ${JSON.stringify(o.each)}, MORE = ${JSON.stringify(o.more)}, DATES = ${JSON.stringify(o.dates)}, TEXTS = ${JSON.stringify(o.texts)}, EC = ${JSON.stringify(o.eachClick)}, VCLICKS = ${JSON.stringify(o.vclicks)}, CHECKS = ${JSON.stringify(o.checks)}, TICKS = ${JSON.stringify(o.ticks)}, FORM = ${o.form}, SPEC = ${JSON.stringify(o.spec)}, CAP = ${o.compact ? 300000 : 3000}, did = {};
+const readTables = async (n) => { const all = []; for (const f of everywhere()) { try { const got = await f.evaluate((n) => { const t = (b) => (b.innerText || b.textContent || "").trim().replace(/\\s+/g, " "), HIDE = /user|email|phone|driver|employee|signed|received by|delivered by|posted by|server|cashier|buyer|entered by/i;
+  return [...document.querySelectorAll("table")].filter((x) => x.rows.length > 1 && x.querySelectorAll("th").length && (x.offsetParent || x.getClientRects().length)).slice(0, 6).map((x) => { const head = [...x.querySelectorAll("th")].map((h) => t(h).slice(0, 30)), body = [...x.rows].filter((r) => r.querySelectorAll("td").length);
     return { head, total: body.length, rows: body.slice(0, n).map((r) => [...r.cells].map((c, i) => HIDE.test(head[i] || "") ? "(hidden)" : t(c).replace(/\\S+@\\S+/g, "(email)").slice(0, 64))) }; }); }, n);
   if (got.length) all.push({ at: (() => { try { const u = new URL(f.url()); return u.hostname + u.pathname; } catch { return null; } })(), tables: got }); } catch {} } return all; };
-for (const name of Object.keys(PICK)) { for (const f of everywhere()) { try { const sel = f.locator("select[name='" + name + "']").first(); if (!(await sel.count())) continue;
-  const opts = await sel.locator("option").allTextContents(), want = PICK[name], i = /^#\\d+$/.test(want) ? Number(want.slice(1)) : opts.findIndex((o) => o.trim().toLowerCase().startsWith(want.toLowerCase()));
-  if (i < 0 || i >= opts.length) { did[name] = "no such option"; break; } await sel.selectOption({ index: i }); did[name] = "chose option " + i + " of " + opts.length; await page.waitForTimeout(6000); break; } catch (e) { did[name] = String(e).slice(0, 100); } } }
-if (PRESS) { if (!/^(search|go|view|find|refresh)$/i.test(PRESS)) did.press = "refused"; else { calls = []; did.press = "not found"; for (const f of everywhere()) { try { const b = f.locator("input[type=submit][value='" + PRESS + "'], input[type=button][value='" + PRESS + "'], button:has-text('" + PRESS + "')").first(); if (!(await b.count())) continue; await b.click({ timeout: 8000 }); did.press = "pressed"; await page.waitForTimeout(10000); break; } catch (e) { did.press = String(e).slice(0, 100); } } } }
-let tables = null, end = null; const sets = [];
-if (ROWS > 0 && !EACH && !MORE.length) { tables = await readTables(ROWS); end = await look(); }
-if (EACH) { let opts = []; try { opts = await page.locator("select[name='" + EACH.name + "']").first().locator("option").allTextContents(); } catch {} did.options = opts.length;
+// a window the site opens (a built report): its tables and text are read, then it is closed
+const readPops = async () => { const got = []; for (const p of pops.splice(0)) { try { await p.waitForLoadState("domcontentloaded", { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(2500); let at = null; try { const u = new URL(p.url()); at = u.hostname + u.pathname; } catch {}
+  if (!at || OFF.test(at)) { await p.close().catch(() => {}); continue; }
+  const r = await p.evaluate(([n, cap]) => { const t = (c) => (c.textContent || "").trim().replace(/\\s+/g, " "), HIDE = /user|email|phone|driver|employee|signed|server|cashier|buyer|\\bby$/i;
+    const tables = [...document.querySelectorAll("table")].map((x) => { const rs = [...x.rows]; if (rs.length < 2) return null; const head = [...rs[0].cells].map((c) => t(c).slice(0, 30)); return { head, total: rs.length - 1, rows: rs.slice(1, n + 1).map((r) => [...r.cells].map((c, i) => HIDE.test(head[i] || "") ? "(hidden)" : t(c).replace(/\\S+@\\S+/g, "(email)").slice(0, 64))) }; }).filter(Boolean).slice(0, 60);
+    return { title: document.title.slice(0, 80), tables, text: (document.body ? document.body.innerText || "" : "").replace(/\\S+@\\S+/g, "(email)").slice(0, cap) }; }, [ROWS || 30, CAP]).catch((e) => ({ err: String(e).slice(0, 100) }));
+  got.push({ at, ...r }); await p.close().catch(() => {}); } catch (e) { got.push({ err: String(e).slice(0, 100) }); } } return got; };
+// dates are chosen the way a person does: through the calendar's own widget when the page exposes it, otherwise by opening the calendar and picking the day
+const fillDates = async () => { if (!DATES.length) return "none"; const errs = []; for (const f of everywhere()) { try {
+  const r = await f.evaluate(async (dates) => { const ins = [...document.querySelectorAll("input[id^='dp'], input.hasDatepicker")]; if (ins.length < dates.length) return null;
+    const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], how = [];
+    let $ = null; for (const k of ["jQuery", "$", "$j", "jq", ...Object.getOwnPropertyNames(window).filter((x) => /^DP_jQuery_/.test(x))]) { try { const c = window[k]; if (c && c.fn && c.fn.datepicker) { $ = c; break; } } catch {} }
+    for (let i = 0; i < dates.length; i++) { const el = ins[i], [m, day, y] = dates[i].split("/").map(Number), was = el.value; let by = "";
+      try { if ($) { $(el).datepicker("setDate", new Date(y, m - 1, day)); by = "widget (" + $(el).datepicker("option", "dateFormat") + ")"; const os = $(el).datepicker("option", "onSelect"); if (typeof os === "function") { os.call(el, el.value, $.datepicker._getInst(el)); by += "+select"; } } } catch (e) { by = "widget failed " + String(e).slice(0, 40); }
+      if (!$ || /failed/.test(by)) { try { el.focus(); el.dispatchEvent(new MouseEvent("click", { bubbles: true })); await sleep(400); const box = document.querySelector("#ui-datepicker-div"); if (!box || !box.querySelector(".ui-datepicker-calendar")) by += " no calendar opened";
+        else { let reach = true; for (let n = 0; n < 60; n++) { const ys = box.querySelector(".ui-datepicker-year"), ms = box.querySelector(".ui-datepicker-month"); if (!ys || !ms) { reach = false; by += " no month shown"; break; }
+            const cy = Number(ys.tagName === "SELECT" ? ys.value : ys.textContent), cm = ms.tagName === "SELECT" ? Number(ms.value) + 1 : MON.indexOf((ms.textContent || "").trim().toLowerCase().slice(0, 3)) + 1, diff = (y - cy) * 12 + (m - cm); if (!diff) break;
+            const b = box.querySelector(diff < 0 ? ".ui-datepicker-prev" : ".ui-datepicker-next"); if (!b || b.classList.contains("ui-state-disabled")) { reach = false; by += " stopped at " + cm + "/" + cy; break; } b.click(); await sleep(140); }
+          const a = reach ? [...box.querySelectorAll("td:not(.ui-datepicker-other-month):not(.ui-state-disabled) a")].find((x) => (x.textContent || "").trim() === String(day)) : null; if (a) { a.click(); await sleep(300); by += " calendar"; } else by += " day not offered"; } } catch (e) { by += " calendar failed " + String(e).slice(0, 40); } }
+      how.push("was " + (was || "empty") + " now " + (el.value || "empty") + " by " + by.trim()); }
+    return how.join("; "); }, DATES);
+  if (r) return r; } catch (e) { errs.push(String(e).slice(0, 90)); } } return errs.join("; ") || "no date boxes"; };
+const fillTexts = async () => { const done = []; for (const name of Object.keys(TEXTS)) { let hit = false; for (const f of everywhere()) { try { const i = f.locator("input[name=" + JSON.stringify(name) + "]").first(); if (!(await i.count())) continue; await i.fill(TEXTS[name]); done.push(name); hit = true; break; } catch (e) { done.push(name + ": " + String(e).slice(0, 60)); hit = true; break; } } if (!hit) done.push(name + ": no such box"); } return done.join(", ") || "none"; };
+// the column list of an export, written into its Column Specification box (owner said yes, Dec 31). Says how long the box was before.
+const setSpec = async () => { for (const f of everywhere()) { try { const r = await f.evaluate((spec) => { const el = [...document.querySelectorAll("textarea")].find((e) => /SpecificationFromUser$/.test(e.name || "")); if (!el) return null; const was = el.value; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(el, spec); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); return "was " + was.length + " chars, now " + el.value.length; }, SPEC); if (r) return r; } catch (e) { return String(e).slice(0, 80); } } return "no such box"; };
+// report choices: a box ticked by its label, a radio or box set by its name. An email choice is refused.
+const setChecks = async () => { const done = [];
+  for (const t of TICKS) { let r = "not on the page"; for (const f of everywhere()) { try { const g = await f.evaluate((t) => { const seen = (e) => !!(e.offsetParent || e.getClientRects().length), txt = (e) => ((e.labels && e.labels[0] ? e.labels[0].textContent : "") || (e.nextElementSibling ? e.nextElementSibling.textContent : "") || (e.nextSibling ? e.nextSibling.textContent : "") || "").trim().replace(/\\s+/g, " ");
+      const el = [...document.querySelectorAll("input[type=checkbox]")].filter(seen).find((e) => txt(e) === t); if (!el) return null; if (!el.checked) el.click(); return el.checked ? "on" : "off"; }, t); if (g) { r = g; break; } } catch (e) { r = String(e).slice(0, 50); break; } } done.push(t + ": " + r); }
+  for (const name of Object.keys(CHECKS)) { let r = "not on the page"; for (const f of everywhere()) { try { const g = await f.evaluate(([name, want]) => { const els = [...document.querySelectorAll("input[type=radio], input[type=checkbox]")].filter((e) => e.name === name); if (!els.length) return null;
+      const lab = (e) => ((e.labels && e.labels[0] ? e.labels[0].textContent : "") || (e.nextSibling ? e.nextSibling.textContent : "") || "").trim().replace(/\\s+/g, " "), w = want.toLowerCase();
+      if (els.length === 1 && els[0].type === "checkbox") { const on = !/^(off|false|no)$/.test(w); if (els[0].checked !== on) els[0].click(); return els[0].checked ? "on" : "off"; }
+      const el = els.find((e) => String(e.value).toLowerCase() === w || lab(e).toLowerCase() === w); if (!el) return "no such choice among " + els.map((e) => lab(e) || e.value).join("/").slice(0, 90);
+      if (/mail/i.test(lab(el) + " " + el.value)) return "refused"; if (!el.checked) el.click(); return "chose " + (lab(el) || el.value).slice(0, 20); }, [name, CHECKS[name]]); if (g) { r = g; break; } } catch (e) { r = String(e).slice(0, 50); break; } } done.push(name.slice(-22) + ": " + r); }
+  await page.waitForTimeout(600); return done.join("; "); };
+const pressIt = async (wait) => { if (!/^(search|go|view|find|refresh|apply|build report)$/i.test(PRESS)) return "refused"; for (const f of everywhere()) { try { const b = f.locator("input[type=submit][value='" + PRESS + "'], input[type=button][value='" + PRESS + "'], button:has-text('" + PRESS + "'), a.btn:has-text('" + PRESS + "')").first(); if (!(await b.count())) continue; await b.click({ timeout: 8000 }); await page.waitForTimeout(wait); return "pressed"; } catch (e) { return String(e).slice(0, 100); } } return "not found"; };
+// asks for a form's answer the way its button would and reads it here: the tables of a page, or the rows of a CSV. When the answer names
+// the address of a built report on this site, that address is read. Line breaks are sent the way a browser sends them. Never a form that names a recipient.
+const postForm = async () => { if (!/^(search|go|view|find|refresh|apply|build report)$/i.test(PRESS)) return { err: "refused" }; for (const f of everywhere()) { try { const r = await f.evaluate(async ([label, n, cap]) => {
+    const b = [...document.querySelectorAll("input[type=submit], input[type=button], button, a")].find((e) => [e.value || "", e.textContent || ""].some((s) => String(s).trim().toLowerCase() === label.toLowerCase())); if (!b) return null;
+    const form = b.form || b.closest("form") || document.querySelector("form[method=post]"); if (!form) return { err: "the button is not in a form" };
+    let data; try { data = new FormData(form, b.form && b.type === "submit" ? b : undefined); } catch { data = new FormData(form); }
+    if ([...data.entries()].some(([k, v]) => /recipient|mail/i.test(k) && String(v).trim())) return { err: "refused: the form names a recipient" };
+    const params = new URLSearchParams(); let fieldsSent = 0; for (const [k, v] of data.entries()) { params.append(k, typeof v === "string" ? v.replace(/\\r?\\n/g, "\\r\\n") : ""); fieldsSent++; }
+    const rs = await fetch(new URL(form.getAttribute("action") || location.href, location.href).href, { method: "POST", body: params, credentials: "include", headers: { "X-Requested-With": "XMLHttpRequest" } });
+    let body = await rs.text(), kind = (rs.headers.get("content-type") || "").split(";")[0], disp = (rs.headers.get("content-disposition") || "").slice(0, 70);
+    const out = { status: rs.status, kind, disp, chars: body.length, fieldsSent, locations: [...data.keys()].filter((k) => /location/i.test(k)).length };
+    if (/json/i.test(kind)) { let j = null; try { j = JSON.parse(body); } catch {} const next = j && typeof j === "object" ? (j.urlFormatted || j.reportPageUrl) : null; if (j && typeof j === "object") out.report = { type: String(j.reportType || "").slice(0, 30), render: String(j.reportRenderType || "").slice(0, 30), keys: Object.keys(j).slice(0, 12) };
+      if (typeof next === "string" && next) { const u = new URL(next, location.href); if (u.origin !== location.origin) { out.err = "the report is on another site"; return out; }
+        const r2 = await fetch(u.href, { credentials: "include" }); body = await r2.text(); kind = (r2.headers.get("content-type") || "").split(";")[0]; disp = (r2.headers.get("content-disposition") || "").slice(0, 70);
+        Object.assign(out, { status: r2.status, kind, disp, chars: body.length, read: u.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{20,}/gi, "{id}").slice(0, 80), asked: [...u.searchParams.keys()].slice(0, 8), landed: (() => { try { return new URL(r2.url).pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{20,}/gi, "{id}").slice(0, 60); } catch { return null; } })() }); } }
+    const HIDE = /user|email|phone|driver|employee|signed|server|cashier|buyer|\\bby$/i, clean = (s) => String(s).trim().replace(/\\s+/g, " ").replace(/\\S+@\\S+/g, "(email)").slice(0, 64), shape = (head, rows) => ({ head: head.map((h) => clean(h).slice(0, 30)), total: rows.length, rows: rows.slice(0, n).map((r) => r.map((c, i) => HIDE.test(head[i] || "") ? "(hidden)" : clean(c))) });
+    const line = body.slice(0, body.indexOf("\\n") < 0 ? 600 : body.indexOf("\\n")), sep = /csv|tab-separated|\\.tsv/i.test(kind + disp) ? (line.split("\\t").length > line.split(",").length ? "\\t" : ",") : "";
+    if (sep) { const rows = []; let row = [], cur = "", q = false; for (let i = 0; i < body.length; i++) { const c = body[i]; if (q) { if (c === '"') { if (body[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === sep) { row.push(cur); cur = ""; } else if (c === "\\n") { row.push(cur); rows.push(row); row = []; cur = ""; } else if (c !== "\\r") cur += c; } if (cur || row.length) { row.push(cur); rows.push(row); }
+      out.tables = rows.length ? [shape(rows[0], rows.slice(1))] : []; out.columns = rows.length ? rows[0].length : 0; return out; }
+    if (/html/i.test(kind)) { const doc = new DOMParser().parseFromString(body, "text/html"); doc.querySelectorAll("script, style, select, nav, header, .navbar, .sidebar").forEach((e) => e.remove());
+      out.tables = [...doc.querySelectorAll("table")].map((x) => { const rs = [...x.rows].map((r) => [...r.cells].map((c) => c.textContent || "")); return rs.length < 2 ? null : shape(rs[0], rs.slice(1)); }).filter(Boolean).slice(0, 80);
+      const title = (doc.title || "").slice(0, 60); out.title = title; out.text = /console|relocate/i.test(title) ? "(the site's home page, not a report)" : (doc.querySelector(".validation-summary-errors, .alert, .error") || doc.body || { textContent: "" }).textContent.replace(/\\s+/g, " ").replace(/\\S+@\\S+/g, "(email)").slice(0, out.tables.length ? 600 : Math.min(cap, 1500)); return out; }
+    if (/^text\\/|json/i.test(kind)) out.text = body.replace(/\\S+@\\S+/g, "(email)").slice(0, cap); return out; }, [PRESS, ROWS || 30, CAP]);
+  if (r) return r; } catch (e) { return { err: String(e).slice(0, 140) }; } } return { err: "button not found" }; };
+const pickAll = async (skip) => { for (const name of Object.keys(PICK)) { if (skip && skip.includes(name)) continue; for (const f of everywhere()) { try { const sel = f.locator("select[name=" + JSON.stringify(name) + "]").first(); if (!(await sel.count())) continue;
+  const opts = await sel.locator("option").allTextContents(), want = PICK[name], i = /^#\\d+$/.test(want) ? Number(want.slice(1)) : opts.findIndex((x) => x.trim().toLowerCase().startsWith(want.toLowerCase()));
+  if (i < 0 || i >= opts.length) { did[name] = "no such option"; break; } await sel.selectOption({ index: i }); did[name] = "chose option " + i + " of " + opts.length; await page.waitForTimeout(4500); break; } catch (e) { did[name] = String(e).slice(0, 100); } } } };
+let posted = null;
+const search = async (wait, skip) => { posted = null; await pickAll(skip); if (TICKS.length || Object.keys(CHECKS).length) did.checks = await setChecks(); if (Object.keys(TEXTS).length) did.text = await fillTexts(); if (DATES.length) did.dates = await fillDates(); if (SPEC) did.spec = await setSpec();
+  if (PRESS && FORM) { posted = await postForm(); did.press = posted.err || ("asked: " + posted.status + " " + posted.kind + " " + posted.chars); } else if (PRESS) did.press = await pressIt(wait); };
+const ACTS = !!(PRESS || SPEC || Object.keys(PICK).length || TICKS.length || Object.keys(CHECKS).length || Object.keys(TEXTS).length);
+let tables = null, end = null, popped = null, first = null; const sets = [];
+if (!EACH && !EC && !MORE.length) { calls = []; await search(10000); popped = await readPops(); first = posted; }
+if (ROWS > 0 && !EACH && !MORE.length && !EC) { tables = await readTables(ROWS); end = await look(); }
+if (EACH) { await pickAll(Object.keys(PICK).filter((k) => !EACH.once.includes(k))); let opts = []; try { opts = await page.locator("select[name=" + JSON.stringify(EACH.name) + "]").first().locator("option").allTextContents(); } catch {} did.options = opts.length;
   for (let i = EACH.from; i < Math.min(opts.length, EACH.from + EACH.count); i++) { const option = opts[i].trim().slice(0, 70);
-    try { await page.locator("select[name='" + EACH.name + "']").first().selectOption({ index: i }); await page.waitForTimeout(EACH.wait); sets.push({ option, tables: await readTables(ROWS) }); } catch (e) { sets.push({ option, err: String(e).slice(0, 100) }); } } }
-for (const u of MORE) { try { await page.goto(u, { waitUntil: "domcontentloaded", timeout: 30000 }); await page.waitForTimeout(2500); sets.push({ url: new URL(u).pathname, tables: await readTables(ROWS) }); } catch (e) { sets.push({ url: u, err: String(e).slice(0, 100) }); } }
-return { out, did, tables, sets, at: where(), end: end ? { heads: end.heads, menu: end.menu, fields: end.fields, outline: end.outline } : null, after: calls.slice(0, 12), blocked: [...new Set(blocked)].slice(0, 40) };
+    try { posted = null; await page.locator("select[name=" + JSON.stringify(EACH.name) + "]").first().selectOption({ index: i }); await page.waitForTimeout(EACH.press ? 3500 : EACH.wait); let note; if (EACH.press) { await search(EACH.wait, [EACH.name, ...EACH.once]); note = JSON.stringify(did).slice(0, 400); } const pp = await readPops(); sets.push({ option, note, tables: await readTables(ROWS), posted: posted || undefined, pops: pp.length ? pp : undefined }); } catch (e) { sets.push({ option, err: String(e).slice(0, 100) }); } } }
+const visit = async (u, option) => { try { calls = []; posted = null; await page.goto(u, { waitUntil: "domcontentloaded", timeout: 30000 }); await page.waitForTimeout(2500); const clicked = []; for (const c of VCLICKS) { try { await clickOn(c); clicked.push(c); await page.waitForTimeout(1500); } catch (e) { clicked.push(c + ": " + String(e).slice(0, 40)); } }
+  if (ACTS) await search(7000); const pp = await readPops(), x = new URL(u), e = { option, url: x.pathname + x.search.slice(0, 90), at: where(), clicked: clicked.length ? clicked : undefined, note: ACTS ? JSON.stringify(did).slice(0, 400) : undefined, tables: await readTables(ROWS), posted: posted || undefined, pops: pp.length ? pp : undefined };
+  if (${o.compact ? "false" : "true"}) { const pg = await look(); if (pg) Object.assign(e, { title: pg.title, heads: pg.heads, menu: pg.menu.slice(0, 70), fields: pg.fields, found: pg.found, outline: pg.outline.slice(0, 600), tail: pg.tail.slice(-300), links: pg.links.slice(0, 60), calls: calls.slice(0, 10), inside: (await inside()).map((f) => ({ at: f.at, heads: (f.heads || []).slice(0, 30), outline: (f.outline || "").slice(0, 300) })) }); } sets.push(e); } catch (e) { sets.push({ option, url: u, err: String(e).slice(0, 100) }); } };
+if (EC) { for (const label of EC.labels) { try { await page.goto(EC.start, { waitUntil: "domcontentloaded", timeout: 30000 }); await page.waitForTimeout(2500); await clickOn(label); await page.waitForTimeout(4000); } catch (e) { sets.push({ option: label, err: String(e).slice(0, 100) }); continue; }
+  if (!MORE.length) sets.push({ option: label, at: where(), tables: await readTables(ROWS) }); for (const u of MORE) await visit(u, label); } }
+else for (const u of MORE) await visit(u);
+return { out, did, tables, sets, posted: first || undefined, pops: popped && popped.length ? popped : undefined, at: where(), end: end ? { heads: end.heads, menu: end.menu, fields: end.fields, found: end.found, outline: end.outline, tail: end.tail } : null, after: calls.slice(0, 14), blocked: [...new Set(blocked)].slice(0, 40) };
 `;
 /** Opens a page of the site, borrows the headers its own data calls carry, and asks for the named GET addresses the same way. */
 const GETS = (hosts: string, allow: Allow[], start: string, paths: string[], pick: string[]) => `${GUARD(hosts, allow)}
@@ -144,8 +228,8 @@ for (const p of ${JSON.stringify(paths)}) {
 }
 return { out, sent_with: Object.keys(keep), blocked: [...new Set(blocked)].slice(0, 10) };
 `;
-async function run(site: string, code: string, timeout = 120, save = false) {
-  const S = SITES[site], k = client(), cs = await connections(k), c = cs.filter((x) => S.is.test(`${x.domain} ${x.profile}`))[0];
+async function run(S: Site, site: string, code: string, timeout = 120, save = false) {
+  const k = client(), cs = await connections(k), c = cs.filter((x) => S.is.test(`${x.domain} ${x.profile}`))[0];
   const profile = c?.profile ?? (await profiles(k)).filter((p) => S.is.test(p))[0];
   if (!profile) throw new Error("no " + site + " login found on Kernel yet");
   const b = await k.browsers.create({ profile: { name: profile, save_changes: save }, headless: true, stealth: false, timeout_seconds: timeout + 40 });
@@ -158,36 +242,56 @@ async function run(site: string, code: string, timeout = 120, save = false) {
 }
 Deno.serve(async (req) => {
   if (req.headers.get("x-test") !== KEY) return new Response("no", { status: 401 });
-  const body = await req.json().catch(() => ({})), site = String(body.site || "oracle"), S = SITES[site], save = body.save === true;
+  const body = await req.json().catch(() => ({})), site = String(body.site || "oracle").replace(/[^a-z0-9_]/g, ""), S = await siteOf(site), save = body.save === true;
   if (!S) return json({ error: "unknown site" }, 400);
   const HOST = new RegExp(S.hosts, "i");
   const fine = (s: string) => { try { const u = new URL(s); return u.protocol === "https:" && HOST.test(u.hostname) && !off.test(u.pathname + u.hash) && !/log-?out|sign-?out/i.test(u.pathname); } catch { return false; } };
+  const label = (s: string) => s.length > 1 && s.length < 60 && (/^(Add|Select) Locations$/.test(s) || !NEVERCLICK.test(s)) && !off.test(s);
+  const pname = (k: string) => /^[\w.-]{1,70}$/.test(k);
   try {
     if (body.mode === "explore") {
       const urls = (Array.isArray(body.urls) ? body.urls : []).map(String).filter(fine).slice(0, 3);
-      const clicks = (Array.isArray(body.clicks) ? body.clicks : []).map(String).filter((s: string) => s.length > 1 && s.length < 50).slice(0, 4);
+      const asked = (Array.isArray(body.clicks) ? body.clicks : []).map(String), clicks = asked.filter(label).slice(0, 5), refused = asked.filter((s: string) => !label(s));
       if (!urls.length) return json({ mode: "explore", error: "no address to open: it must be an https page of this site outside the off-limits areas" }, 400);
-      const keep = /^[a-z_]{3,30}$/.test(String(body.keep ?? "")) ? String(body.keep) : "";
+      const keep = /^[a-z_0-9]{3,30}$/.test(String(body.keep ?? "")) ? String(body.keep) : "";
       const values = site === "oracle" && Array.isArray(body.values) ? body.values.map(String).filter((v: string) => /^[\w\/-]{4,60}$/.test(v) && !off.test(v)).slice(0, 3) : [];
-      const pickOpt: Record<string, string> = {}; for (const [k, v] of Object.entries(body.pick_option ?? {}).slice(0, 3)) if (/^[\w-]{1,30}$/.test(k)) pickOpt[k] = String(v).replace(/[^\w #,.-]/g, "").slice(0, 60);
-      const press = String(body.press ?? "").replace(/[^A-Za-z ]/g, "").slice(0, 20), rowsN = Math.min(Math.max(Number(body.rows) || 0, 0), keep ? 400 : 25);
-      const e = body.each, each: Each = keep && e && /^[\w-]{1,30}$/.test(String(e.name)) ? { name: String(e.name), from: Math.max(Number(e.from) || 0, 0), count: Math.min(Math.max(Number(e.count) || 1, 1), 12), wait: Math.min(Math.max(Number(e.wait) || 6000, 2000), 9000) } : null;
-      const more = keep ? (Array.isArray(body.more_urls) ? body.more_urls : []).map(String).filter(fine).slice(0, 22) : [];
-      const res = await run(site, EXPLORE(S.hosts, await allowed(site), urls, clicks, values, pickOpt, press, rowsN, keep ? 1500000 : 9000, each, more), Math.min(135, 70 + urls.length * 14 + clicks.length * 20 + (each ? each.count * (each.wait / 1000 + 1) : 0) + more.length * 5), save);
-      if (!keep) return json({ mode: "explore", site, ...res });
+      const pickOpt: Record<string, string> = {}; for (const [k, v] of Object.entries(body.pick_option ?? {}).slice(0, 5)) if (pname(k)) pickOpt[k] = String(v).replace(/[^\w #,.()&-]/g, "").slice(0, 60);
+      const texts: Record<string, string> = {}; for (const [k, v] of Object.entries(body.fill_text ?? {}).slice(0, 3)) { const s = String(v); if (pname(k) && (/date$/i.test(k) ? /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s) : /search|item|desc|keyword|query|number|filter/i.test(k) && /^[\w %*.-]{0,24}$/.test(s))) texts[k] = s; }
+      const checks: Record<string, string> = {}; for (const [k, v] of Object.entries(body.set_checks ?? {}).slice(0, 6)) { const s = String(v); if (pname(k) && !/mail|recipient|address/i.test(k) && /^[\w ().&-]{1,30}$/.test(s) && !/mail/i.test(s)) checks[k] = s; }
+      const ticks = (Array.isArray(body.tick) ? body.tick : []).map(String).filter(label).slice(0, 3), form = body.post_form === true;
+      const specAsked = String(body.column_spec ?? ""), spec = /^[\w\s\[\]{}()":,.|=\/-]{1,2500}$/.test(specAsked) && !/mail|phone|password|user/i.test(specAsked) ? specAsked : "";
+      const find = /^[\w ]{3,30}$/.test(String(body.find ?? "")) ? String(body.find) : "";
+      const press = String(body.press ?? "").replace(/[^A-Za-z ]/g, "").slice(0, 20), rows = Math.min(Math.max(Number(body.rows) || 0, 0), keep ? 20000 : 30);
+      const dates = (Array.isArray(body.fill_dates) ? body.fill_dates : []).map(String).filter((d: string) => /^\d{2}\/\d{2}\/\d{4}$/.test(d)).slice(0, 2);
+      const e = body.each, each: Each = keep && e && pname(String(e.name)) ? { name: String(e.name), from: Math.max(Number(e.from) || 0, 0), count: Math.min(Math.max(Number(e.count) || 1, 1), 12), wait: Math.min(Math.max(Number(e.wait) || 6000, 2000), 9000), press: e.press === true && !!press, once: (Array.isArray(e.once) ? e.once : []).map(String).filter(pname).slice(0, 4) } : null;
+      const more = (Array.isArray(body.more_urls) ? body.more_urls : []).map(String).filter(fine).slice(0, keep ? 22 : 12);
+      const ec = body.each_click, eachClick = ec && fine(String(ec.start)) && Array.isArray(ec.labels) ? { start: String(ec.start), labels: ec.labels.map(String).filter(label).slice(0, 12) } : null;
+      const vclicks = (Array.isArray(body.visit_clicks) ? body.visit_clicks : []).map(String).filter(label).slice(0, 4);
+      const settle = Math.min(Math.max(Number(body.settle) || 0, 0), 60000);
+      const o: Opt = { values, pickOpt, press, rows, textCap: keep ? 9000000 : 9000, each, more, dates, compact: !!keep, texts, settle, eachClick, vclicks, checks, ticks, form, spec, find };
+      const per = (press ? 11 : 4) + vclicks.length * 2 + Object.keys(pickOpt).length * 5 + (form ? 6 : 0) + (dates.length ? 6 : 0) + (ticks.length || Object.keys(checks).length ? 1 : 0);
+      const budget = 60 + urls.length * 12 + clicks.length * (values.length ? 18 : 10) + settle / 1000 + (each ? each.count * (each.wait / 1000 + (each.press ? 12 : 1) + (dates.length ? 6 : 0)) : 0) + (eachClick ? eachClick.labels.length * (9 + more.length * per) : more.length * per);
+      const res = await run(S, site, EXPLORE(S.hosts, await allowed(site), urls, clicks, o), Math.min(138, Math.round(budget)), save);
+      if (!keep) return json({ mode: "explore", site, refused, spec_taken: specAsked ? !!spec : undefined, ...res });
       // deno-lint-ignore no-explicit-any
-      const r = res.result ?? {}, texts = (r.out ?? []).flatMap((o: any) => (o.calls ?? []).filter((c: any) => c.text).map((c: any) => ({ at: c.at, sent: c.sent, text: c.text })));
-      const w = await fetch(env("SUPABASE_URL") + "/rest/v1/raw_pulls", { method: "POST", headers: { ...dbHead(), prefer: "return=minimal" }, body: JSON.stringify({ site, what: keep, body: { at: r.at, did: r.did, tables: r.tables, sets: r.sets, texts } }) });
+      const r = res.result ?? {}, all = (r.out ?? []).flatMap((x: any) => x.calls ?? []), txt = all.filter((c: any) => c.text).map((c: any) => ({ at: c.at, sent: c.sent, text: c.text }));
+      const w = await fetch(env("SUPABASE_URL") + "/rest/v1/raw_pulls", { method: "POST", headers: { ...dbHead(), prefer: "return=minimal" }, body: JSON.stringify({ site, what: keep, body: { at: r.at, did: r.did, tables: r.tables, sets: r.sets, texts: txt, posted: r.posted, pops: r.pops } }) });
       // deno-lint-ignore no-explicit-any
-      const count = (ts: any) => (ts ?? []).reduce((n: number, t: any) => n + (t.tables ?? []).reduce((m: number, x: any) => m + (x.rows?.length ?? 0), 0), 0);
+      const tcount = (list: any) => (list ?? []).reduce((m: number, x: any) => m + (x.rows?.length ?? 0), 0);
       // deno-lint-ignore no-explicit-any
-      return json({ mode: "explore", site, kept: w.ok ? keep : "not saved: database said " + w.status, stopped: r.stopped ?? null, at: r.at, did: r.did, texts: texts.map((t: any) => ({ at: t.at, chars: t.text.length })), table_rows: count(r.tables), sets: (r.sets ?? []).map((s: any) => ({ option: s.option, url: s.url, err: s.err, rows: count(s.tables) })), blocked: r.blocked });
+      const count = (ts: any) => (ts ?? []).reduce((n: number, t: any) => n + tcount(t.tables), 0);
+      // deno-lint-ignore no-explicit-any
+      const extra = (s: any) => tcount(s?.posted?.tables) + (s?.pops ?? []).reduce((n: number, p: any) => n + tcount(p.tables), 0);
+      // deno-lint-ignore no-explicit-any
+      const said = (p: any) => p ? (p.err || (p.status + " " + p.kind + " " + p.chars + (p.columns ? ", " + p.columns + " columns" : "") + (p.text ? ": " + String(p.text).slice(0, 80) : ""))) : undefined;
+      // deno-lint-ignore no-explicit-any
+      return json({ mode: "explore", site, kept: w.ok ? keep : "not saved: database said " + w.status, stopped: r.stopped ?? null, at: r.at, did: r.did, texts: txt.map((t: any) => ({ at: t.at, chars: t.text.length })), too_big: all.filter((c: any) => /tooBig/.test(c.res ?? "")).map((c: any) => c.res), posted: said(r.posted), table_rows: count(r.tables) + extra(r), sets: (r.sets ?? []).map((s: any) => ({ option: s.option, url: s.url, err: s.err, note: s.note, posted: said(s.posted), rows: count(s.tables) + extra(s) })), blocked: r.blocked });
     }
     if (body.mode === "get") {
       const start = String(body.start || ""), paths = (Array.isArray(body.paths) ? body.paths : []).map(String).filter(fine).slice(0, 4);
       const pick = (Array.isArray(body.pick) ? body.pick : []).map(String).filter((k: string) => /^[A-Za-z0-9_]{1,40}$/.test(k) && !PERSONFIELD.test(k)).slice(0, 12);
       if (!fine(start) || !paths.length) return json({ mode: "get", error: "needs a start page and at least one address of this site outside the off-limits areas" }, 400);
-      return json({ mode: "get", site, ...(await run(site, GETS(S.hosts, await allowed(site), start, paths, pick), 60 + paths.length * 15, save)) });
+      return json({ mode: "get", site, ...(await run(S, site, GETS(S.hosts, await allowed(site), start, paths, pick), 60 + paths.length * 15, save)) });
     }
     const k = client();
     if (body.mode === "relogin") {
