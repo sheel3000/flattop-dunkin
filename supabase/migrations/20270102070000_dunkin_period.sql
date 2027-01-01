@@ -11,9 +11,10 @@
 --   Food is what was billed on the days of the stretch (ct_food_day). food_ok says a store can have a share of sales: it has bills, and at most two of the days are short of sales,
 --   the food cost page's own rule, so a whole month reads the same here and there.
 -- dunkin_period_grid: one number for every store against every day, week (Monday) or month of a stretch, for the heat maps: sales, checks, labor share, or the change on a year before.
+-- Row-by-row joins are off for both: the planner guesses the same-day match at one row, and on some stretches (three months next to three) that guess cost 85 seconds instead of 0.3.
 -- Nothing is averaged from averages: every share and average is a sum over a sum.
 create or replace function public.dunkin_period(p_from date, p_to date, p_year_from date default null, p_year_to date default null, p_prev_from date default null, p_prev_to date default null, p_codes text[] default null)
-returns jsonb language plpgsql stable security definer set search_path to 'public' set jit to 'off' set work_mem to '32MB' as $function$
+returns jsonb language plpgsql stable security definer set search_path to 'public' set jit to 'off' set work_mem to '32MB' set enable_nestloop to 'off' as $function$
 declare v_out jsonb; v_floor constant float8 := 100; v_yf date; v_yt date; v_pf date; v_pt date; v_y int; v_p int;
 begin
   if auth.uid() is null or not exists (select 1 from members m where m.user_id = auth.uid()) then return jsonb_build_object('allowed', false); end if;
@@ -71,7 +72,7 @@ revoke all on function public.dunkin_period(date, date, date, date, date, date, 
 grant execute on function public.dunkin_period(date, date, date, date, date, date, text[]) to authenticated, service_role;
 
 create or replace function public.dunkin_period_grid(p_from date, p_to date, p_grain text default 'day', p_what text default 'sales', p_codes text[] default null)
-returns jsonb language plpgsql stable security definer set search_path to 'public' set jit to 'off' as $function$
+returns jsonb language plpgsql stable security definer set search_path to 'public' set jit to 'off' set enable_nestloop to 'off' as $function$
 declare v_out jsonb; v_floor constant numeric := 100; v_year boolean := p_what = 'year'; v_labor boolean := p_what = 'labor'; v_yf date; v_yt date;
 begin
   if auth.uid() is null or not exists (select 1 from members m where m.user_id = auth.uid()) then return jsonb_build_object('allowed', false); end if;

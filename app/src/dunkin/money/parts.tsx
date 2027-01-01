@@ -7,14 +7,14 @@ import { k } from "@/lib/format";
 import { H, go, set, useAsk } from "@/dunkin/core";
 import { None, Wait } from "@/dunkin/parts";
 
-export type Kind = "visits" | "broke" | "labor" | "opened" | "hour" | "fees" | "bacon" | "prices" | "munchkins" | "orders" | "cash";
-export type Assume = { keep: number; crew: [number, number]; wage_floor: number; labor_gap: number; low_hour: number; visit_drop: number; visit_usd: number; near_miles: number; far_miles: number; broke: number; bacon_over: number; price_under: number; odd_price: number; keyed_days: number; keyed_share: number; /** the spare on top of a weekday's busiest day, and the yearly dollars a store has to reach. Absent on the older answer */ order_spare?: number; order_usd?: number };
+export type Kind = "visits" | "broke" | "labor" | "opened" | "hour" | "fees" | "bacon" | "prices" | "munchkins" | "orders" | "cash" | "use";
+export type Assume = { keep: number; crew: [number, number]; wage_floor: number; labor_gap: number; low_hour: number; visit_drop: number; visit_usd: number; near_miles: number; far_miles: number; broke: number; bacon_over: number; price_under: number; odd_price: number; keyed_days: number; keyed_share: number; /** the spare on top of a weekday's busiest day, and the yearly dollars a store has to reach. Absent on the older answer */ order_spare?: number; order_usd?: number; /** points past the middle store, and the yearly dollars a store has to reach */ use_over?: number; use_usd?: number };
 export type IRow = { kind: Kind; tag: "cost" | "sales" | "ask"; usd: number | null; usd_high: number | null; n?: number | null; claim: string; x: any; link: string };
 export type IList = { allowed: boolean; refreshed: string | null; assume: Assume; rows: IRow[] };
 type IStore = { allowed: boolean; refreshed: string | null; near: [string, number][] | null; rows: IRow[] };
 
 export const TAG: Record<IRow["tag"], string> = { cost: "Cost to cut", sales: "Lost sales", ask: "To ask about" };
-export const ICON: Record<Kind, IconName> = { visits: "user", broke: "trending-up", labor: "clock", opened: "map-pin", hour: "moon", fees: "truck", bacon: "chef-hat", prices: "invoice", munchkins: "star", orders: "calendar", cash: "wallet" };
+export const ICON: Record<Kind, IconName> = { visits: "user", broke: "trending-up", labor: "clock", opened: "map-pin", hour: "moon", fees: "truck", bacon: "chef-hat", prices: "invoice", munchkins: "star", orders: "calendar", cash: "wallet", use: "folder" };
 /** A store by its street, or by its number when it isn't in the list of stores */
 export const nm = (c: string) => H.by[c]?.short || c;
 export const city = (c: string) => H.by[c]?.city || "";
@@ -34,6 +34,7 @@ export function sub(r: IRow, a: Assume): string {
     case "prices": return "The 30 items that ring the most";
     case "munchkins": return x.weeks + " weeks of the last year had two";
     case "orders": return x.never + " of them never changed a day's order in 90 days";
+    case "use": return "Recipes times the register, against the bills. Bacon aside";
     case "cash": return "Days keyed, and keyed against expected";
   }
 }
