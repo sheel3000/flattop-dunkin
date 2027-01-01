@@ -133,6 +133,7 @@ begin
     union all
     select l.location_code, coalesce(l.vendor_code, ''), l.vendor_item, coalesce(l.package, ''), l.product_number, l.qty_billed::float8, (l.qty_billed * l.price_billed)::float8 from ct_order_lines l where l.invoice_date >= b1 and l.invoice_date <= z and l.qty_billed > 0 and l.price_billed > 0 and l.vendor_item is not null and l.location_code <> '000000' and (p_codes is null or l.location_code = any (p_codes))) x group by 1, 2, 3, 4;
 end $$;
+-- (dunkin_prices_between as first applied looked every product's name up one at a time; the next file reads the names once)
 create or replace function public.dunkin_prices_between(p_from date, p_to date, p_prev_from date, p_prev_to date, p_year_from date, p_year_to date, p_codes text[] default null)
 returns jsonb language plpgsql stable security definer set search_path to 'public' set work_mem to '48MB' set enable_mergejoin to 'off' as $function$
 declare r jsonb; v_first constant date := (select min(month) from ct_price_month where qty > 0);
