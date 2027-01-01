@@ -1,11 +1,15 @@
 -- NOT ON. Do not run until the owner has seen one night run by hand and said yes.
--- One tick every 3 minutes in the two UTC hour bands that hold 6:00-7:59 AM Central all year (winter and summer time);
--- orc_night_next itself only acts when the Central clock says 6 or 7, so the other band does nothing.
--- The first tick of the morning makes the plan for the finished day before; the 7:00 pass puts a once-failed step back.
+-- One tick a minute in the UTC hours that hold 6:00-7:59 AM Central all year (winter and summer time); orc_night_tick itself only acts
+-- when the Central clock says 6 or 7, and only when there is something to read, so the other hour does nothing.
+-- A minute and not three: the next look may only start inside 11.7 minutes of the sign-in, and with three-minute ticks six looks would
+-- have needed a second sign-in every morning. One step at a time is kept by the step's own state, the busy lock and the quiet time.
+-- The first tick of the morning comes after the plan for the finished day before; the 7:00 plan puts a once-failed step back.
 --
 -- select cron.schedule('orc-night-plan', '0 11-13 * * *', $$ select case when extract(hour from now() at time zone 'America/Chicago') in (6, 7) then public.orc_night_plan() end $$);
--- select cron.schedule('orc-night-tick', '1-59/3 11-13 * * *', $$ select public.night_call('oracle-night', '{}'::jsonb, 170000) $$);
---   night_call (the Crunchtime job's, service only) reads the word inside the database and posts to this project's own function with
---   the header x-night-gate set, so the timer never touches the word.
+-- select cron.schedule('orc-night-tick', '1-59 11-13 * * *', $$ select public.orc_night_tick() $$);
+--   orc_night_tick calls night_call (the Crunchtime job's, service only), which reads the word inside the database and posts to this
+--   project's own function with the header x-night-gate set, so the timer never touches the word.
+-- Beside the Crunchtime night (also 6:00 and 7:00): different systems, different functions, different sign-ins, separate stop switches.
+--   All they share is pg_net, which sends calls side by side. Neither reads or sets the other's state.
 --
 -- To switch it off again: select cron.unschedule('orc-night-tick'); select cron.unschedule('orc-night-plan');
