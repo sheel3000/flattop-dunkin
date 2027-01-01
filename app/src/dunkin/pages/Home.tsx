@@ -8,7 +8,7 @@ import { Icon } from "@/components/ui/icons";
 import { Card, Chips, Page, Seg, SubTabs, Tile } from "@/components/kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { H, S, cents, go, hrs, ids, md, mdY, money, num, scopeLabel, useS, wd } from "@/dunkin/core";
+import { H, S, STATE, cents, go, hrs, ids, md, mdY, money, num, scopeLabel, useS, wd } from "@/dunkin/core";
 import { Move, None, Note, SortTable, Wait, type TC } from "@/dunkin/parts";
 import { FLOOR, KINDS, LINE, MISSING, chgOf, checkOf, foodAt, foodRows, foodSum, headFor, holIn, laborPct, laborPct7, looks, middle, monthName, nameOf, otPremium, pc1, placeOf, signed, span, txChg, upDown, useWorth, whySales, yearChg, type Food, type FoodRow, type Head, type Look, type Side, type WStore, type Worth } from "@/dunkin/worth";
 
@@ -39,7 +39,7 @@ function Against({ l, s, second, none }: { l: string; s: Side; second?: { l: str
   return <div className="border-t border-border py-3 first:border-t-0"><div className="flex items-start justify-between gap-3"><p className="min-w-0 text-[15px] leading-snug text-foreground">{l}{s ? <span className="block text-[14px] text-muted-foreground">{span(s.wasFrom, s.wasTo)}, {money(s.prev)}. {num(s.stores)} {s.stores === 1 ? "store" : "stores"} on both sides</span> : <span className="block text-[14px] text-muted-foreground">{none || "Not in yet"}</span>}</p>{g != null ? <span className="shrink-0 text-right"><Move v={g} className="text-[15px] text-foreground" />{s && s.tx != null ? <span className="block text-[13px] text-muted-foreground">checks {signed(s.tx)}</span> : null}</span> : null}</div>
     {s && s.note ? <p className="mt-1.5 rounded-lg bg-fu-track px-3 py-2 text-[14px] leading-snug text-fu-body">{s.note}{second && second.s ? " On the same " + (second.s.from === second.s.to ? "date" : "dates") + ", " + span(second.s.wasFrom, second.s.wasTo) + ": " + signed(chgOf(second.s)!) + " (" + num(second.s.stores) + " stores)." : ""}</p> : null}</div>;
 }
-function Changed({ h, w }: { h: Head; w: Worth }) {
+function Changed({ h, w, noOt }: { h: Head; w: Worth; /** states whose stores show no overtime hours at all */ noOt: string[] }) {
   const day = wd(h.day, "long"), hol = holIn(w);
   return <Card title="What changed" sub="Sales against a week earlier and a year earlier. Always the same stores on both sides, and the same weekdays" info={["A year earlier means the same weekdays, 364 days back: a Wednesday against a Wednesday. Traffic here follows the day of the week, so the same date a year ago would mislead.", "When either side touches a holiday it is said next to the number, with the same-date figure as a second reading.", "Every comparison counts only stores with $100 or more of sales on both days, and says how many stores that is.", "Shown, not judged: no sales target is set."]}>
     <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
@@ -56,6 +56,7 @@ function Changed({ h, w }: { h: Head; w: Worth }) {
       <Tile l="Overtime, 7 days" v={h.ot7 == null ? "Not in yet" : hrs(h.ot7) + " h"} d={h.ot7 == null ? null : "at " + num(h.otStores) + (h.otStores === 1 ? " store" : " stores")} />
       <Tile l="Average check" v={h.tx && h.net ? cents(h.net / h.tx) : "Not in yet"} d={wd(h.day) + ", " + md(h.day)} /></div>
     {hol.length ? <p className="pt-3 text-[14px] leading-snug text-muted-foreground">{hol.join(" and ")} {hol.length === 1 ? "is" : "are"} in these 7 days, so anything held against a usual week reads high or low this week.</p> : null}
+    {noOt.length ? <p className="pt-2 text-[14px] leading-snug text-muted-foreground">No {noOt.join(" or ")} store shows any overtime hours in Crunchtime for the 28 days to {md(h.day)}. That may be how those stores' hours reach Crunchtime, not a real zero.</p> : null}
   </Card>;
 }
 
@@ -145,7 +146,7 @@ const RANKS: RK[] = [
   { l: "Sales against a year ago", get: (s) => yearChg(s.year, 14), fmt: signed, high: "Biggest gain first", why: (s) => [s.year ? money(s.year.cur) + " against " + money(s.year.prev) + " over " + s.year.days + " days" : "", whySales(s.year)].filter(Boolean).join(". "), note: "The 28 days ending on the day picked against the same weekdays a year ago, counting only days both years have sales." },
   { l: "Sales", get: (s) => s.net, fmt: (v) => money(v), high: "Biggest first", why: (s) => [s.days ? money((s.net || 0) / s.days) + " a day over " + s.days + " days" : "", checkOf(s) != null ? "average check " + cents(checkOf(s)) : ""].filter(Boolean).join(", "), note: "Net sales over the 28 days ending on the day picked." },
   { l: "Labor share", get: (s) => laborPct(s), fmt: pc1, high: "Highest share first", why: (s) => [laborPct7(s) != null ? "last 7 days " + pc1(laborPct7(s)!) + (s.week?.labor_usual != null ? ", four weeks before " + pc1(s.week.labor_usual) : "") : "", s.labor && s.labor.hours > 0 ? cents(s.labor.net / s.labor.hours) + " of sales an hour worked" : ""].filter(Boolean).join(". "), note: "Labor dollars as a share of net sales over the 28 days. No labor target is set, so this is an order, not a grade." },
-  { l: "Overtime hours", get: (s) => (s.labor ? s.labor.ot : null), fmt: (v) => hrs(v) + " h", high: "Most hours first", why: (s) => { const p = otPremium(s); return [s.labor && s.labor.hours > 0 ? pc1((100 * s.labor.ot) / s.labor.hours) + " of all hours worked" : "", s.week?.ot ? hrs(s.week.ot) + " in the last 7 days" + (p ? ", about " + money(p.usd) + " of extra half-time (estimate)" : "") : ""].filter(Boolean).join(". "); }, note: "Overtime hours over the 28 days, store totals only. The half-time dollars are an estimate from the store's own cost an hour." },
+  { l: "Overtime hours", get: (s) => (s.labor ? s.labor.ot : null), fmt: (v) => hrs(v) + " h", high: "Most hours first", why: (s) => { const p = otPremium(s); return [s.labor && s.labor.hours > 0 ? pc1((100 * s.labor.ot) / s.labor.hours) + " of all hours worked" : "", s.week?.ot ? hrs(s.week.ot) + " in the last 7 days" + (p ? ", about " + money(p.usd) + " of extra half-time (estimate)" : "") : ""].filter(Boolean).join(". "); }, note: "Overtime hours over the 28 days, store totals only. The half-time dollars are an estimate from the store's own cost an hour. A state whose stores all show zero may simply not send overtime to Crunchtime." },
   { l: "Food bought", get: (s, F) => F[s.code]?.food ?? null, fmt: pc1, high: "Highest share first", why: (s, F) => { const r = F[s.code]; return r ? [r.both != null ? pc1(r.both) + " with paper" : "", r.all != null ? pc1(r.all) + " on all bills" : "", "sales " + money(r.net)].filter(Boolean).join(", ") : ""; }, note: "Food bought in the month as a share of that month's sales, next to the owner's 28% line. Bought, not used." },
 ];
 function RanksTab({ w, L, fd, day, by, setBy }: { w: Worth; L: WStore[]; fd: Food | null; day: string; by: string; setBy: (x: string) => void }) {
@@ -171,6 +172,8 @@ export function Home() {
   if (!H.LATEST) return <Page title="Home" sub="Read from Crunchtime"><Card><None t="No sales days are on file yet." /></Card></Page>;
   const d = w.d && w.d.day ? w.d : null, h = d ? headFor(d, codes, all) : null, on = new Set(codes), St = d ? d.stores.filter((s) => on.has(s.code)) : [], missing = d ? d.missing.filter((m) => on.has(m.code)) : [];
   const day = wd(S.day, "long"), g1 = h ? chgOf(h.dayWeek) : null, g2 = h ? chgOf(h.dayYear) : null;
+  const ot: Record<string, { n: number; ot: number }> = {}; for (const x of St) if (x.labor && x.labor.hours > 0 && x.state) { const q = (ot[x.state] ||= { n: 0, ot: 0 }); q.n++; q.ot += x.labor.ot; }
+  const noOt = Object.keys(ot).filter((q) => ot[q].n >= 3 && ot[q].ot === 0).sort().map((q) => STATE[q] || q);
   const lede = h && h.net != null ? day + ", " + mdY(S.day) + (all ? "" : ", " + scopeLabel()) + ". Sales were " + money(h.net) + " at " + num(h.stores) + " stores" + (g1 != null ? ", " + upDown(g1) + " the " + day + " before" : "") + (g2 != null ? (g1 != null ? " and " : ", ") + upDown(g2) + " the same " + day + " a year ago" : "") + "." : day + ", " + mdY(S.day) + (all ? "" : ", " + scopeLabel());
   const waitFood = !(fd.d && fd.d.stores) && !fd.err, waitPrices = all && !pr.d && !pr.err, busy = sub === "worth" && (waitFood || waitPrices) ? "Still working out " + [waitFood ? "food cost by store" : "", waitPrices ? "vendor prices" : ""].filter(Boolean).join(" and ") + " from the bills. They join the list when they are in." : "";
   const rest = [!asked.stores ? "Food cost by store" : "", all && !asked.prices ? "vendor prices" : ""].filter(Boolean).join(" and "), restLine = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) + (rest.includes(" and ") ? " are not in this short list." : (rest.startsWith("F") ? " is" : " are") + " not in this short list.") : "";
@@ -179,7 +182,7 @@ export function Home() {
       sub === "worth" ? <WorthTab L={L} ready={short} w={d} missing={missing} busy={busy} /> :
       sub === "ranks" ? <RanksTab w={d} L={St} fd={fd.d} day={S.day} by={rankBy} setBy={setRankBy} /> :
       sub === "food" ? <FoodTab fd={fd.d} err={fd.err} again={fd.again} day={S.day} on={on} all={all} /> : <>
-        <Changed h={h} w={d} />
+        <Changed h={h} w={d} noOt={noOt} />
         <WorthCard L={L} ready={short} err="" again={w.again} rest={restLine} />
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"><Movers w={d} L={St} /><FoodCard fd={fd.d} err={fd.err} day={S.day} on={on} all={all} /></div>
         <Missing w={d} missing={missing} />
