@@ -9,6 +9,7 @@ import { H, S, addD, agg, before, cents, chg, count, go, hour, hrs, ids, md, mon
 import { Move, None, Note, Only, Ranked, Shade, StoreTable, shade, tiny } from "@/dunkin/parts";
 import { HourHeat, hoursOf } from "@/dunkin/heat";
 import { readAt } from "@/dunkin/pages/Dcp";
+import { each, fee, type StoreD } from "@/dunkin/pages/Donuts";
 import { open } from "@/dunkin/pages/Today";
 
 const TABS = [{ k: "table", l: "Table" }, { k: "days", l: "Over time" }, { k: "compare", l: "Compare" }];
@@ -64,6 +65,19 @@ type HourRows = { rows?: [string, string, number, number, number][] };
 type ItemsD = { days?: string[]; items?: { item: string; qty: number; amount: number }[]; all?: { amount: number } };
 type StockD = { value: number | null; lines: number | null; below: number | null; pulled?: string | null; categories?: { category: string; products: number; value: number }[] };
 type OrdersD = { orders: number | null; total: number | null; list?: { vendor: string; total: number; created: string | null; expected: string | null; delivered: string | null; auto: boolean }[] };
+/** Donuts from the central kitchen for one store. Only the stores on Supplyit have this; for the others nothing is drawn */
+function StoreDonuts({ id }: { id: string }) {
+  const q = useAsk<StoreD>("dunkin_donuts", { p_what: "store", p_store: id, p_day: null }), d = q.d, days = (d?.days || []).slice().sort((a, b) => a.day.localeCompare(b.day));
+  if (!d || (!days.length && !(d.invoices || []).length)) return null;
+  const day = S.day, at = days.find((x) => x.day === day), show = days.filter((x) => x.day <= day).slice(-14), list = show.length ? show : days.slice(-14), inv = (d.invoices || []).slice().sort((a, b) => String(a.invoice_date).localeCompare(String(b.invoice_date))), last = inv[inv.length - 1], fees = (d.fees || []).filter((x) => Number(x.total)), F = fees.reduce((t, x) => t + Number(x.total || 0), 0), ch = Number(at?.store_changes || 0), prods = d.products || [];
+  return <Card title="Donuts from the central kitchen" sub={"Ordered through Supplyit. " + (days.length ? "On file " + md(days[0].day) + " to " + md(days[days.length - 1].day) : "")} right={at ? null : <Only t={days.length ? "Only has " + md(days[0].day) + " to " + md(days[days.length - 1].day) : "No days on file"} />}>
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-4"><Tile l={"Billed, " + wd(day) + " " + md(day)} v={at ? money(at.total) : "Not in"} d={at ? num(at.units) + " pieces" : "no order on file this day"} /><Tile l="Changed by the store" v={!at || at.store_changes == null ? "Not in" : ch === 0 ? "None" : (ch > 0 ? "+" : "−") + num(Math.abs(ch))} d={at && ch ? "pieces " + (ch > 0 ? "added to" : "taken off") + " the standing order" : at ? "the standing order as it was" : null} /><Tile l="Latest weekly invoice" v={last ? money(last.total) : "Not in"} d={last ? "invoiced " + md(String(last.invoice_date).slice(0, 10)) + ", fees included" : null} /><Tile l="Fees on its invoices" v={fees.length ? money(F) : "Not in"} d={fees.length ? count(inv.length, "invoice") + " on file" : null} /></div>
+    <div className="mt-3 grid gap-x-8 gap-y-4 lg:grid-cols-2">
+      <div className="min-w-0"><p className="mb-1 text-[14px] text-muted-foreground">Billed by day. The darker bar is the day picked</p>{list.length ? <Columns height={190} name="Donuts billed" fmt={k} values={false} sel={list.findIndex((x) => x.day === day)} onSel={(i) => { if (list[i] && H.sales[list[i].day]) set({ day: list[i].day }); }} data={list.map((x) => ({ l: wd(x.day).slice(0, 2), l2: String(Number(x.day.slice(8))), t: wd(x.day) + ", " + md(x.day), v: Math.max(0, x.total), f: money(x.total) + ", " + num(x.units) + " pieces" }))} /> : <None t="No days on file." />}</div>
+      <div className="min-w-0"><p className="mb-1 text-[14px] text-muted-foreground">What it takes most, all days on file</p><Ranked first={5} word="products" empty="No products on file." rows={prods.slice(0, 30).map((x) => ({ k: x.name, name: x.name, sub: [x.category, num(x.units) + " pieces", x.price != null ? each(x.price) + " each" : ""].filter(Boolean).join(", "), t: money(x.total), v: x.total }))} /></div>
+    </div>
+    {fees.length ? <p className="pt-3 text-[14px] text-muted-foreground">Fees on its invoices: {fees.map((x) => fee(x.name) + " " + money(x.total)).join(", ")}.</p> : null}</Card>;
+}
 /** One store: its day, its two weeks, its hours, what it sells, what is on the shelf and what is on order */
 export function StoreView({ id }: { id: string }) {
   useS(); const s = H.by[id], [m, setM] = React.useState("Sales"), [hm, setHm] = React.useState("Sales"), day = S.day, wkAgo = addD(day, -7);
@@ -89,6 +103,7 @@ export function StoreView({ id }: { id: string }) {
         <Card className="flex-1" title="Orders" right={<Only t="All orders on file" />} sub={od && od.orders ? count(od.orders, "order") + " on file, " + money(od.total) : "Orders on file"}>{!od ? <None t={odQ.err || "Loading"} /> : (od.list || []).length ? <div className="-mx-2">{(od.list || []).slice(0, 8).map((o, i) => <div key={i} className="flex items-start justify-between gap-3 border-b border-border px-2 py-2.5 text-[15px] last:border-b-0"><span className="min-w-0"><b className="block font-medium text-foreground">{o.vendor}</b><span className="block text-[14px] text-muted-foreground">{o.delivered ? "Delivered " + wd(o.delivered) + ", " + md(o.delivered) : o.expected ? "Expected " + wd(o.expected) + ", " + md(o.expected) + ", no delivery date on file" : "No delivery date on file"}</span></span><b className="shrink-0 font-medium tabular-nums text-foreground">{money(o.total)}</b></div>)}</div> : <None t="No orders on file for this store." />}</Card>
       </div>
     </Two>
+    <StoreDonuts id={id} />
     <Card title="Busy hours" sub={"When the checks and the sales come in, the days on file up to " + wd(day, "long") + " " + md(day)}>{!H.checks[day] ? <None t="Sales by hour aren't on file for this day" /> : hrsQ.err ? <None t={hrsQ.err} /> : <HourHeat days={range(wkAgo, 8).filter((x) => H.checks[x])} get={(x) => (hrsQ.d ? hoursOf(hrsQ.d.rows, x) : undefined)} note="Hours worked by hour of the day aren't on file, only a total for each day." />}</Card>
     <Note>Everything here is read from Crunchtime and nothing is judged yet: no targets are set. Labor is store totals only, with no names kept.</Note>
   </Page>;
