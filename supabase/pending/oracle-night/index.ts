@@ -1,0 +1,43 @@
+// NOT DEPLOYED. Waiting for the owner's yes.
+// The nightly Oracle read, one step per call: a database timer calls this every few minutes in the morning, and each call either
+// signs in (through site-look's relogin), or runs ONE look through site-look, or does nothing. It never touches Oracle itself:
+// every request goes through site-look and its guard. The plan, the sign-in rule and the stop switch live in the database
+// (orc_night.sql); this file only carries a step from the database to site-look and the answer back.
+const env = (k: string) => (Deno.env.get(k) ?? "").trim();
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
+const head = () => ({ apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: "Bearer " + env("SUPABASE_SERVICE_ROLE_KEY"), "content-type": "application/json" });
+// deno-lint-ignore no-explicit-any
+const rpc = async (fn: string, args: Record<string, unknown> = {}): Promise<any> => { const r = await fetch(env("SUPABASE_URL") + "/rest/v1/rpc/" + fn, { method: "POST", headers: head(), body: JSON.stringify(args) }); if (!r.ok) throw new Error(fn + " said " + r.status); return await r.json().catch(() => null); };
+// The secret the caller presents is checked by the service-only database function of the Crunchtime job (true or false).
+// SECRET_CHECK_FUNCTION and the header name are placeholders until that job says what they are.
+const SECRET_HEADER = "x-job-secret", SECRET_CHECK_FUNCTION = "SECRET_CHECK_FUNCTION";
+// deno-lint-ignore no-explicit-any
+const look = async (body: unknown, secret: string): Promise<any> => { const r = await fetch(env("SUPABASE_URL") + "/functions/v1/site-look", { method: "POST", headers: { "content-type": "application/json", [SECRET_HEADER]: secret }, body: JSON.stringify(body) }); return await r.json().catch(() => ({ error: "site-look answered " + r.status })); };
+
+Deno.serve(async (req) => {
+  const secret = req.headers.get(SECRET_HEADER) ?? "";
+  try {
+    if (!secret || (await rpc(SECRET_CHECK_FUNCTION, { p_secret: secret })) !== true) return new Response("no", { status: 401 });
+    const body = await req.json().catch(() => ({})), next = await rpc("orc_night_next", { p_force: body.force === true });
+    if (!next || next.do === "nothing" || next.do === "wait") return json(next ?? { do: "nothing" });
+    if (next.do === "sign_in") {
+      const j = await look({ mode: "relogin", site: "oracle" }, secret), a = j.after ?? {};
+      if (j.busy) return json({ do: "nothing", why: "Oracle is busy" });
+      const ok = !j.error && a.status === "AUTHENTICATED" && a.flow_status === "SUCCESS";
+      await rpc("orc_night_signed_in", { p_ok: ok, p_note: ok ? null : String(j.error ?? a.flow_status ?? a.status ?? "no answer").slice(0, 200) });
+      return json({ did: "sign_in", ok });
+    }
+    // one look
+    const j = await look(next.body, secret);
+    if (j.busy) { await rpc("orc_night_done", { p_day: next.day, p_seq: next.seq, p_ok: false, p_note: "Oracle was busy" }); return json({ did: next.name, ok: false, why: "busy" }); }
+    const again = (j.did ?? {}).again ?? {}, asked = ((next.body.ask_again ?? {}).dates ?? []).length, got = (again.done ?? []).length;
+    const stop = String(j.stopped ?? ""), why = String(again.stopped ?? "");
+    // trouble that is never retried: the site asks for a password (signed out or locked), shows a captcha, or answers something that is not 200
+    const trouble = /password/i.test(stop) ? "password" : /captcha/i.test(stop) ? "captcha" : /lock/i.test(stop + " " + String(j.error ?? "")) ? "lockout"
+      : why && !/out of time/.test(why) ? "unusual" : stop ? "unusual" : null;
+    const ok = !j.error && !trouble && String(j.kept ?? "") === String(next.body.keep) && got >= asked && asked > 0;
+    const note = j.error ? String(j.error).slice(0, 200) : trouble ? (stop || why).slice(0, 200) : "asked " + asked + " done " + got + (why ? " (" + why.slice(0, 80) + ")" : "");
+    const r = await rpc("orc_night_done", { p_day: next.day, p_seq: next.seq, p_ok: ok, p_note: note, p_trouble: trouble });
+    return json({ did: next.name, ok, note, then: r });
+  } catch (e) { return json({ error: String((e as Error).message).slice(0, 300) }, 200); }
+});

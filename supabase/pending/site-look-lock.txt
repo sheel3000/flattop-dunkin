@@ -1,0 +1,25 @@
+NOT MADE. The one change site-look itself needs before the night can run: the busy lock.
+
+Why in site-look and nowhere else: every Oracle request, whoever asks (the night, the worker run by hand, a person trying a look),
+goes through site-look. If the lock is taken there, nothing can overlap and nobody has to remember to take it.
+
+What it does, for site = oracle only, in the three modes that open a browser or sign in (explore, get, relogin):
+  before:  ask the database   orc_lock_take(p_by: <a random word made for this request>, p_seconds: <the look's time allowed + 60>)
+           false -> answer { busy: true, mode, site } and stop. No browser is opened, Oracle is not touched.
+  after:   orc_lock_release(p_by: <the same word>), in a finally, whatever happened. If the function dies, the lock frees itself
+           when its time is up (at most 10 minutes).
+The other sites (ndcp, supplyit) and the status mode are not touched by it.
+
+Where in the file: in run(), around `k.browsers.create ... deleteByID`, and in the relogin branch around `k.auth.connections.login`,
+both only `if (site === "oracle")`. Two calls to the database through the service role, the same way look_sites and look_allow are read.
+
+What it changes and how to prove it: unlike every change so far, this one alters requests that do not ask for anything new: each Oracle
+request makes two more database calls and can now be answered "busy". So the usual proof has to be adapted:
+  - non-Oracle recorded requests (ndcp, supplyit): page code, time allowed, browser options and answer identical to version 18.
+  - Oracle recorded requests: the page code the browser runs and the guard text identical to version 18; the only differences are the
+    two lock calls (seen by the stand-in database) and nothing else; with the stand-in lock answering false, no browser is created.
+  - the guard lines unchanged, the deployed file read back and compared byte for byte, as always.
+It should be deployed only when nothing is reading Oracle (the worker stopped), together with orc_night.sql (the lock functions live there).
+
+The secret: in the same version, the temporary gate word is replaced by the database check the Crunchtime job provides
+(a service-only function that answers true or false). Not before the coordinator says so.
