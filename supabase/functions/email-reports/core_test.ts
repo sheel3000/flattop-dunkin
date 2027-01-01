@@ -280,6 +280,14 @@ Deno.test("overtime: only states where it is on file are counted, the others rea
   const a = dailyData(); Object.assign(a.labor, { ot_none: [], ot_states: ["IL", "IN"], ot_base: 4 }); yes(dailyEmail(a).html.includes("2 of 4 Illinois and Indiana stores had overtime.") && !dailyEmail(a).html.includes("not on file for"), "a state joins once it has some");
   const k = weeklyEmail(weeklyData()); clean(k.html); eq(k.html.split(">" + NO_FILE + "<").length - 1, 1, "the one store in Indiana, once: no week before under it"); yes(k.html.includes("Overtime is for Illinois stores only. It is not on file for Indiana."), "the weekly says so too"); yes(k.html.includes("6.0 Feb 17 to Feb 23"), "the week before is added up over the same stores");
 });
+Deno.test("a manager clock left out of labor is said, with its stores and dollars, and only when there is one", () => {
+  const was = [dailyEmail(dailyData()).html, weeklyEmail(weeklyData()).html]; yes(!was.join("").includes("manager clock"), "no such clock: nothing is said");
+  const at = [{ name: "900001 - 100Sample Route 59", city: "Sampleton" }, { name: "900002 - 2 <b>Made</b> Up St", city: null }], d = dailyData(); d.labor.clock = { stores: at, hours: 43, ot: 43, cost: 1130.05, confirmed: false }; d.overtime[0].clock = true;
+  const m = dailyEmail(d); clean(m.html); yes(m.html.includes("Adjusted: manager clocks that never stop are left out of labor at 100 Sample Route 59 and 2 &lt;b&gt;Made&lt;/b&gt; Up St ($1,130 that day). This is our reading, not confirmed by payroll."), "the daily says what was left out, and that it is our reading"); eq(m.html.split("manager clock left out").length - 1, 1, "only the store it touches is marked");
+  const w = weeklyData(); w.week.labor.clock = { stores: at.slice(0, 1), hours: 150, ot: 100, cost: 2877.33, confirmed: true }; w.stores[0].clock = true;
+  const k = weeklyEmail(w); clean(k.html); yes(k.html.includes("Adjusted: a manager clock that never stops is left out of labor at 100 Sample Route 59 ($2,877 in the week). Payroll said those hours are not paid."), "the weekly, once payroll has answered"); eq(k.html.split("manager clock left out").length - 1, 1, "and its row");
+  const z = dailyData({ labor: false }); z.labor.clock = d.labor.clock; yes(!dailyEmail(z).html.includes("Adjusted"), "no clock-ins on file: nothing to adjust");
+});
 Deno.test("a store's street gets the space its vendor left out, as on the site", () => {
   for (const [a, b] of [["900001 - 100Sample Route 59", "100 Sample Route 59"], ["900001 - 100 Sample St", "100 Sample St"], ["900001 - 100 95th St", "100 95th St"], ["900001 - 11th St", "11th St"], ["100N Main St", "100N Main St"], ["", "A store"]]) eq(store(a), b, a);
 });

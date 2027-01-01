@@ -1,5 +1,6 @@
 // The home page: the day on screen for the stores in view, what is worth a look, every store in one table, and the week around it.
 import * as React from "react";
+import { ClockTag } from "@/dunkin/clock";
 import { Blocks, BLUE, Columns, Heat, Trend, type Col } from "@/components/charts";
 import type { IconName } from "@/components/ui/icons";
 import { Card, CardHead, Insight, Key, Page, See, Seg, SubTabs, Tag, Tile, Tiles } from "@/components/kit";
@@ -105,7 +106,7 @@ export function Today() {
       <PeriodGaps v={v} d={P} /></>}
   </Page>;
   const latest = S.day === H.LATEST;
-  return <Page title={latest ? "Today" : today} sub={latest ? (all ? today : today + ", " + scopeLabel()) : all ? "Picked from the calendar" : scopeLabel()} info={[["Source", "Crunchtime, which has each day the morning after. The latest day on file is " + wd(H.LATEST, "long") + ", " + mdY(H.LATEST) + "."], ["Today as it happens", "On the Today so far tab, read from Oracle. Its sales by store and kitchen screen times follow the day picked; the rest only has today."]]} tabs={tabs}>
+  return <Page title={latest ? "Today" : today} tags={<ClockTag />} sub={latest ? (all ? today : today + ", " + scopeLabel()) : all ? "Picked from the calendar" : scopeLabel()} info={[["Source", "Crunchtime, which has each day the morning after. The latest day on file is " + wd(H.LATEST, "long") + ", " + mdY(H.LATEST) + "."], ["Today as it happens", "On the Today so far tab, read from Oracle. Its sales by store and kitchen screen times follow the day picked; the rest only has today."]]} tabs={tabs}>
     <DayLine />
     {latest ? <SoFar /> : null}
     <Hero />

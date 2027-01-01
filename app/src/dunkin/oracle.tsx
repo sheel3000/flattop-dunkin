@@ -7,6 +7,7 @@ import { k } from "@/lib/format";
 import { BLUE, GRAY, GREEN, PINK, YELLOW } from "@/lib/palette";
 import { cents, hrs, money, num, type Agg } from "@/dunkin/core";
 import { None, Ranked } from "@/dunkin/parts";
+import { ClockTag } from "@/dunkin/clock";
 
 export const clock = (t?: string | null) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + ", " + new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
 export const oclock = (m: number, long = true) => { const h = Math.floor(m / 60) % 24, q = m % 60, t = (h % 12 || 12) + (q ? ":" + String(q).padStart(2, "0") : ""); return long ? t + (h < 12 ? " AM" : " PM") : (h % 12 || 12) + (h < 12 ? "a" : "p"); };
@@ -30,7 +31,7 @@ export function DayLine({ quarters, parts, title, tags, read }: Common & { quart
 /** The day's hours, from Crunchtime only. Oracle's own hours are never shown as worked: jobs with no hourly pay there are left clocked in all day */
 export function Hours({ labor: A, oracle, title, read }: Common & { /** Crunchtime's sums for the day, every store */ labor: Agg; /** the hours Oracle holds for the same day */ oracle: number | null }) {
   const times = A.hours && oracle ? oracle / A.hours : null;
-  return <Card title={title} sub="From Crunchtime" info={["Hours worked and what they cost, every store together, from Crunchtime. Labor of sales counts stores with both hours and at least $100 in sales.", "Shown, not judged: no labor targets are set.",
+  return <Card title={title} sub="From Crunchtime" tags={<ClockTag every />} info={["Hours worked and what they cost, every store together, from Crunchtime. Labor of sales counts stores with both hours and at least $100 in sales.", "Shown, not judged: no labor targets are set.",
     ["Why not Oracle's hours", "Oracle counts people who never clock out there as working all 24 hours. Nearly all of them are in jobs with no hourly pay, mostly managers and franchisees, and few of those hours reach Crunchtime. So Oracle's hours by job aren't shown."], ...read]}>
     <Tiles n={4}><Tile l="Hours" v={A.hours == null ? "Not in yet" : num(A.hours)} /><Tile l="Overtime hours" v={A.hours == null ? "Not in yet" : A.ot == null ? "None on file" : hrs(A.ot)} /><Tile l="Labor cost" v={A.cost == null ? "Not in yet" : money(A.cost)} /><Tile l="Labor of sales" v={A.pct == null ? "Not in yet" : A.pct.toFixed(1) + "%"} /></Tiles>
     <p className="mt-3 text-[14px] leading-snug text-muted-foreground">{times != null && times >= 1.1 ? "Oracle shows " + num(oracle!) + " hours for the same day, " + times.toFixed(1) + " times as many, because some people never clock out there." : "Oracle's own hours aren't used, because some people never clock out there."} Most managers with no hourly pay aren't in Crunchtime's hours.</p></Card>;

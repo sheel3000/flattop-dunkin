@@ -22,7 +22,7 @@ for (const [w, phone, dark] of LOOKS) {
     if (u.origin !== API) { problems.push("a request to " + u.origin); return route.abort(); }
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: H, body: "" });
     if (u.pathname === "/auth/v1/user") return route.fulfill({ status: 200, contentType: "application/json", headers: H, body: JSON.stringify(session.user) });
-    const fn = u.pathname.replace("/rest/v1/rpc/", ""), b = JSON.parse(req.postData() || "{}"), a = fn === "dunkin_insights" ? read("ins_" + (b.p_what || "list")) : fn === "dunkin_questions" && !read(fn) ? { allowed: true, rows: [], labor: {}, open: 0, asked: 0 } : fn === "dunkin_store_insights" ? read("store_" + b.p_store) || { allowed: true, rows: [], near: [] } : read(fn);
+    const fn = u.pathname.replace("/rest/v1/rpc/", ""), b = JSON.parse(req.postData() || "{}"), a = fn === "dunkin_labor_clock" ? read(fn) || { allowed: true, stores: [], days: [], group: null, question: null } : fn === "dunkin_insights" ? read("ins_" + (b.p_what || "list")) : fn === "dunkin_questions" && !read(fn) ? { allowed: true, rows: [], labor: {}, open: 0, asked: 0 } : fn === "dunkin_store_insights" ? read("store_" + b.p_store) || { allowed: true, rows: [], near: [] } : read(fn);
     return route.fulfill({ status: a ? 200 : 404, contentType: "application/json", headers: H, body: JSON.stringify(a || { message: "no saved answer" }) });
   });
   const page = await ctx.newPage(), name = w + (dark ? "-dark" : "-light"); page.on("pageerror", (e: Error) => problems.push(name + " page error: " + e.message));
