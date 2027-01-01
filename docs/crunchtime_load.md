@@ -288,6 +288,8 @@ function (`site-look`, up to 100 seconds) holds back the ones queued after it. T
 calls, and can make the six o'clock pass up to about 26 minutes long.
 
 On file through it since Jan 1, 2027: the recipe list from page 41 to its end, page 105 (`raw_pulls`, two rows, because a call stops at 40 pages).
+Those two rows were asked WITHOUT `includeDetails=true`, so they hold no ingredients: that says nothing about the recipes. Recipes have to be asked with
+`{"what":"recipes","page":41,"extra":"includeDetails=true"}` (page 20 asked that way is identical to the first pull; without it, none has ingredients).
 
 ## Add-on totals: what was bought together (Jan 1, 2027)
 
@@ -301,6 +303,9 @@ check or one person.
   20, 21 seen so far). The names are not in this feed. Set them only after comparing a whole month with Oracle's order types by store.
 - What is a drink, food or a donut goes by the name on the register (`kindOf`). New names fall to `other`.
 - Proof on one busy store-day: the same checks as the hours read in every hour, and amounts that add up to net sales to the cent.
+- **Donuts by hour.** The same call also fills `ct_donut_hours` (`20270102113000_donut_hours.sql`): every donut, fancy and Munchkin line of the register by
+  hour, one row a store-day, about 1.5 KB. Read it with `donut_hours(from, to, store)`: pieces by button, and the flavor where a line names one. A flavor line
+  names a piece already counted on another button, so the two are never added together. A day's lines add up to the day's items exactly.
 - **Off in the morning read.** `20270102112000_night_addons.sql` turns it on. It is written and tried in a rolled-back transaction, NOT applied.
 - Two sample weeks for every open store would be about 5,800 requests, near 3 hours, one call at a time. Days whose items are already on file have to be
   asked again for this, because single checks are never kept.
