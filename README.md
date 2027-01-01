@@ -389,6 +389,18 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - Migrations `20270101193000` and `20270101193500` are applied.
 - Checks: `cd app && node test/payouts.test.ts` and `test/delivery.draw.ts`.
 
+## Jan 1, 2027: Google reviews (branch `reviews`)
+
+- **State on Jan 1**: live. The three migrations (`20270101230000_reviews_tables`, `20270101230500_reviews_page`, `20270101231000_reviews_timer`) and the list of places (kept outside the repo) are in the database, `reviews-pull` is deployed (no JWT check, opens only with the gate), the owner's key is in, and every open store was read once. The timer `reviews-read` is ON. Every store was read on Jan 1, so none is due before Jan 4 (60 hours), 5:05 AM Central.
+- **Pages**: `#/reviews` (where the stores stand, stars by month, new reviews by week, stores to look at first, replies, topics), `#/reviews/inbox` (the list to answer from), `#/reviews/stores`, `#/reviews/topics`, and one store at `#/reviews/<store>`. Small cards: `<HomeReviews />` on Home, `<StoreReviews code={id} />` on a store's page and `<FoodReviews />` on Delivery > Food quality signs (through `qualitySlot`).
+- **Places** (`gr_places`): 103 stores matched by the store number in Google's own website link ("store-345176"), 2 by exact street address (new stores with no link yet), 2 not matched and said so. A store is never given another store's listing. Two listings are closed for good on Google and are in no number.
+- **Reading**: `supabase/functions/reviews-pull`, through Monid (`litescrape /google/reviews`, $0.00015 a store). A third of the stores a day at 5:05 AM Central, so each store every third day: about 16 cents a month. Needs the function secret `MONID_API_KEY`; without it, it writes "no key" in `gr_runs` and does nothing. A reading stops itself at two minutes, which is about 97 stores: after `select public.gr_read_now(true);` (every store) run `select public.gr_read_now(false);` to read what is left. A third of the stores fits easily. `select cron.alter_job((select jobid from cron.job where jobname = 'reviews-read'), active := false);` turns the timer off.
+- **Kept**: every review read, also after Google drops it (`gone_at`, out of every number); Google's rating a store for each day read; our own state, note and draft (`gr_work`) with a log of who changed what (`gr_work_log`).
+- **Topics are word rules**, written once in `app/src/dunkin/reviews/topics.ts`. `tools/reviews_topics_sql.ts` makes the database function from them, and the test fails when the two differ. No review text goes to an AI model.
+- **Small counts**: a store gets about 14 reviews in half a year. Averages need 5, changes need 10 on both sides, and a change is called clear only at two and a half times what luck gives.
+- **Answering**: a draft by stars and topic, edited by a person, then Copy and open on Google. `app/src/dunkin/reviews/google.ts` is the one place for posting straight to Google, and says what that takes. It is not connected.
+- **Checks**: `node app/test/reviews.test.ts`, `deno test --allow-env supabase/functions/reviews-pull/index.test.ts`, and `supabase/checks/reviews.sql` (one transaction, rolled back).
+
 ## Jan 1, 2027: Donuts > Money back (branch `moneyback`, live, both database files applied)
 
 - What is left each day by store and weekday, what bags of it sold on Too Good To Go could bring, the stores to try first, a bag count and listing words for tonight, and a record typed in by hand (starts empty). Page `app/src/dunkin/pages/MoneyBack.tsx`, arithmetic `app/src/dunkin/moneyback.ts`.
@@ -407,3 +419,20 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - **Donuts**: `donuts_offer` and `munchkins_offer` are inside `donuts_alone` and `munchkins_alone` in the answer; `daily.ts` takes them out to show "Rung up alone, paid" and "Free on an offer" (#FF72AB). Combos show only when one was rung up. The names that count as an offer are the same as in `sellthrough2_make()`: change both together.
 - `store()` in `look.ts` is the same rule as `street()` in `app/src/dunkin/core.ts`.
 - Neither email shows sales per labor hour. If one is added, use the same store days.
+
+## Jan 1, 2027: Questions to ask (branch `questions`)
+
+- **Find money > Questions** (`#/money/questions`): what the numbers can't say by themselves, by subject, with the number on file beside each. Open, asked, answered, put away. Anyone with access can add, edit, answer, reopen; nothing is taken away and every change is kept. "Copy the open questions" gives plain text to send or read out. The same questions show under their finding (in place of "Check first" when there are any), on the store's page, and as one line on Home.
+- **Database** (`20270101220000_store_questions.sql`, applied): `store_questions`, `store_question_changes` (row security on, no policies), `dunkin_questions('list' | 'count')`, `dunkin_question_save(p, p_id)`. The number beside a question is read each time by `question_number()`; only the "why" is stored. A save carries `seen` (the row's `updated`), so two people can't overwrite each other unseen. The first questions were added as rows in the database: their text is not in this repo.
+- **Hours that belong to other stores**: a labor answer about one store can carry hours a week and whose they are. `lent()` in `app/src/dunkin/questions.ts` is the one place the math lives: hours over 7 days, times the store's own average pay, taken off labor a day and off the gap. It returns null when nobody has told us anything, and the labor tables are never touched. The Labor pages can call it with the rows and the store's labor a day.
+- **What the numbers look like** (`20270101221000_dunkin_labor_signs.sql`, applied): `dunkin_labor_signs()`, store totals only, for the stores over on labor. Extra hours by weekday, pay an hour before the overtime half, people, overtime, hours open, hours on days the store was shut, days with exactly 24 hours of overtime, and sister stores nearby. It says "looks like" and never more. Labor by time of day is on file for one day, so it isn't used.
+- **Checks**: `node app/test/questions.test.ts` (the math and the copied text), `app/test/questions.draw.ts` (every panel and button against a stand-in, never the real project).
+
+## Jan 1, 2027: fewer menu items (branch `nav`)
+
+- **The sidebar is nine groups and Settings**: Home, Today, Find money, Stores, Sales, Labor, Buying, Donuts, Guests. At most five tabs on a page, and at most three parts (the small pills) under a tab. Phone: Home, Today, Stores, Labor, More; More lists the other groups with each tab one tap away.
+- **`app/src/dunkin/nav.ts` is the one place that decides where a screen lives.** A page keeps its own file and its own address; a group only gathers addresses. To add a page or a tab, put its address under a tab there. `node app/test/nav.test.ts` fails on a tab that no group lists and on a link that leads nowhere.
+- **Every old address still opens the right screen** (`app/test/nav.addresses.ts` is the full list). `#/sales` still opens Today: that was Today's first name. The Sales group opens at `#/items`.
+- `components/places.tsx` draws the tabs and pills. `Page` and `SubTabs` in the kit use them by themselves: inside a group, a page's own title gives way to the group's name, and its own tabs only lend their counts ("Questions (4)") and say which ones this person gets (Settings > People is for owners).
+- Merged: Stock's three running views are one page (one read). National DCP's price list sits beside Prices. The old "Price changes have moved" notice now just opens Prices. The price list and One store no longer read the invoices as well.
+- Check in the browser: `NODE_PATH=$(npm root -g) npx tsx app/test/nav.draw.ts <answers folder> <pictures folder>` opens every address at six sizes.

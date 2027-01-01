@@ -102,7 +102,7 @@ export function HoverCard() {
 
 // ---- words the cards share
 /** "Mon, Dec 28: 1,713 checks" and "Mon, Dec 28, 46 stores" are a title and a fact about it */
-export const cut = (t0: string): [string, string | null] => { const t = t0.includes(": ") ? t0 : t0.replace(/, (?=\d[\d,]* (?:stores?|days) ?(?:compared)?$)/, ": "), i = t.indexOf(": "); return i < 0 ? [t, null] : [t.slice(0, i), t.slice(i + 2, i + 3).toUpperCase() + t.slice(i + 3)]; };
+export const cut = (t0: string): [string, string | null] => { const t = t0.includes(": ") ? t0 : t0.replace(/, (?=\d[\d,]* (?:stores?|days|reviews?) ?(?:compared)?$)/, ": "), i = t.indexOf(": "); return i < 0 ? [t, null] : [t.slice(0, i), t.slice(i + 2, i + 3).toUpperCase() + t.slice(i + 3)]; };
 const against = (n: string) => (/^the .*line$/i.test(n) ? "" : /^middle store/i.test(n) ? "the middle store" : /^week before/i.test(n) ? "the week before" : /^\d/.test(n) ? n.replace(/,.*$/, "") : n.charAt(0).toLowerCase() + n.slice(1));
 /** One number held against another, in a few words: "+4.2% on last year", "0.9 pts under the 28% line". Percents move in points */
 export function change(a: number | null | undefined, b: number | null | undefined, name: string, pct: boolean): string | null {

@@ -7,19 +7,22 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Spark } from "@/components/charts";
 import { host } from "@/lib/host";
+import { PlaceCtx, Places, TabLine } from "@/components/places";
 const go = (p: string, s?: string) => host.go(p, s), set = (x: any) => host.set(x);
 
 /** What sits behind an "i": plain lines, or a pair of a small heading and its line. Empty ones are left out, so a line can be written as a condition */
 export type Why = string | [string, string] | false | null | undefined;
 /** The longest a line under a title should be. Anything more belongs behind the "i" */
 export function Page({ title, sub, info, tags, right, tabs, children }: { title: React.ReactNode; /** one short line */ sub?: React.ReactNode; /** the rest of it, behind an "i" next to the title */ info?: Why[]; tags?: React.ReactNode; right?: React.ReactNode; tabs?: React.ReactNode; children: React.ReactNode }) {
+  // in a group the page goes by the group's name, and its tabs are the group's
+  const here = React.useContext(PlaceCtx), name = here && typeof title === "string" && here.was.includes(title) ? here.title : title;
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 pb-28 pt-5 sm:px-6 lg:pb-12 lg:pt-7">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 flex-1 basis-[260px]"><div className="flex items-center gap-1"><h1 className="min-w-0 text-[30px] font-medium leading-tight tracking-[-0.03em] text-foreground sm:text-[30px]">{title}</h1>{info ? <Info t={typeof title === "string" ? title : "this page"} b={info} /> : null}</div>{sub ? <p className="mt-1 max-w-[125ch] text-pretty text-[15px] leading-snug text-muted-foreground">{sub}</p> : null}{tags ? <div className="mt-2 flex flex-wrap gap-1.5">{tags}</div> : null}</div>
+        <div className="min-w-0 flex-1 basis-[260px]"><div className="flex items-center gap-1"><h1 className="min-w-0 text-[30px] font-medium leading-tight tracking-[-0.03em] text-foreground sm:text-[30px]">{name}</h1>{info ? <Info t={typeof title === "string" ? title : "this page"} b={info} /> : null}</div>{sub ? <p className="mt-1 max-w-[125ch] text-pretty text-[15px] leading-snug text-muted-foreground">{sub}</p> : null}{tags ? <div className="mt-2 flex flex-wrap gap-1.5">{tags}</div> : null}</div>
         {right ? <div className="flex flex-wrap items-center gap-2">{right}</div> : null}
       </header>
-      {tabs}{children}
+      {tabs || (here ? <Places here={here} /> : null)}{children}
     </div>
   );
 }
@@ -54,14 +57,10 @@ export const Info = ({ t, b, className }: { t: string; b: Why[]; className?: str
 export const Seg = ({ o, v, on, className }: { o: string[]; v: string; on: (v: string) => void; className?: string }) => <div className={cn("no-bar max-w-full overflow-x-auto max-sm:[&_button]:px-2.5 max-[23.4rem]:[&_button]:px-2 max-[23.4rem]:[&_button]:text-[14px]", className)}><SegmentedControl options={o} value={v} onChange={on} /></div>;
 
 export type Tab = { k: string; l: string; n?: number };
-const count = (n?: number) => (n ? <span className="rounded-full bg-fu-accent-soft px-2 text-[13px] tabular-nums text-fu-accent-text">{n}</span> : null);
-/** The parts of a page. Never scrolls sideways: a phone gets pills that wrap, a wide screen one line */
+/** The parts of a page, in one row that scrolls sideways on a phone. Where the page sits in a group (nav.ts), the group's tabs are drawn instead and these only lend their counts */
 export function SubTabs({ page, tabs, cur }: { page: string; tabs: Tab[]; cur: string }) {
-  return (
-    <nav aria-label="Sections" className="flex flex-wrap gap-1.5 sm:gap-x-6 sm:gap-y-0 sm:border-b sm:border-border">
-      {tabs.map((t) => { const on = cur === t.k; return <button key={t.k} type="button" aria-current={on ? "page" : undefined} onClick={() => go(page, t.k)} className={cn("relative flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[15px] font-medium transition-colors sm:h-12 sm:gap-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:text-[15px]", on ? "border-foreground bg-foreground text-card sm:text-foreground sm:after:absolute sm:after:inset-x-0 sm:after:-bottom-px sm:after:h-0.5 sm:after:rounded-full sm:after:bg-foreground" : "border-border bg-card text-muted-foreground hover:text-fu-body")}>{t.l}{count(t.n)}</button>; })}
-    </nav>
-  );
+  const here = React.useContext(PlaceCtx);
+  return here ? <Places here={here} page={page} own={tabs} /> : <TabLine items={tabs.map((t) => ({ ...t, on: cur === t.k, run: () => go(page, t.k) }))} />;
 }
 /** One pill you can turn on: every filter and every wrapped choice uses this */
 export const Chip = ({ on, n, onClick, children }: { on: boolean; n?: number; onClick: () => void; children: React.ReactNode }) => <button type="button" aria-pressed={on} onClick={onClick} className={cn("flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[14px] font-medium transition-colors", on ? "border-foreground bg-foreground text-card" : "border-input bg-card text-fu-body hover:bg-accent")}>{children}{n == null ? null : <span className={cn("tabular-nums", on ? "opacity-70" : "text-muted-foreground")}>{n}</span>}</button>;

@@ -10,9 +10,11 @@ import { k } from "@/lib/format";
 import { H, S, addD, cents, go, hasOt, hrs, md, mdY, money, num, otOnly, otWhy, range, scoped, set, useAsk, useS, wd, where } from "@/dunkin/core";
 import { Meter, Move, None, Oops, Wait } from "@/dunkin/parts";
 import { LaborTime } from "@/dunkin/LaborTime";
+import { StoreReviews } from "@/dunkin/reviews/parts";
 import { FoodBar, LookRow } from "@/dunkin/pages/Home";
 import { StoreOrder } from "@/dunkin/pages/Order";
 import { StoreInsights } from "@/dunkin/money/parts";
+import { StoreQuestions } from "@/dunkin/money/questions";
 import { StoreMonths, type CM, type SM } from "@/dunkin/pages/Months";
 import { BOOK, LINE, checkChg, checkOf, compPct, foodAt, holIn, laborPct, laborPct7, looks, middle, monthName, otPremium, pc1, rankIn, signed, span, txChg, priceOf, useStoreWorth, voidPct, whySales, yearChg, type Look, type WStore } from "@/dunkin/worth";
 
@@ -59,6 +61,7 @@ export function Store() {
         <Tile l="On the 7 days before" v={b7 == null ? "Not in yet" : signed(b7)} d={x.before7 ? "from " + money(x.before7.prev) : null} /></Four> : <None t="No sales on file for these 28 days" />}</Part>
 
     {settled ? <StoreInsights key={id} code={id} /> : null}
+    {settled ? <StoreQuestions key={"q" + id} code={id} /> : null}
 
     <Card title="Day by day" sub={"28 days to " + md(day)} info={["The days on file in " + upTo + ". The darker bar is the day picked; tap a bar to move to it."]} right={<Seg o={["Sales", "Checks"]} v={m} on={setM} />}>
       {shown.length ? <Columns height={200} name={m} fmt={fm} sel={shown.indexOf(day)} onSel={(i) => { if (shown[i]) set({ day: shown[i] }); }} data={shown.map((q) => ({ l: wd(q).slice(0, 1), l2: Number(q.slice(8)) % 7 === 1 || q === shown[0] ? String(Number(q.slice(8))) : "", t: wd(q) + ", " + md(q), v: val(q)!, f: m === "Sales" ? money(val(q)) : num(val(q)) + " checks" }))} /> : <None t={m + " isn't on file for these days"} />}</Card>
@@ -81,6 +84,8 @@ export function Store() {
         <Tile l="Place on overtime" v={!otHere ? "None on file" : place(rOt) || "Not in yet"} d={!otHere ? null : hrs(x.labor.ot) + " h in 28 days" + (otOnly(H.stores.map((q) => q.code)) ? ", " + otOnly(H.stores.map((q) => q.code)) : "")} /></Four> : <None t="No clock-ins on file for these 28 days" />}</Part>
 
     {settled ? <LaborTime key={id} store={id} onSettled={() => setLaborIn(here)} /> : <Wait h={420} />}
+
+    {settled && laborIn === here ? <StoreReviews key={"rv" + id} code={id} /> : null}
 
     <Part t={"Food cost" + (f ? ", " + monthName(f.m.month, false) : "")} sub="Share of sales" tags={<><Tag>What was bought</Tag>{dz && f && Number(f.m.donut_kitchen) === 0 ? <Tag>Donuts left out, reads low</Tag> : null}</>} to={{ l: "All stores", run: () => go("home", "food") }} info={["Every vendor's bills in the month over that month's sales, next to the owner's 28% line. A month with one more delivery reads high.", BOOK, fd.d?.used_note && fd.d.used_note !== BOOK ? fd.d.used_note : "", ["Why no color", "The owner has not said whether 28% counts paper, so neither is colored."], dz && f && Number(f.m.donut_kitchen) === 0 && ["Donuts left out", "The donut kitchen delivers to this store, but none of its bills are in Crunchtime for " + monthName(f.m.month) + ". So this month's food cost leaves the donuts out and reads low."], months.length > 1 && ["Month by month, food and with paper", months.map((q) => monthName(q.mo, false) + " " + (q.food == null ? "not in" : pc1(q.food)) + " / " + pc1(q.both!)).join(", ") + "."]]}>
       {!fd.d ? (fd.err ? <Later s="Food cost didn't load." /> : <Pulse />) : fm0 && fm0.both != null ? <>

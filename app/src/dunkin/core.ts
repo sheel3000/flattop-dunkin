@@ -1,8 +1,9 @@
 // Sign-in, the database reads the pages use, the days and stores added up for them, and the little bit of state the shell keeps. Nothing in this file writes anything.
-// The app writes one thing, and not from here: a store's week on the Schedule page, through dunkin_schedule_save (and the bags typed in on Donuts > Money back, through dunkin_moneyback_save). Everything else is read-only.
+// What the app writes is not written from here: a store's week (dunkin_schedule_save), bags typed in on Donuts > Money back (dunkin_moneyback_save), questions and answers (dunkin_question_save), payout files. Everything else is read-only.
 import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { host } from "@/lib/host";
+import { moved } from "@/dunkin/nav";
 
 export const db = createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb_publishable_jfJnn7N7ROwQ2KJCtqU4ag_K7zyGvAA");
 
@@ -14,7 +15,7 @@ export type Scope = { type: "all" | "state"; value: string | null };
 /** What came back from the database. Nothing is made up here: a number that is not loaded stays missing */
 export const R = { ready: false, user: null as { email: string } | null, over: null as History | null, err: "", busy: 0, /** a day further back whose store rows are being read right now */ dayWait: "" };
 type State = { page: string; sub: string; peek: string | null; dark: boolean; info: { t: string; b: (string | [string, string])[] } | null; day: string; scope: Scope; /** one quiet line under the top bar, such as the days a step skipped */ note: string | null };
-const parse = () => { const m = /^#\/([a-z]+)(?:\/([^/?#]+))?/.exec(location.hash); return { page: m ? (m[1] === "sales" ? "today" : m[1]) : "today", sub: m && m[2] ? decodeURIComponent(m[2]) : "" }; };
+const parse = () => { const m = /^#\/([a-z]+)(?:\/([^/?#]+))?/.exec(location.hash); const [page, sub] = m ? moved(m[1], m[2] ? decodeURIComponent(m[2]) : "") : ["today", ""]; return { page, sub }; };
 export const S: State = { ...parse(), peek: null, dark: false, info: null, day: "", scope: { type: "all", value: null }, note: null };
 try { S.dark = localStorage.getItem("ft-dark") === "1"; } catch { /* starts light */ }
 
@@ -145,6 +146,8 @@ export function useAsk<T = any>(fn: string, args: Record<string, any> | null): {
   useEffect(() => { if (args) fetchOnce(key, fn, args); });
   return { d: (key && (got[key] as T)) || null, err: (key && bad[key]) || "", again: () => { sent[key] = false; if (args) fetchOnce(key, fn, args); } };
 }
+/** After something was saved: read every answer of this function again. What is on screen stays until the new one is in */
+export const reread = (fn: string) => { for (const key of Object.keys(got)) if (key.startsWith(fn + "{")) { sent[key] = false; fetchOnce(key, fn, JSON.parse(key.slice(fn.length))); } };
 export function boot() {
   db.auth.getSession().then(({ data }) => { const u = data.session?.user; if (u && !R.user) { R.user = { email: u.email || "" }; load(); } R.ready = true; notify(); }, () => { R.ready = true; notify(); });
   // a sign-in from the confirmation link in the email arrives here
