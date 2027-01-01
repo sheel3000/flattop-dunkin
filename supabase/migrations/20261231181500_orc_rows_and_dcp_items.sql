@@ -25,7 +25,7 @@ begin
     d := (t at time zone 'America/Chicago')::date;
     delete from orc_rows where kind = 'mix' and day = d;
     insert into orc_rows (kind, l1, l2, l3, n1, n2, n3, n4, day, read_at)
-    select 'mix', coalesce(nullif(split_part(path, ' > ', 2), ''), 'Not named'), coalesce(nullif(split_part(path, ' > ', 3), ''), 'Not named'), coalesce(nullif(name, ''), 'Not named'),
+    select 'mix', coalesce(nullif(regexp_replace(split_part(path, ' > ', 2), '\s*\(\d+\)$', ''), ''), 'Not named'), coalesce(nullif(regexp_replace(split_part(path, ' > ', 3), '\s*\(\d+\)$', ''), ''), 'Not named'), coalesce(nullif(name, ''), 'Not named'),
            sum(orc_num(cols->>'col-1')), sum(orc_num(cols->>'col-2')), sum(orc_num(cols->>'col-3')), sum(orc_num(cols->>'col-5')), d, t
     from orc_flat('oracle_salesmix') where frame = 1 and depth = 3 group by 2, 3, 4;
     get diagnostics a = row_count;
