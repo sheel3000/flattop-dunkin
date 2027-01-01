@@ -27,6 +27,11 @@
 //   partial: true keeps the answers already received when time runs short in the middle of a date.
 //   margin: 1.1 to 1.5 (inside ask_again; 1.5 without it): how much time must be left, as a multiple of the slowest answer so far,
 //   before another request is sent. Added Jan 1, 2027; nothing changes without it.
+//   span: "star" or "days" (inside ask_again): how a date written "YYYY-MM-DD..YYYY-MM-DD" is sent. Without it the two ends are sent
+//   as two values, as before (Oracle adds those two days together). "star" sends them as ONE value "start*end", the form Oracle's own
+//   pages use for a range; "days" sends every calendar day from the first to the last as separate values. With span a range longer
+//   than 31 days, one that ends before it starts, or one with a day that is not on the calendar is left out. Single dates are sent as before. Added Jan 1, 2027; nothing
+//   changes without it.
 //   fill_text { input name: word or date }, set_checks { name: choice } chooses a radio or ticks a box of a report filter, tick: [label] ticks a box by its label,
 //   column_spec: "..." writes the column list of an export into its Column Specification box,
 //   press: "Search" | "Go" | "Apply" | "Build Report"; with post_form: true the form's answer is asked for the way the button would
@@ -100,7 +105,7 @@ await context.route("**/*", (route) => { const rq = route.request(), m = rq.meth
 `;
 type Each = { name: string; from: number; count: number; wait: number; press: boolean; once: string[] } | null;
 type Again = { dates: string[]; only: string[]; system: string | null; type: number; locations: string[]; pause: number; max: number; until: number } | null;
-type Opt = { values: string[]; pickOpt: Record<string, string>; press: string; rows: number; textCap: number; each: Each; more: string[]; dates: string[]; compact: boolean; texts: Record<string, string>; settle: number; eachClick: { start: string; labels: string[] } | null; vclicks: string[]; checks: Record<string, string>; ticks: string[]; form: boolean; spec: string; find: string; named: Record<string, string>; again: Again; first: boolean; lineTable: string; againEach: boolean; againPartial: boolean; againMargin: string; skip: string[] };
+type Opt = { values: string[]; pickOpt: Record<string, string>; press: string; rows: number; textCap: number; each: Each; more: string[]; dates: string[]; compact: boolean; texts: Record<string, string>; settle: number; eachClick: { start: string; labels: string[] } | null; vclicks: string[]; checks: Record<string, string>; ticks: string[]; form: boolean; spec: string; find: string; named: Record<string, string>; again: Again; first: boolean; lineTable: string; againEach: boolean; againPartial: boolean; againMargin: string; skip: string[]; againSpan: string };
 // the page code for ask_again: empty unless it was asked for
 const AGAINCODE = (o: Opt) => !o.again ? "" : `
 // a report the page has just run, asked for again for other business dates: the page's own request at the same named address, with only the date (and the stores, if asked) changed
@@ -108,12 +113,13 @@ const AGAIN = ${JSON.stringify(o.again)}, seenAsks = [], T0 = Date.now();
 page.on("request", (rq) => { try { if (rq.method() !== "POST") return; const u = new URL(rq.url()); if (!ALLOW.some((a) => u.hostname === a.host && u.pathname.startsWith(a.path))) return; const p = rq.postData(); if (!p || p.length > 60000) return; const j = JSON.parse(p); if (!j || !j.businessDateSelection) return;
   const key = u.pathname + "|" + ((j.performanceMetricParams || {}).eventIdentifier || ""); if (!seenAsks.some((s) => s.key === key)) seenAsks.push({ key, url: rq.url(), headers: rq.headers(), body: p }); } catch {} });
 const askAgain = async () => { const mine = seenAsks.filter((s) => !AGAIN.only.length || AGAIN.only.some((w) => s.body.includes(w))).slice(0, AGAIN.max), note = { seen: seenAsks.length, chosen: mine.length, done: [], stopped: null };
-  const us = (d) => d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4);
+  const us = (d) => d.slice(5, 7) + "/" + d.slice(8, 10) + "/" + d.slice(0, 4);${o.againSpan === "days" ? `
+  const daysOf = (e) => { const r = [], z = Date.parse(e[1] + "T00:00:00Z"); for (let t = Date.parse(e[0] + "T00:00:00Z"); t <= z && r.length < 31; t += 86400000) r.push(new Date(t).toISOString().slice(0, 10)); return r.length ? r : e; };` : ""}
   let slow = 6000;
   outer: for (const d of AGAIN.dates) ${o.againEach ? "for (const loc of AGAIN.locations) " : ""}{ calls = []; const got = [];
     for (const s of mine) { if (Date.now() - T0 + slow * ${o.againMargin} > AGAIN.until) { note.stopped = "out of time before " + d${o.againEach ? ' + " " + loc' : ""};${o.againPartial ? ` if (got.length) { await page.waitForTimeout(400); out.push({ again: d,${o.againEach ? " location: loc," : ""} partial: true, got, at: where(), calls: calls.slice(0, 40) }); }` : ""} break outer; } const t1 = Date.now();
       const j = JSON.parse(s.body), b = j.businessDateSelection, ends = d.split("..");
-      b.selectionValues = [ends]; b.selectionDisplay = [ends.map(us).join(" - ")]; if (AGAIN.type) b.selectionValueTypes = [AGAIN.type]; if (AGAIN.system !== null) b.selectionSystemTypes = [AGAIN.system];
+      b.selectionValues = [${o.againSpan === "star" ? 'ends.length === 2 ? [ends.join("*")] : ends' : o.againSpan === "days" ? "ends.length === 2 ? daysOf(ends) : ends" : "ends"}]; b.selectionDisplay = [ends.map(us).join(" - ")]; if (AGAIN.type) b.selectionValueTypes = [AGAIN.type]; if (AGAIN.system !== null) b.selectionSystemTypes = [AGAIN.system];
       ${o.againEach ? "if (j.locationSelection) j.locationSelection.locationIdList = [[loc]];" : "if (AGAIN.locations.length && j.locationSelection) j.locationSelection.locationIdList = [AGAIN.locations];"}
       const h = {}; for (const k of Object.keys(s.headers)) if (/^(authorization|x-|accept$|content-type$)/i.test(k) && !/^x-forwarded|^x-real/i.test(k)) h[k] = s.headers[k];
       const r = await page.evaluate(async ([u, h, body]) => { try { const x = new URL(u); if (x.searchParams.has("audituuid") && crypto.randomUUID) x.searchParams.set("audituuid", crypto.randomUUID()); const rs = await fetch(x.href, { method: "POST", headers: h, body, credentials: "include" }); const t = await rs.text(); return { status: rs.status, chars: t.length }; } catch (e) { return { err: String(e).slice(0, 80) }; } }, [s.url, h, JSON.stringify(j)]).catch((e) => ({ err: String(e).slice(0, 80) }));
@@ -350,6 +356,8 @@ Deno.serve(async (req) => {
       const named: Record<string, string> = {}; for (const [k, v] of Object.entries(body.date_boxes ?? {}).slice(0, 4)) { const s = String(v); if (pname(k) && /date/i.test(k) && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) named[k] = s; }
       const ag = body.ask_again; let again: Again = site === "oracle" && values.length && ag && typeof ag === "object" && Array.isArray(ag.dates) ? { dates: ag.dates.map(String).filter((d: string) => /^\d{4}-\d{2}-\d{2}(\.\.\d{4}-\d{2}-\d{2})?$/.test(d)).slice(0, 16), only: (Array.isArray(ag.only) ? ag.only : []).map(String).filter((w: string) => /^[\w ]{3,40}$/.test(w)).slice(0, 6), system: typeof ag.system === "string" && /^[A-Za-z]{0,30}$/.test(ag.system) ? ag.system : null, type: Number.isInteger(ag.type) && ag.type > 0 && ag.type < 10 ? ag.type : 0, locations: (Array.isArray(ag.locations) ? ag.locations : []).map(String).filter((x: string) => /^[\w-]{1,20}$/.test(x)).slice(0, 12), pause: Math.min(Math.max(Number(ag.pause) || 2000, 1500), 8000), max: Math.min(Math.max(Number(ag.max) || 8, 1), 12), until: 0 } : null;
       if (again && !again.dates.length) again = null;
+      const againSpan = again && (ag.span === "star" || ag.span === "days") ? String(ag.span) : "";
+      if (again && againSpan) { again.dates = again.dates.filter((d: string) => { const e = d.split(".."); if (e.length < 2) return true; const t = e.map((x: string) => Date.parse(x + "T00:00:00Z")); if (t.some((x: number, i: number) => !Number.isFinite(x) || new Date(x).toISOString().slice(0, 10) !== e[i])) return false; const n = (t[1] - t[0]) / 86400000; return n >= 0 && n <= 30; }); if (!again.dates.length) again = null; }
       let againEach = !!again && ag.each_location === true; const againPartial = !!again && ag.partial === true;
       if (again && againEach) { const ls = (Array.isArray(ag.locations) ? ag.locations : []).map(String).filter((x: string) => /^[\w-]{1,20}$/.test(x)).slice(0, 40); if (ls.length) again.locations = ls; else againEach = false; }
       const checks: Record<string, string> = {}; for (const [k, v] of Object.entries(body.set_checks ?? {}).slice(0, 6)) { const s = String(v); if (pname(k) && !/mail|recipient|address/i.test(k) && /^[\w ().&-]{1,30}$/.test(s) && !/mail/i.test(s)) checks[k] = s; }
@@ -366,7 +374,7 @@ Deno.serve(async (req) => {
       const ec = body.each_click, eachClick = ec && fine(String(ec.start)) && Array.isArray(ec.labels) ? { start: String(ec.start), labels: ec.labels.map(String).filter(label).slice(0, 12) } : null;
       const vclicks = (Array.isArray(body.visit_clicks) ? body.visit_clicks : []).map(String).filter(label).slice(0, 4);
       const settle = Math.min(Math.max(Number(body.settle) || 0, 0), 60000);
-      const o: Opt = { values, pickOpt, press, rows, textCap: keep ? 9000000 : 9000, each, more, dates, compact: !!keep, texts, settle, eachClick, vclicks, checks, ticks, form, spec, find, named, again, first, lineTable, againEach, againPartial, againMargin, skip };
+      const o: Opt = { values, pickOpt, press, rows, textCap: keep ? 9000000 : 9000, each, more, dates, compact: !!keep, texts, settle, eachClick, vclicks, checks, ticks, form, spec, find, named, again, first, lineTable, againEach, againPartial, againMargin, skip, againSpan };
       const per = (press ? 11 : 4) + vclicks.length * 2 + Object.keys(pickOpt).length * 5 + (form ? 6 : 0) + (dates.length ? 6 : 0) + (ticks.length || Object.keys(checks).length ? 1 : 0) + Object.keys(named).length * 6;
       const budget = 60 + urls.length * 12 + clicks.length * (values.length ? 18 : 10) + settle / 1000 + (each ? each.count * (each.wait / 1000 + (each.press ? 12 : 1) + (dates.length ? 6 : 0)) : 0) + (eachClick ? eachClick.labels.length * (9 + more.length * per) : more.length * per) + (first ? Object.keys(pickOpt).length * 6 : 0);
       if (again) again.until = (Math.min(138, Math.round(budget + 80)) - 14) * 1000;

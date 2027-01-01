@@ -8,3 +8,9 @@ Version 16 (Jan 1, 2027) against version 15: 421 recorded requests identical, 20
 The store and invoice numbers in the cases are made up.
 Version 17 (Jan 1, 2027) against version 16: 421 recorded requests identical, the 28 version 16 cases identical (its choices behave as before),
 10 of 10 in cases_same_v17 identical, 3 of 3 in cases_new_v17 different. Against version 15: 421 identical.
+Version 18 (Jan 1, 2027) against version 17: 421 recorded requests identical, the 41 cases of versions 16 and 17 identical (their
+choices behave as before), 13 of 13 in cases_same_v18 identical (no span, or span written wrongly, outside ask_again, or on another
+site), 4 of 4 in cases_new_v18 different. Against version 15: 421 identical. cases_gone_v18: with span, a range that is too long,
+backwards or not on the calendar is left out, and the page code is then the same as for a request with no usable date (no ask_again).
+The lines of the guard are the same in both files; the change is five places: the notes, the list of choices, two lines of the
+ask_again page code and the two lines that read the choice.
