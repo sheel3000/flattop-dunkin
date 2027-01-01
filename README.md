@@ -328,7 +328,7 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 ## Jan 1, 2027, 9:45 AM Central: voids by store, and Oracle's 2025 months confirmed (branch `sites`)
 
 - December 2026 voids, manager voids, returns, cancels and error corrects are on file for every store that traded (`orc_store_month`, kind `adjust`; 107 requests). The group total agrees with Crunchtime's own voids for the month within 1%, most stores to the dollar.
-- `dunkin_stores_table` takes the voids columns from the latest month of adjustments on file, not from the month of the order types (`20270101170000_dunkin_stores_table_voids_month.sql`, applied); `periods` gains `voids_month` and `voids_stores`, and the column heading and foot on Stores name that month.
+- `dunkin_stores_table` takes the voids columns from the latest month of adjustments on file, not from the month of the order types (`20270101170000_dunkin_stores_table_voids_month.sql`, applied); `periods` gains `voids_month` and `voids_stores`, and the column heading and foot on Stores name that month. LATER THE SAME DAY (`20270102015000_dunkin_stores_table_voids_crunchtime.sql`, applied): the two voids columns come from Crunchtime instead, for the same 28 days as the sales columns, so they move with the day picked; `periods.voids` gives the dates and `voids_month` is empty. The dollars agree with Oracle's; the count is Crunchtime's own, about a quarter of Oracle's.
 - With Crunchtime's 2025 complete, all 24 Oracle months are compared: 22 tie. August and September 2025 do not (Oracle's own figures are inflated Aug 31 to Sep 3, 2025), so those two stay marked.
 
 ## Jan 1, 2027, 12:30 PM Central: the nightly Oracle read is live (branch `sites`)

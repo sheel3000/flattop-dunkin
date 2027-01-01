@@ -275,10 +275,11 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
   that one clock as hours worked, with overtime and cost, so labor at both stores is overstated on such days.
 - Overtime is not the same in the two systems. Hours, overtime and labor cost on the site and in the email come from Crunchtime only.
 - **Order types by store, once a month by itself** (`20270102012000_orc_month_fill.sql`, timer `20270102013000_orc_month_timer.sql`): from the
-  2nd to the 12th, `orc_month_fill()` adds up to four looks each morning behind the night's own steps: first the month's store totals and
-  the group's order types and payments (3 requests), then the stores still missing, six a look. About 110 requests and five mornings a
+  2nd to the 12th, `orc_month_fill()` adds up to four looks each morning behind the night's own steps: first the month's store totals,
+  discounts by store (`20270102014000_orc_month_discounts.sql`) and the group's order types and payments (4 requests), then the stores still missing, six a look. About 110 requests and six mornings a
   month; some of those mornings need a second sign-in, inside the same limits. A look that fails is not tried again that day: the next
   morning asks what is still missing. `select orc_month_state('2027-01');` says how many stores are in and how many equal their own
-  net and checks. It does not read the month's discounts by store (Operations Analysis), voids or payments by store.
+  net and checks. It does not read payments by store, nor voids: those come from
+  Crunchtime. Oracle's count of voids is about four times Crunchtime's for the same dollars, so the two counts are never compared.
 - Each tick writes a line to `cron.job_run_details`, about 180 a day; nothing cleans that log.
 - Tests: `tools/oracle-night-tests/`.

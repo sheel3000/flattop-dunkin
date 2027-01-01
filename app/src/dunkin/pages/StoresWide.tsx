@@ -16,14 +16,14 @@ import { BOOK } from "@/dunkin/worth";
 import { read as readMonths, type SM } from "@/dunkin/pages/Months";
 
 type Span = { from: string; to: string };
-type Periods = { d28?: Span; d7?: Span; year?: Span; prior7?: Span; cash?: Span; donuts?: Span; month?: { month: string; through: string | null; stores: number }; oracle_month?: string | null; oracle_stores?: number | null; voids_month?: string | null; voids_stores?: number | null };
+type Periods = { d28?: Span; d7?: Span; year?: Span; prior7?: Span; cash?: Span; donuts?: Span; month?: { month: string; through: string | null; stores: number }; oracle_month?: string | null; oracle_stores?: number | null; voids?: Span };
 export type Wide = { allowed?: boolean; day?: string | null; periods?: Periods; columns?: string[]; rows?: any[][]; middle?: any[]; notes?: { overtime?: { none_on_file?: string[]; on_file?: string[] } } };
 
 const mon = (p?: string | null) => (p ? fmtD(p.slice(0, 7) + "-01", { month: "short" }) : ""), monY = (p?: string | null) => (p ? fmtD(p.slice(0, 7) + "-01", { month: "long", year: "numeric" }) : "");
 const dY = (d: string) => fmtD(d, { month: "short", day: "numeric", year: "numeric" }), list = (a: string[]) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1), pct = (v: number) => p1(v), shortOver = (v: number) => (Math.abs(v) < 0.5 ? "Even" : money(Math.abs(v)) + (v < 0 ? " short" : " over"));
 type Col = { k: string; g: string; l: string; /** a shorter heading for a phone */ s?: string; /** the period, said in the heading */ p: (P: Periods) => string; fmt: (v: number) => string; /** what the number is, for the Columns list */ what: string };
-const D28 = () => "28 days", D7 = () => "7 days", FM = (P: Periods) => mon(P.month?.month), OM = (P: Periods) => mon(P.oracle_month), VM = (P: Periods) => mon(P.voids_month);
+const D28 = () => "28 days", D7 = () => "7 days", FM = (P: Periods) => mon(P.month?.month), OM = (P: Periods) => mon(P.oracle_month);
 /** Every column the function gives that the table may show, in the order it reads across. The two donut columns that need the registers' item lines are left out: the Donuts page has them */
 const COLS: Col[] = [
   { k: "net_28", g: "Sales", l: "Net sales", p: D28, fmt: money, what: "Net sales in the 28 days ending on the day picked" },
@@ -47,8 +47,8 @@ const COLS: Col[] = [
   { k: "share_mobile", g: "How people order", l: "Mobile", p: OM, fmt: pct, what: "Share rung as a mobile order, picked up inside or at the window" },
   { k: "share_delivery", g: "How people order", l: "Delivery apps", s: "Delivery", p: OM, fmt: pct, what: "Share rung through a delivery app" },
   { k: "offers_pct_of_sales", g: "Offers and voids", l: "Given away", p: (P) => mon((P as any).given_month) || "latest month", fmt: pct, what: "Discounts given at the register, as a share of gross sales (net sales plus the discounts). Read from Oracle's months when this column is on" },
-  { k: "voids_count", g: "Offers and voids", l: "Voids", p: VM, fmt: num, what: "How many voids, manager voids included" },
-  { k: "voids_amount", g: "Offers and voids", l: "Void dollars", p: VM, fmt: money, what: "Dollars voided, manager voids included" },
+  { k: "voids_count", g: "Offers and voids", l: "Voids", p: D28, fmt: num, what: "How many voids, as Crunchtime counts them" },
+  { k: "voids_amount", g: "Offers and voids", l: "Void dollars", p: D28, fmt: money, what: "Dollars voided in the 28 days" },
 ];
 /** The one column that does not come from the table's own read: discounts by store, from Oracle's store months */
 const GK = "offers_pct_of_sales";
@@ -92,8 +92,8 @@ export function WideTable() {
     ["How people order", P.oracle_month ? "Oracle's order types for " + monY(P.oracle_month) + ", on file for " + num(P.oracle_stores) + " of " + num(H.stores.length) + " stores so far; the rest are loading one store at a time. A mobile order picked up at the window counts as mobile." : "Oracle's order types by month aren't on file yet."],
     !!ot.length && ["Overtime", st(ot) + " stores show no overtime hours on file in these 28 days, so their overtime is left blank, not zero: the hours may simply not be sent." + (d.notes?.overtime?.on_file?.length ? " " + st(d.notes.overtime.on_file) + " stores have them." : "")],
     wantG && ["Given away", gMonth ? "Discounts given at the register in " + monY(gMonth) + " as a share of gross sales (net sales plus the discounts), from Oracle's monthly totals, " + num(gStores.length) + " stores. Meal deals, loyalty rewards and coupons together." + (GR.off.has(gMonth) ? " Oracle's totals for " + monY(gMonth) + " are in question (its sales run high against Crunchtime's), so read this share with care." : "") : gq.err ? "Oracle's discounts by store couldn't be read just now, so this column is blank." : "Reading Oracle's discounts by store."],
-    P.voids_month && shown.concat(phone).some((c) => c.k === "voids_count" || c.k === "voids_amount") && ["Voids", "Oracle's voids and manager voids for " + monY(P.voids_month) + ", " + num(P.voids_stores) + " stores. Not judged: no target is set for them."],
-    !!notIn.length && ["Not in yet", cap(list(notIn.map((c) => c.l.toLowerCase()))) + ". " + (notIn.some((c) => c.g === "Offers and voids") ? "Oracle's voids by store and month haven't been read yet. " : "") + (notIn.length === 1 ? "It shows" : "They show") + " here by " + (notIn.length === 1 ? "itself" : "themselves") + " once " + (notIn.length === 1 ? "it is" : "they are") + " on file."],
+    P.voids && shown.concat(phone).some((c) => c.k === "voids_count" || c.k === "voids_amount") && ["Voids", "From Crunchtime, " + md(P.voids.from) + " to " + dY(P.voids.to) + ". Oracle counts more voids for the same dollars, so the count here won't match an Oracle report. Not judged: no target is set for them."],
+    !!notIn.length && ["Not in yet", cap(list(notIn.map((c) => c.l.toLowerCase()))) + ". " + (notIn.length === 1 ? "It shows" : "They show") + " here by " + (notIn.length === 1 ? "itself" : "themselves") + " once " + (notIn.length === 1 ? "it is" : "they are") + " on file."],
     ["Where it comes from", "Sales, checks, labor and cash from Crunchtime, store totals only. Food cost from the vendors' bills in Crunchtime. Donuts delivered from the donut kitchen's own bills (Munchkins are not counted). Order types from Oracle."], ["The middle store", "Half the stores are above it and half below, worked out for each column on its own."]];
   const see = phone.concat(shown), part = see.some((c) => c.p === OM && c.g === "How people order") && P.oracle_month && Number(P.oracle_stores) < H.stores.length, gOff = wantG && !!gMonth && GR.off.has(gMonth);
   return <>
