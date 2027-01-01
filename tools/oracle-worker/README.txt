@@ -1,3 +1,6 @@
+RETIRED Jan 1, 2027: site-look no longer takes the one-off word this worker used. Looks by hand now go through the database:
+select orc_night_add(...); select orc_night_tick(true);  (docs/oracle_my_reports.md, "The nightly read"). Kept for its rules and history.
+
 The one worker through which every Oracle reading goes, so there is only ever one request at a time on Oracle.
 It calls site-look through a small call script that holds the gate word (not in this folder; see the head of site-look for what is sent),
 reads queue.json before each look, keeps what it read in raw_pulls (orc_storeday, orc_quarters), signs in again when the session is

@@ -331,6 +331,13 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - `dunkin_stores_table` takes the voids columns from the latest month of adjustments on file, not from the month of the order types (`20270101170000_dunkin_stores_table_voids_month.sql`, applied); `periods` gains `voids_month` and `voids_stores`, and the column heading and foot on Stores name that month.
 - With Crunchtime's 2025 complete, all 24 Oracle months are compared: 22 tie. August and September 2025 do not (Oracle's own figures are inflated Aug 31 to Sep 3, 2025), so those two stay marked.
 
+## Jan 1, 2027, 12:30 PM Central: the nightly Oracle read is live (branch `sites`)
+
+- Every morning at 6:00 AM Central (second pass 7:00) Oracle's finished day before is read with nobody at a keyboard: net, checks, discounts and kitchen times by store, the counter's cards, what sold, offers, voids. How it works, its limits, how to look at it and how to stop it: "The nightly read" in `docs/oracle_my_reports.md`.
+- It was run once by hand for Dec 31, 2026 and agrees with Crunchtime and with the closing read of the night before.
+- Oracle's hours by job are about twice Crunchtime's: jobs with no hourly pay are left clocked in all day there, and those hours never reach Crunchtime. Today > The counter now shows the day's hours, overtime, labor cost and labor share from Crunchtime, with one line on Oracle's number, and no list of jobs; Today so far shows no hours.
+- Waste: Oracle has none recorded by any store for December 2026, so there is no waste page to build from it.
+
 - Later the same day, so that the app's calls stay light (each explained at the top of its migration):
   - `dunkin_food` reads two small tables, `ct_food_month` and `ct_count_totals`, filled by `food_month_refresh(month)`. Before, it read every bill line on each call.
   - `dunkin_prices` for every store hands back answers kept in `ct_prices_answers` by `prices_refresh()` (for all vendors together and for each vendor); "as_of" says when they were worked out. One store and one product are still worked out on the spot. `steps.totals` has `by_vendor` and two `_if_all` sums; the totals are the sum of the vendors' rounded rows.

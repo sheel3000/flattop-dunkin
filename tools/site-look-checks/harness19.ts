@@ -1,5 +1,5 @@
-// Proof for the busy lock (site-look 19, NOT deployed). Kernel, the database and the network are stand-ins: nothing leaves the machine.
-// The stand-in lock follows the rule of orc_lock_take / orc_lock_release in supabase/pending/orc_night.sql, with a clock the test moves.
+// Proof for the busy lock and the gate (site-look 19). Kernel, the database and the network are stand-ins: nothing leaves the machine.
+// The stand-in lock follows the rule of orc_lock_take / orc_lock_release in supabase/migrations/20270101240000_orc_night.sql, with a clock the test moves.
 //   deno run -A harness19.ts <v18 index.ts> <v19 index.ts> <cases.json> [<cases.json> ...]
 const HERE = Deno.makeTempDirSync() + "/";
 const EV: string[] = [];                                    // what happened, in order: take, create, execute, delete, release, login, kept
