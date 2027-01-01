@@ -9,9 +9,11 @@ import { Card, Empty, Insight, Legend, Page, Pager, See, Seg, Tag, Tile, Tiles, 
 import { k } from "@/lib/format";
 import { H, S, addD, cents, go, hasOt, hrs, md, mdY, money, num, otOnly, otWhy, range, scoped, set, useAsk, useS, wd, where } from "@/dunkin/core";
 import { Meter, Move, None, Oops, Wait } from "@/dunkin/parts";
+import { StoreUse } from "@/dunkin/pages/Use";
 import { StoreDonutOrders } from "@/dunkin/pages/DonutOrders";
 import { LaborTime } from "@/dunkin/LaborTime";
 import { StoreReviews } from "@/dunkin/reviews/parts";
+import { StoreSlip, StoreStreak } from "@/dunkin/streakparts";
 import { FoodBar, LookRow } from "@/dunkin/pages/Home";
 import { StoreOrder } from "@/dunkin/pages/Order";
 import { StoreInsights } from "@/dunkin/money/parts";
@@ -61,6 +63,8 @@ export function Store() {
         <Tile l="Last 7 days" v={x.week ? money(x.week.net) : "Not in yet"} d={yr7 == null ? null : signed(yr7) + " on a year ago"} />
         <Tile l="On the 7 days before" v={b7 == null ? "Not in yet" : signed(b7)} d={x.before7 ? "from " + money(x.before7.prev) : null} /></Four> : <None t="No sales on file for these 28 days" />}</Part>
 
+    <StoreStreak key={"st" + id} code={id} />
+
     {settled ? <StoreInsights key={id} code={id} /> : null}
     {settled ? <StoreQuestions key={"q" + id} code={id} /> : null}
 
@@ -68,7 +72,7 @@ export function Store() {
       {shown.length ? <Columns height={200} name={m} fmt={fm} sel={shown.indexOf(day)} onSel={(i) => { if (shown[i]) set({ day: shown[i] }); }} data={shown.map((q) => ({ l: wd(q).slice(0, 1), l2: Number(q.slice(8)) % 7 === 1 || q === shown[0] ? String(Number(q.slice(8))) : "", t: wd(q) + ", " + md(q), v: val(q)!, f: m === "Sales" ? money(val(q)) : num(val(q)) + " checks" }))} /> : <None t={m + " isn't on file for these days"} />}</Card>
 
     <Part t="Worth a look here" sub="Against its own history" to={{ l: "All stores", run: () => go("home", "worth") }} info={["For " + wd(day, "long") + ", " + mdY(day) + ". The store against its own last four weeks, and what the vendors' bills show. Most dollars a week first."]}>
-      {L.length || (ps && ps.totals.rises_month_cost > 0) ? <ol>{L.map((r) => <LookRow key={r.id} r={r} showStore={false} />)}{ps && ps.totals.rises_month_cost > 0 ? <li className="border-t border-border first:border-t-0"><Insight icon="trending-up" t={num(ps.totals.rises) + " vendor " + (ps.totals.rises === 1 ? "price" : "prices") + " stepped up"} sub="The list is further down" v={money(ps.totals.rises_month_cost)} vsub="a month" tag="Estimate" /></li> : null}</ol> : <None icon="check" t="Nothing stands out" s="Against this store's own last four weeks." />}</Part>
+      {L.length || (ps && ps.totals.rises_month_cost > 0) ? <><StoreSlip code={id} /><ol>{L.map((r) => <LookRow key={r.id} r={r} showStore={false} />)}{ps && ps.totals.rises_month_cost > 0 ? <li className="border-t border-border first:border-t-0"><Insight icon="trending-up" t={num(ps.totals.rises) + " vendor " + (ps.totals.rises === 1 ? "price" : "prices") + " stepped up"} sub="The list is further down" v={money(ps.totals.rises_month_cost)} vsub="a month" tag="Estimate" /></li> : null}</ol></> : <StoreSlip code={id} none={<None icon="check" t="Nothing stands out" s="Against this store's own last four weeks." />} />}</Part>
 
     <Part t="Checks and average check" sub="28 days, and on a year ago" info={["Checks here are the registers' own daily count, the same on both sides of every comparison. A year ago is the same weekdays."]}>
       {x && x.tx ? <Four>
@@ -93,6 +97,8 @@ export function Store() {
         <Four><Tile l="Food" v={fm0.food == null ? "Not in yet" : pc1(fm0.food)} /><Tile l="Food and paper" v={pc1(fm0.both)} /><Tile l="All bills" v={fm0.all == null ? "Not in yet" : pc1(fm0.all)} /><Tile l="The owner's line" v={LINE + "%"} /></Four>
         <div className="mt-4"><FoodBar food={fm0.food} both={fm0.both} /><div className="mt-2"><Legend items={[[BLUE, "Food"], ["color-mix(in srgb, " + BLUE + " 38%, transparent)", "Paper on top"], ["var(--fu-ink)", "28% line", "line"]]} /></div></div>
         {months.length > 2 ? <div className="mt-4 border-t border-border pt-3"><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-[14px] text-muted-foreground">Month by month</p><Legend items={[[BLUE, "Food"], ["#a6a6a6", "With paper"], ["var(--fu-ink)", "28%", "dash"]]} /></div><Trend height={170} labels={months.map((q) => monthName(q.mo, false).replace(" 20", " '"))} fmt={(v) => v.toFixed(0) + "%"} exact={(v) => v.toFixed(1) + "%"} series={[{ n: "Food", v: months.map((q) => q.food) }, { n: "With paper", v: months.map((q) => q.both), color: "#a6a6a6" }, { n: "The 28% line", v: months.map(() => LINE), dash: true, thin: true, color: "var(--fu-ink)" }]} /></div> : null}</> : <Later s="This store has no month with whole sales and bills on file." />}</Part>
+
+    <StoreUse key={"us" + id} code={id} ok={!!mq.d || !!mq.err} />
 
     <Part t="Donuts rung up" sub={dn.d && dn.d.from && dn.d.to ? md(dn.d.from) + " to " + md(dn.d.to) : "The latest days with items on file"} tags={dz ? <Tag>Upper limit</Tag> : undefined} to={{ l: "Donuts", run: () => go("donuts", "rung") }} info={["Share of what the donut kitchen delivered that was rung up under any button" + (dz ? ", over " + dz.days + " days" : "") + ". The line on each bar is the middle store.", ["Upper limit", "What was not rung up is an upper limit, not a count of anything thrown out: pieces given away or sampled are in it. The dollars are at the kitchen's price, with Munchkins."]]}>
       {!latest ? <None icon="calendar" t="Only for the latest days on file" s="Pick the latest day to see it." /> : !dn.d ? (dn.err ? <Later s="It didn't load." /> : <Pulse />) : dz ? <>

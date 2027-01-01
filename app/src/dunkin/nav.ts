@@ -17,18 +17,18 @@ export const GROUPS: Group[] = [
   { k: "home", l: "Home", i: "home", was: ["Home"], tabs: [one("Overview", "home"), one("Worth a look", "home", "worth"), one("Ranks", "home", "ranks", "ranking best worst")] },
   { k: "today", l: "Today", i: "calendar", was: ["Today"], tabs: [one("The day", "today", "", "overview yesterday sales"), one("Today so far", "today", "sofar", "live registers kitchen screen"), one("The counter", "today", "counter", "drive-thru quarter-hour")] },
   { k: "money", l: "Find money", i: "sparkle", was: ["Find money"], tabs: [one("Findings", "money", "", "insights savings"), one("Questions", "money", "questions", "ask answers notes floating managers")] },
-  { k: "stores", l: "Stores", i: "store", was: ["Stores"], tabs: [one("Table", "stores", "", "every store"), one("Over time", "stores", "days"), one("Compare", "stores", "compare"), one("Years", "stores", "years", "months year ago")] },
+  { k: "stores", l: "Stores", i: "store", was: ["Stores"], tabs: [one("Table", "stores", "", "every store"), one("Over time", "stores", "days"), one("Compare", "stores", "compare"), one("Years", "stores", "years", "months year ago"), one("Streaks", "stores", "streaks", "comp comps weeks in a row slipping same stores")] },
   { k: "sales", l: "Sales", i: "chart-capsule", was: ["Items", "Delivery", "Stores"], tabs: [
     { l: "Items", parts: [{ l: "Items", at: ["items", ""], also: ["items"], words: "what sold top items add-ons" }, { l: "Categories", at: ["items", "categories"], words: "menu category" }, { l: "Menu items today", at: ["items", "menu"], words: "so far" }] },
     one("Offers", "items", "offers", "discounts given away coupons"), one("How it was paid", "items", "paid", "payments cards cash tender"), one("How people order", "stores", "order", "drive-thru mobile app kiosk channels"),
     { l: "Delivery apps", parts: [{ l: "App sales", at: ["delivery", ""], words: "delivery doordash uber eats grubhub" }, { l: "What you keep", at: ["delivery", "keeps"], words: "delivery commission payouts chargebacks fees" }] }] },
   { k: "labor", l: "Labor", i: "clock", was: ["Labor", "Schedule"], tabs: [one("This week", "labor", "", "hours clock-ins labor over time"), one("Overtime", "labor", "overtime"), one("Busy hours", "labor", "hours"), one("Schedule", "schedule", "", "shifts staff roster")] },
-  { k: "buying", l: "Buying", i: "truck", was: ["Orders", "Prices", "National DCP", "Stock", "Home"], tabs: [
+  { k: "buying", l: "Buying", i: "truck", was: ["Orders", "Prices", "National DCP", "Stock", "Home", "Should have used"], tabs: [
     one("Orders", "orders", "", "deliveries vendors"),
     { l: "Prices", parts: [{ l: "Price changes", at: ["prices", ""], words: "vendor prices went up" }, { l: "Price list", at: ["dcp", "prices"], words: "national dcp ndcp catalog" }] },
     { l: "National DCP", parts: [{ l: "Invoices", at: ["dcp", ""], words: "dcp ndcp credits distributor" }, { l: "Still open", at: ["dcp", "open"], words: "dcp ndcp unpaid past due" }, { l: "One store", at: ["dcp", "bought"], words: "dcp ndcp what a store bought spend item history" }] },
     { l: "Stock", parts: [{ l: "Book stock", at: ["stock", ""], words: "counts inventory" }, { l: "Running stock", at: ["stock", "running"], also: ["products", "stores"], words: "inventory on hand products by store" }] },
-    one("Food cost", "home", "food", "28% cogs bills")] },
+    { l: "Food cost", parts: [{ l: "Against 28%", at: ["home", "food"], words: "food cost 28% cogs bills" }, { l: "Should have used", at: ["use", ""], words: "recipes waste bacon portions expected usage shrink" }] }] },
   { k: "donuts", l: "Donuts", i: "chef-hat", was: ["Donuts"], tabs: [
     { l: "Overview", parts: [{ l: "All days", at: ["donuts", ""], words: "donuts supplyit kitchen billed" }, { l: "One day", at: ["donuts", "day"], words: "donuts by day" }, { l: "By store", at: ["donuts", "stores"], words: "donuts stores week invoice" }] },
     one("Orders", "donuts", "orders", "donut orders order sheet standing order supplyit packs"),
