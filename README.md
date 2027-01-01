@@ -448,6 +448,8 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 
 ## Jan 1, 2027, 11:45 AM Central: Supplyit back to May 2025, the standing orders, and where the load stopped (branch `supplyit-relogin`)
 
+**Finished since: orders are on file from January 1, 2025. See "Supplyit on file from January 1, 2025" at the end. The steps to resume below are history.**
+
 - **On file and checked: May 1, 2025 to December 31, 2026.** 37 stores have both years, the other 10 show nothing in Supplyit before they joined. Every order's amount equals the amount on its invoice (the week of December 27 to 31 was not invoiced yet when it was read). No row named another store.
 - **Days with no order** at a store that otherwise has one every day: November 27, 2025 (1 store), December 25, 2025 (16), February 22, 2026 (1), **June 13, 2026 (41 stores, all that were on Supplyit that day: no orders and no invoice lines, reason not known)**, June 29, 2026 (1), November 26, 2026 (1), December 25, 2026 (20). A June comparison is one day short in 2026.
 - **March and April 2025 are in part**: 30 of the 37 stores, whole for those 30. January and February 2025 are not read. Compare years from May 2025 on. Nothing had to be marked by hand: `shortMonths` in `Donuts.tsx` was run on the real day counts and lists exactly March and April 2025 (30 of 37), so they are not offered as months. The page says "Still loading" for them; the load is paused.
@@ -535,3 +537,13 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Kept** in `kept_answers` (`comp_streaks`) by the timer `kept-streaks`, 7:47 AM Central all year. By hand, after a load of older sales: `select public.keep_streaks();` (about a second). A day further back than the latest is worked out when asked, in under a second.
 - The note "Sales dropped after a store opened 1.8 miles away" comes from Find money's own answer (`opened`). It says what came first, not what caused it.
 - Checks: `node app/test/streaks.test.ts` (rules, made-up stores) and `app/test/streaks.draw.ts` (pictures, 52 boxes, a tap on a week; saved answers stay outside the repo).
+
+## Jan 1, 2027, 4 PM Central: Supplyit on file from January 1, 2025 (branch `supplyit-relogin`)
+
+- **On file and checked: January 1, 2025 to December 31, 2026**, plus January 1, 2027 for the 37 stores whose order was in when it was read. 665,132 order lines, 4,084 invoices. 37 stores have both years. The other 10 show nothing before they joined (5 on June 7, 2026, 5 on August 11, 2026): expected, not a gap.
+- **January and February 2025**: 53,622 order lines read and the same number filed, no doubles; every one of the 37 stores has an order on every one of the 59 days. March and April 2025 are whole now too. `shortMonths` on the new day counts lists no month, so the pages say by themselves that every month is whole.
+- **Checks**: each order equals its amount on the invoice, every month from January 2025 (all but the week of December 27 to 31, 2026 and January 1, 2027, not invoiced yet when read); each invoice adds up to its lines; no row named another store; no order sits under two stores. Two orders are 5 cents off their own lines: rounding.
+- **The first invoice, January 4, 2025, also covers December 29 to 31, 2024.** Those 111 order amounts (37 stores, 3 days) are on the invoice with no order lines on file. Compare that week by order day, not by invoice.
+- **This year against last, same stores, same date**: works for all 12 months of 2026. Short days: June 13, 2026 (no orders at all, reason not known), December 25 in both years, and a store or two on June 29, February 22 and November 26, 2026 and November 27, 2025. Leave a store's day out when either year has none.
+- **How it was loaded**: list `sup_load_step`, worked one step at a time with `select public.sup_load_next();` (60 steps, all ok). No timer: the list is done and sends nothing more. To load other dates, add rows to the list the same way.
+- **After a load**: `sup_refresh()` until `more` is false, then `keep_donuts()`, `keep_sellthrough()`, `keep_moneyback()`, `insights_refresh()`, one at a time. The day tables for picked dates (`donut_kitchen_days`, `donut_kitchen_products`) catch up by themselves at a quarter past each hour (`period-days`).
