@@ -119,7 +119,7 @@ begin
     rc as (select location_code c, sum(checks) k from orc_store_month_sales where period = any (ms) group by 1),
     dc as materialized (select location_code c, count(*) filter (where now and ship) s1, count(*) filter (where now and not ship) k1, sum(amount) filter (where now and not ship) usd, count(*) filter (where not now and ship) s0, count(*) filter (where not now and not ship) k0
             from (select i.location_code, i.amount, i.order_type = 'Std Order Shipment' ship, i.invoice_date >= p_from and i.invoice_date <= p_to now from dcp_invoices i where i.order_type in ('Std Order Shipment', 'OS&D Credit', 'Quality Control') and ((i.invoice_date >= p_from and i.invoice_date <= p_to) or (i.invoice_date >= p_cmp_from and i.invoice_date <= p_cmp_to))) q group by 1),
-    dd as (select distinct o.location_code c, o.day from sup_order_lines o where o.day >= p_from and o.day <= p_to and o.ordered > 0),
+    dd as (select distinct o.location_code c, o.day from sup_order_lines o where p_to - p_from <= 100 and o.day >= p_from and o.day <= p_to and o.ordered > 0),
     dn as (select s.c, count(*) filter (where dd.c is null) missed, count(dd.c) got from s left join dd on dd.c = s.c and dd.day = s.day where s.now and to_char(s.day, 'MM-DD') <> '12-25' group by 1)
     select jsonb_build_object('allowed', true, 'from', p_from, 'to', p_to, 'returns_months', to_jsonb(coalesce(ms, '{}')), 'returns_fell_back', fell, 'invoices_to', (select max(invoice_date) from dcp_invoices), 'grain', g,
       'on_file', (select jsonb_build_object('last', max(day)) from ct_sales_day where net > 0),
