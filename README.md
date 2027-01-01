@@ -586,3 +586,15 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **It leans toward leaving labor in.** In a week the clock starts again partway, overtime starts late and the clock can't be told from the crew, so nothing is taken out (16 such days at each store since Apr 30, 2025, roughly $9K and $7K still in).
 - The payroll question (`payroll-24`) is the switch: paid puts a store's cost back on every page, not paid keeps it out and the tag says confirmed. Saving it works the labor, hours and broke-away findings out again.
 - `dunkin_labor_clock()` and `app/src/dunkin/clock.tsx` (`ClockTag`, `ClockCard`) are the page's side. Checks: `app/test/questions.test.ts` and `app/test/clock.draw.ts`.
+
+## Jan 1, 2027: counting the case, sold by kind, and the pilot (branch `counts`, four database files applied)
+
+- **Where**: Donuts > Delivered and rung up now has three parts: Compare (what it was), **Count the case** (`#/donuts/count`, `pages/DonutCount.tsx`) and **Pilot** (`#/donuts/pilot`, `pages/DonutPilot.tsx`). All the arithmetic, the draft and the verdict are in `donutcount.ts`. The whole story, the scale-up list and the sign-in choice: `docs/closing_count.md`.
+- **Two counts a day**, morning and close. Sold by kind = started with (the morning count, or the delivery plus what was kept) minus left at close. A kind is shown as sure only when the day's total agrees with the register (`donut_near()`: a dozen donuts, 25 Munchkins, or 5%).
+- **Tables** (row security on, no policies): `donut_counts` (only ever added to), `donut_photo_counts`, `donut_count_switch`, `donut_pilots`, `donut_pilot_stores`. Migrations `20270102130000` to `20270102133000`.
+- **For other parts of the database**: `donut_left(store, day)`, `donut_left_days`, `donut_sold_days`, `donut_sold_check`. Service only. Use `sold` only where `sure` is true.
+- **For the app** (members): `dunkin_donut_count_form`, `_save`, `_view`, `_import`, `dunkin_donut_pilot`, `_start` and `_stop` (owners).
+- **Photos** plug in through `donut_photo_in()`, switched off. What the counter has to send: `docs/for_the_counter_chat.md`.
+- **Nothing is counted and no pilot is running.** Every number in the pictures is made up.
+- `members.stores` is respected by the count functions only. Every other page still shows every store to every member.
+- Checks: `node app/test/donutcount.test.ts` (74) and `app/test/donutcount.draw.ts` (the whole walk: thumb only, a dropped connection, a lost answer, a photo waiting, the pilot started and judged).

@@ -12,6 +12,8 @@ import { Facts, Pairs, REST, SOFT, Stack, Steps, Strip, TableCard, Tags } from "
 import { readAt } from "@/dunkin/pages/Dcp";
 import { MoneyBack } from "@/dunkin/pages/MoneyBack";
 import { DonutOrders } from "@/dunkin/pages/DonutOrders";
+import { DonutCount } from "@/dunkin/pages/DonutCount";
+import { DonutPilot } from "@/dunkin/pages/DonutPilot";
 
 type Wk = { invoice_date: string; total: number; stores: number };
 type St = { code: string; name: string | null; state?: string | null; total: number | null; units?: number | null; orders?: number | null; invoices?: { invoice_date: string; total: number }[] };
@@ -23,7 +25,7 @@ export type StoreD = { code: string; name: string | null; days?: { day: string; 
 const SUB = "Orders from the central kitchen";
 /** What is behind the page's "i" on every tab: where it comes from and how far back the kitchen's orders are whole */
 const about = (d: Over | null): Why[] => ["Supplyit is where the stores order donuts from the central kitchen; National DCP is for everything else.", !!d?.days?.length && ["How far back the orders go", kitchenLoad(d.days)], "The day picker moves One day and Orders.", S.scope.type === "all" ? "" : "All stores on Supplyit together: this isn't split by state.", "Nothing is judged."];
-const TABS = [{ k: "", l: "Overview" }, { k: "orders", l: "Orders" }, { k: "day", l: "By day" }, { k: "stores", l: "Stores" }, { k: "rung", l: "Delivered and rung up" }, { k: "products", l: "Products and fees" }, { k: "prices", l: "Prices" }, { k: "back", l: "Money back" }];
+const TABS = [{ k: "", l: "Overview" }, { k: "orders", l: "Orders" }, { k: "day", l: "By day" }, { k: "stores", l: "Stores" }, { k: "rung", l: "Delivered and rung up" }, { k: "count", l: "Count the case" }, { k: "pilot", l: "Pilot" }, { k: "products", l: "Products and fees" }, { k: "prices", l: "Prices" }, { k: "back", l: "Money back" }];
 export const dname = (s: { code: string; name: string | null }) => (H.by[s.code] ? H.by[s.code].short : street(s.name || s.code));
 const day = (d: string) => String(d).slice(0, 10), wk = (d: string) => fmtD(day(d), { month: "short", day: "numeric" }), sum = <T,>(a: T[], f: (x: T) => number | null | undefined) => a.reduce((t, x) => t + (Number(f(x)) || 0), 0);
 /** A price for one piece: cents matter here, so up to four places */
@@ -232,7 +234,9 @@ function Prices() {
 export function Donuts() {
   useS(); const sub = TABS.some((t) => t.k === S.sub) ? S.sub : "", needs = sub === "" || sub === "stores" || sub === "products", q = useAsk<Over>("dunkin_donuts", needs ? { p_what: "overview", p_store: null, p_day: null } : null), d = q.d, tabs = <SubTabs page="donuts" tabs={TABS} cur={sub} />, head = SUB + ", through Supplyit", info = about(d), tag = S.scope.type === "all" ? null : <Tags><Tag icon="store">All stores together</Tag></Tags>;
   if (sub === "day") return <Page title="Donuts" sub={wd(S.day, "long") + ", " + mdY(S.day)} info={info} tags={tag} tabs={tabs}><ByDay /></Page>;
-  if (sub === "rung") return <Page title="Donuts" sub={head} info={info} tags={tag} tabs={tabs}><SellThrough /></Page>;
+  if (sub === "rung") return <Page title="Donuts" sub={head} info={info} tags={tag} tabs={tabs}><Card className="py-1 sm:py-1.5"><Insight icon="calendar-check" t="Count what's left" sub="What is really on the shelf at close" onClick={() => go("donuts", "count")} /></Card><SellThrough /></Page>;
+  if (sub === "count") return <Page title="Donuts" sub="What is in the case, morning and close" tabs={tabs}><DonutCount /></Page>;
+  if (sub === "pilot") return <Page title="Donuts" sub="Counts, what sells by kind, and the pilot" tabs={tabs}><DonutPilot /></Page>;
   if (sub === "orders") return <Page title="Donuts" sub={head} info={["What each store ordered, what was changed and what came, from Supplyit. Nothing can be ordered or changed here.", "The day picker moves this tab too.", "Nothing is judged."]} tabs={tabs}><DonutOrders /></Page>;
   if (sub === "back") return <Page title="Donuts" sub={head} info={info} tags={tag} tabs={tabs}><MoneyBack /></Page>;
   if (sub === "prices") return <Page title="Donuts" sub={head} info={info} tags={tag} tabs={tabs}><Prices /></Page>;
