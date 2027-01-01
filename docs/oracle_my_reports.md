@@ -15,9 +15,21 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
   numbers are in the table `orc_locations` (107 stores; Oracle's names are `DD` or `DDBR` + our store code). They come from the list
   Oracle gives its Guest Checks page (`/reports/v1/checkSearch/locations`), which holds numbers and store names only.
 - Past days work, per store, at least 18 months back (July 1, 2025 answered with 101 stores).
-- The session ends about 15 minutes after each sign-in whatever is done, so the reader signs in again (owner approved, Oracle only).
-- One request at a time. All readings go through one worker (`queue_driver.py` in the working files) so that cannot be broken by
-  accident.
+- **A range of dates** is asked with `"span": "star"` inside `ask_again` (reader version 18): a date written `"A..B"` is then sent as
+  ONE value `A*B`, the form Oracle's own pages use, with `"type": 2, "system": ""`. Checked on one store for December 1 to 30: the
+  answer equals the sum of that store's 30 days to the cent. (`"span": "days"` sends every day of the range as separate values and
+  gives the same answer.) Without `span`, two dates are taken by Oracle as two separate days added together. A range is at most 31
+  days. Oracle's named periods also work (`"type": 3, "system": "LastMonth"`, `Currentmonth`, `Currentyear`, `Yesterday`), but their
+  answer does not say which dates the name stood for, so ranges are asked by their dates.
+- **What a request costs Oracle.** One day for all stores: 2 to 10 seconds (Order Channel, Daily Operations parts), 10 to 30 for Speed
+  of Service. One month for all stores: about 15 seconds (Order Channel), about 25 per Daily Operations part. One month for ONE store:
+  9 to 10 seconds per part, so a month by store for five parts is 535 requests and about 3 hours on the clock. Prefer the all-store
+  answers.
+- The session ends about 14.5 minutes after each real sign-in whatever is done, and asking to sign in again while it is still alive
+  does nothing. So the worker starts no look after 11.7 minutes, waits until minute 16, then signs in again (owner approved, Oracle
+  only). A "401" in the middle of a run at that age is the session ending, not trouble.
+- One request at a time. All readings go through one worker (`tools/oracle-worker/queue_driver.py`), including one-off looks, so
+  that cannot be broken by accident. (Once, before this rule, a one-off look ran for about 70 seconds beside the worker.)
 
 ## What the guard stops, and what that costs
 
@@ -46,7 +58,10 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
 - **Flaw: on most days one to three stores come back doubled** (net and checks both about twice the truth). Seen against Crunchtime
   net, against Oracle's own Service Performance for that one store, and against Sales by Weekday. Asking again gives the same answer.
   A doubled store-day is recognised by net close to twice Crunchtime's net for that store and day; without a Crunchtime net it cannot
-  be checked this way.
+  be checked this way. Proof on one day (Dec 30, 2026): of 104 open stores, 101 had the same net and checks in this report and in
+  the sum of the store's own quarter-hours (report 81); the other 3 were exactly twice in this report, net and checks alike.
+  `dunkin_orc_days` halves a store-day whose net is 1.9 to 2.1 times Crunchtime's and marks it `halved`; a store-day with no
+  Crunchtime net is marked `unchecked`.
 - Loaded into `orc_store_day` (see below). A once-a-day reading needs: one sign-in, open report 506, ask for yesterday as a calendar
   date: one request.
 
@@ -60,6 +75,30 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
 - Unit of Average Speed of Service in THIS report: not confirmed (it is not the hours fraction of the Speed of Service report), so it
   is not put in the tidy table.
 - Past days: yes. Loaded into `orc_store_quarter`. A once-a-day reading of every store needs 107 requests (about 15 minutes).
+
+### Daily Operations, quick service (report 2) : by store for a whole month (slow; partly loaded)
+
+- Asked for ONE store, its parts give: order types (net, checks, each type such as Drive Thru, Mobile, Eat In, each delivery
+  app), tenders (amount, count), hours and pay by JOB CODE (regular, overtime, total; never by person), adjustments (returns, voids,
+  manager voids, error corrects, cancels: count and amount), sales figures (net, discounts, tax, service charges, collections) and
+  operating costs. Each part is a small answer (a few hundred to a few thousand characters).
+- Not useful in it: Cash Collected is 0 everywhere (cash counts are not entered in Oracle); Deposits only repeats the deposit as
+  over/short; Average Drive Thru Time is 0 everywhere (no drive-thru timer feeds Oracle).
+- Read one MONTH per store by its dates into `orc_store_month`. It is slow for Oracle (see the cost note above), so it is used
+  only where a split by store is wanted; the group's mix by month comes from the all-stores answer below.
+
+### Daily Operations, all stores together for a month : the group's order types and tenders, LOADED (24 months)
+
+- The same parts asked for all stores and a whole month give the group's channel mix in two requests a month. Some order types are
+  listed twice under one name with two ids; same-named lines are added together. Table `orc_group_month`.
+
+### The closing read : the "today so far" cards for a FINISHED day, LOADED for Dec 31, 2026
+
+- Daily Operations (report 1), all stores together, asked by date: hours by job, order types, day parts with the 96 quarter-hours,
+  tenders (4 requests); Sales Mix (report 20) by date (1 request). Filed in `orc_rows` under the business day asked, marked `closed`.
+- Against a look taken at 5:42 pm the same day: sales were 98% in, but a quarter of the labor hours were still to come. An afternoon
+  look misleads most on labor.
+- The agreed nightly set: net and checks by store (1 request), kitchen times (1), the four group parts (4), what sold (1), offers (1).
 
 ### Daily Operations (report 1) : all stores together, today so far (earlier work, table `orc_rows`)
 
@@ -81,10 +120,51 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
 - Compares two date selections by store, revenue center and day part; its default is yesterday against the month to date and the main
   part did not come back in 40 seconds. Too heavy to use for loading.
 
-### Discounts (report 30)
+### Discounts (report 30) : by offer, all stores together, LOADED day by day
 
-- By discount name for all stores together: count, amount, share; plus totals (discount amount and count, checks discounted, gross
-  sales). No split by store in one answer: per store it is one request per store and day.
+- By discount name for all stores together: count, average amount, percent, share; plus totals (discount amount and count, checks
+  discounted, gross sales). One answer per business day. Unit: count of uses and dollars (dollars = uses x Oracle's average amount;
+  the day's total agrees with Oracle's own total tile).
+- No split by store in one answer: per store it is one request per store and day (not loaded; the per-store month total of
+  discounts is in `orc_store_month`, kind `sales`).
+- Past days: yes. Loaded into `orc_offer_day` beside the day-by-day backfill (one more request a day).
+
+### Order Channel (report 16) : every store's net and checks in ONE answer, LOADED by month (24 months) and by day
+
+- Only one channel is really used, so it says nothing about channels. But its main part (`OrderChannelDailyOps_MainRpt`) lists
+  every store with Net Sales and Checks, for one day or for a whole month, in a single all-stores answer, and it is **not doubled**.
+- Checks run: December 2026 by store equals the sum of each store's days within $1 for 99 of 104 stores (the other 5 had a day not yet
+  compared); six November days, 617 store-days, all within $1 of the Speed of Service answers except exactly its 6 doubled ones; whole
+  months within 0.02% of Crunchtime's net wherever Crunchtime holds the month.
+- By month: `orc_store_month_sales`, January 2025 to December 2026 (24 requests). By day: into `orc_store_day` (net, checks), which is
+  how the day-by-day backfill of 2026 is read; Speed of Service is then only needed for the kitchen-screen times.
+- It is also how a doubled store-day is found when there is no Crunchtime: the store's month here against the sum of its days.
+
+### Tender Media (report 50) : not loaded on its own
+
+- By tender for one store: works. The same figures come with Daily Operations (kind `tender` in `orc_store_month`).
+
+### Sales Mix : not loaded
+
+- By menu item for one store and day: works, but about half a megabyte per store and day. Too heavy to load for every store.
+
+### No Sale (report 115) : not kept
+
+- The page carries a chart by employee, which is never kept. The store count could be kept only by asking for named parts of the
+  page; left as it is.
+
+### Labor Summary (report 400) : not loaded
+
+- Hours and pay by job and pay type for all stores together. By store the Daily Operations part above gives the same by job.
+
+### Service Performance (report 81), its average speed : left out
+
+- The page shows values like "331:22" whose unit could not be confirmed; not put in any table.
+
+### Over/Short, Paid-In/-Out, Bank Deposits, Adjustments, Processed Transactions
+
+- The first four are custom ("legacy") reports: blocked by the guard, see above. Processed Transactions (610) does not run by
+  itself when opened and would need its filters changed on the page, which the reader never does.
 
 ### Menu Item Waste by Location (report 335) : nothing recorded
 
@@ -103,13 +183,61 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
   day. Filled by `orc_store_day_refresh()` from `raw_pulls` (site oracle, what `orc_storeday`).
 - `orc_store_quarter` (location_code, day, minute, net, checks, labor_cost, parked_cars, read_at): one row per store, day and
   quarter-hour with anything in it. Filled by `orc_store_quarter_refresh()` from `raw_pulls` (what `orc_quarters`).
-- Both tables: row level security on, no policies. Refresh functions are for the service role only.
+- `orc_store_month` (location_code, period `YYYY-MM`, kind, name, n1..n6, read_at): one row per store, month and line. Kinds:
+  `order_type` (n1 net, n2 checks), `tender` (n1 amount, n2 count), `job` (n1 regular hours, n2 overtime hours, n3 total hours,
+  n4 regular pay, n5 overtime pay, n6 total pay), `adjust` (n1 count, n2 amount), `sales` (n1 amount). Filled by
+  `orc_store_month_refresh()` from `raw_pulls` (what `orc_parts_YYYY_MM`; the month is the one in the label).
+- `orc_offer_day` (day, offer, uses, amount, pct, read_at): discounts by offer, all stores together. Filled by
+  `orc_offer_day_refresh()` from `raw_pulls` (what `orc_offers`).
+- `orc_store_month_sales` (location_code, period, net, checks): every store by month from the Order Channel report
+  (`orc_store_month_sales_refresh()`, from `orc_storemonths`). `orc_group_month` (period, kind, name, n1..n6): all stores together by
+  month (`orc_group_month_refresh()`, from `orc_allparts`).
+- `orc_store_day` has two more columns: `net16_at` (net and checks came from the Order Channel report, `orc_store_day16_refresh()`, from
+  `orc_days16`) and `sos_at` (kitchen times came from Speed of Service). Once the quick report has given net and checks, the slow one
+  no longer overwrites them.
+- `orc_rows` has a column `closed`; `orc_close_refresh()` files a closing read (from `orc_close`) under the day asked. `orc_refresh()`
+  (the look during the day) files under the business day the page asked for and leaves a closed day alone.
+- All tables: row level security on, no policies. Refresh functions are for the service role only and read only what is new.
+- `orc_store_day_checked(p_from, p_to, p_code)` (service only): `orc_store_day` with the doubled store-days halved and a mark.
 - For the app (signed-in members only; anyone else gets `{allowed: false}`):
   - `dunkin_orc_days(p_from, p_to, p_code)`: no store = every store for up to 35 days, rows `[store, day, net, checks, net a year
-    ago, checks a year ago]`; one store = up to 800 days, rows `[day, net, checks, net a year ago, checks a year ago, speed_hours,
-    prep_hours, parked_cars]`. A year ago = the same weekday 364 days earlier. The two times are left out before 2026.
+    ago, checks a year ago, mark]`; one store = up to 800 days, rows `[day, net, checks, net a year ago, checks a year ago,
+    speed_hours, prep_hours, parked_cars, mark]`. A year ago = the same weekday 364 days earlier. The two times are left out
+    before 2026. mark = `halved`, `unchecked` or empty; `counts` gives how many of each.
+  - `dunkin_orc_month(p_kind, p_period)`: a month by store (`p_period` empty = the latest on file; `periods` lists them).
+    `order_type`: rows `[store, order_type, group, net, checks, avg_check, share_net, share_checks]`, `groups` (the same by group:
+    Drive-thru, Mobile, Delivery apps, Kiosk, Eat in / carry out, Other) and `middle` `[group, share_net, share_checks, avg_check]`
+    of the middle store (the median across stores). `tender`: `[store, tender, amount, count, share]`. `job`: `[store, job,
+    regular_hours, overtime_hours, total_hours, regular_pay, overtime_pay, total_pay]`. `adjust`: `[store, name, count, amount]`.
+    `sales`: `[store, name, amount]`. Shares are 0 to 1.
+  - `dunkin_orc_store_months(p_code)`: `periods` `[period, days, stores_with_sales, net, checks, same_stores, same_store_net,
+    same_store_net_year_ago, unchecked_days]` (always all stores) and `rows` `[store, period, net, checks, avg_check, net_per_day,
+    sales_year_ago, net_year_ago, checks_year_ago]`.
+  - `dunkin_orc_group_months(p_kind)`: `rows` `[period, order_type, group, net, checks, avg_check, share_net, share_checks]`,
+    `groups` `[period, group, ...]`, `totals` `[period, net, checks]`; `tender`: `[period, tender, amount, count, share]`.
+  - `dunkin_orc_on(p_day)`: the cards for one business day (empty = the latest closed day): `closed`, `days` `[day, closed]`, `types`,
+    `tenders`, `quarters`, `dayparts`, `jobs`, `labor`, `mix`. Same shapes as `dunkin_orc('today')` and `('mix')`.
+  - `dunkin_orc_offers(p_from, p_to)`: rows `[offer, uses, amount, avg_amount, share_of_amount, pct]` for all stores together,
+    `by_day` `[day, uses, amount]`, `total`, `on_file`.
   - `dunkin_orc_quarters(p_day, p_code)`: no store = every store by hour, rows `[store, hour, net, checks, labor_cost]`; one store =
     by quarter-hour, rows `[minute after midnight, net, checks, labor_cost]`. `days` lists the days on file.
   - `dunkin_orc_kitchen(p_from, p_to, p_under)`: per store, 2026 on: days, days with an expediter time, median expediter seconds,
     share of days under `p_under` seconds (300), median prep seconds, and a reading: `believable` (under on 7 days in 10),
     `cleared late`, or `no expediter time`.
+
+## Reader changes made for this work (all additive; a request that does not use them behaves as before)
+
+- Version 16: `line_table` (reads a whole line-item table by a word in its headings), `pick_first` (chooses a picker before any
+  click, and stops if it cannot), and inside `ask_again`: `each_location` (one request per store) and `partial`.
+- Version 17: `skip_tables` (drops tables by their first heading before anything is kept) and `ask_again.margin`.
+- Proof each time: the recorded requests gave identical results on the old and new file (421 cases), the guard text is unchanged,
+  and the deployed file was read back and compared byte for byte. Cases and harness: `tools/site-look-checks/`.
+- Version 18: `ask_again.span` (`star` or `days`): how a range `A..B` is sent. Same proof (421 recorded requests identical against
+  versions 17 and 15, the 41 cases of versions 16 and 17 identical, guard lines unchanged, deployed file identical byte for byte).
+- Not changed: `look_allow` (the legacy report address is not added), no timer, no schedule, the temporary gate word.
+
+## Not applied, not switched on
+
+- `supabase/pending/`: the nightly read with nobody at a keyboard (the plan of steps, the busy lock, the sign-in rule, the stop
+  switch, a status for the app, a one-step function, the timer). It waits for the owner's yes and has not been run.
+
