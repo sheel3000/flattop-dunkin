@@ -1,6 +1,6 @@
 // The arithmetic of Donuts > Orders on made-up orders: totals, packs, why a box is marked, the usual weekday, and the copied sheet.
 // Run, from the repo: node app/test/donutorders.test.ts
-import { cost, csv, isoDow, middle, packs, parts, pcs, share, table, tsv, usual, why, type HRow, type Hist, type Sheet } from "../src/dunkin/donutorders.ts";
+import { cost, csv, isoDow, leftOf, often, middle, packs, parts, pcs, share, table, tsv, usual, why, type HRow, type Hist, type Sheet } from "../src/dunkin/donutorders.ts";
 let n = 0; const bad: string[] = [], is = (got: unknown, want: unknown, t: string) => { n++; if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(t + ": " + JSON.stringify(got) + ", not " + JSON.stringify(want)); };
 const days = ["2031-03-03", "2031-03-04", "2031-03-05", "2031-03-06", "2031-03-07", "2031-03-08", "2031-03-09"];
 const d: Sheet = { allowed: true, code: "100001", name: "1 Made Up St", week: days[0], first_day: days[0], last_day: days[6], read_at: null,
@@ -17,4 +17,6 @@ is(usual(H("Donuts", (i) => [i === 0 ? 999 : i === 4 ? 500 : 100 + i, i > 5 ? 60
 is(usual(H("Ring", (i) => [i % 2 ? 12 : 0, null, i > 5 ? 4 : null]), 1), { days: 4, of: 7, delivered: 12, regDays: 1, rung: 4, left: null, flavored: 25 }, "one flavor counts the days it was taken"); is(usual(H("Donuts", () => [1, null, null]), 3).delivered, null, "a weekday with nothing");
 const T = table(d, "1 Made Up St"), C = csv(T).split("\r\n"); is(C[2], "\"Ring, \"\"plain\"\"\",Donuts,12,36,24,,,,,,60", "a line of the file"); is(C[3].startsWith("'=Roll,"), true, "a name like a formula stays words"); is(C.find((r) => r.startsWith("All pieces")), "All pieces,,,180,24,0,0,0,0,0,204", "the totals"); is(C.find((r) => r.startsWith("Donuts and fancies rung up")), "Donuts and fancies rung up,,,30,,,,,,,30", "rung up");
 is(C.filter((r) => r.startsWith("Crescent")).pop(), "Crescent,Bakery: Other,12,0,,,,,,,0", "the standing order under it"); is(tsv(T).split("\n").length, T.length, "one line a row"); is(new Set(T.slice(1).filter((r) => r.length).map((r) => r.length)).size, 1, "every row is as wide");
+is(leftOf([["a", 1, 2, 100, 60, 200, 50], ["a", 2, 2, 50, 40, 0, 0], ["b", 1, 1, 50, 50, 0, 0]], "donuts"), { stores: 2, came: 200, rung: 150, pct: 25 }, "what is left adds up over the pieces, not the shares"); is(leftOf([["a", 1, 2, 100, 60, 200, 50]], "munchkins").pct, 75, "Munchkins on their own"); is(leftOf([], "donuts").pct, null, "nothing on file");
+is([often(0, 90), often(1, 90), often(44, 89), often(45, 90), often(90, 90)], ["never", "some", "some", "most", "most"], "how often a store changes");
 console.log(n + " checks"); if (bad.length) { console.log(bad.join("\n")); process.exit(1); } console.log("no problems");

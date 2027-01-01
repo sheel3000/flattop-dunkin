@@ -13,6 +13,16 @@ export type Orders = { allowed: boolean; from: string; to: string; first_day: st
 export type HRow = [string, number, number, number, number | null, number | null, number | null, number | null];
 export type Hist = { allowed: boolean; store: string; what: string; from: string; to: string; group: "Donuts" | "Munchkins" | null; rows: HRow[]; holidays: Record<string, string>; products: string[] };
 
+/** What came and what was rung up by store and weekday, holidays left out: [store, weekday, days, donuts delivered, donuts rung up, Munchkins delivered, Munchkins rung up] */
+export type LRow = [string, number, number, number, number, number, number];
+export type Left = { allowed: boolean; from?: string | null; to?: string | null; days?: number; /** how many of each weekday are on file */ weekdays?: Record<string, number>; rows: LRow[] };
+export type LSum = { /** stores with both on file */ stores: number; came: number; rung: number; /** the share not rung up, in percent: the most that could be left */ pct: number | null };
+/** The share not rung up over some stores' days. what: donuts (with fancies) or Munchkins */
+export function leftOf(rows: LRow[], what: "donuts" | "munchkins"): LSum { const i = what === "donuts" ? 3 : 5, came = rows.reduce((t, r) => t + Number(r[i]), 0), rung = rows.reduce((t, r) => t + Number(r[i + 1]), 0); return { stores: new Set(rows.map((r) => r[0])).size, came, rung, pct: came > 0 ? 100 * (1 - rung / came) : null }; }
+/** How often a store changes its order, of the days it had one */
+export type Often = "most" | "some" | "never";
+export const often = (changed: number, days: number): Often => (!changed ? "never" : changed * 2 >= days ? "most" : "some");
+
 /** The middle day: the lower of the two when there is an even number, as on Money back and in donut_usual_refresh() */
 export const middle = (v: number[]): number | null => { const a = v.slice().sort((x, y) => x - y); return a.length ? a[Math.ceil(a.length / 2) - 1] : null; };
 const ORDER = ["Donuts", "Donuts: Custom", "Fancies", "Munchkins"];
