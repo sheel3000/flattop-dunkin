@@ -1,0 +1,410 @@
+[
+ {
+  "name": "range without span (two ends, as before)",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2
+   }
+  }
+ },
+ {
+  "name": "span not a known word",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": "range"
+   }
+  }
+ },
+ {
+  "name": "span true",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": true
+   }
+  }
+ },
+ {
+  "name": "span a number",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": 1
+   }
+  }
+ },
+ {
+  "name": "span empty",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": ""
+   }
+  }
+ },
+ {
+  "name": "span in capitals",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": "STAR"
+   }
+  }
+ },
+ {
+  "name": "span a list",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": [
+     "star"
+    ]
+   }
+  }
+ },
+ {
+  "name": "span outside ask_again",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2
+   },
+   "span": "star"
+  }
+ },
+ {
+  "name": "span with no values (ask_again is not used at all)",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": "star"
+   }
+  }
+ },
+ {
+  "name": "span on another site (ask_again is oracle only)",
+  "body": {
+   "site": "ndcp",
+   "mode": "explore",
+   "urls": [
+    "https://ndcp-zend.natdcp.com/invoices"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": "days"
+   }
+  }
+ },
+ {
+  "name": "span with no valid date",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "11/01/2026"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": "star"
+   }
+  }
+ },
+ {
+  "name": "single dates, no span, all stores",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-12-24",
+     "2026-12-25"
+    ],
+    "only": [
+     "MainRpt"
+    ],
+    "type": 1,
+    "system": "",
+    "pause": 2500,
+    "margin": 1.2
+   }
+  }
+ },
+ {
+  "name": "named period, no span",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-12-31"
+    ],
+    "only": [
+     "DailyOperations_OrderType"
+    ],
+    "type": 3,
+    "system": "LastMonth",
+    "locations": [
+     "101",
+     "102"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 1500,
+    "margin": 1.2,
+    "max": 12
+   }
+  }
+ }
+]

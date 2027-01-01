@@ -1,0 +1,123 @@
+[
+ {
+  "name": "span star, one range",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": "star"
+   }
+  }
+ },
+ {
+  "name": "span days, one range",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": "days"
+   }
+  }
+ },
+ {
+  "name": "span star, all stores together",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "MainRpt"
+    ],
+    "type": 2,
+    "system": "",
+    "span": "star"
+   }
+  }
+ },
+ {
+  "name": "span days with a single date too",
+  "body": {
+   "site": "oracle",
+   "mode": "explore",
+   "urls": [
+    "https://simphony-home.dunk.oraclerestaurants.com/portal/?root=reports&reports=myReports&myReports=reportGroup&reportGroup=2"
+   ],
+   "values": [
+    "reports/generate"
+   ],
+   "ask_again": {
+    "dates": [
+     "2026-11-05",
+     "2026-11-01..2026-11-30"
+    ],
+    "only": [
+     "DailyOperations_SalesMetrics"
+    ],
+    "type": 2,
+    "system": "",
+    "locations": [
+     "101"
+    ],
+    "each_location": true,
+    "partial": true,
+    "pause": 2000,
+    "margin": 1.2,
+    "max": 2,
+    "span": "days"
+   }
+  }
+ }
+]
