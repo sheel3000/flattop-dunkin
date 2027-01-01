@@ -28,7 +28,7 @@ function Paid() {
 function Sold() {
   const { d, err, again } = useAsk<Groups>("dunkin_extra", { p_what: "groups" }); if (!d) return err ? <Oops t={err} again={again} /> : <Wait h={300} />;
   const G = fold(d.groups || [], ["qty", "gross", "discounts", "net"]).filter((x) => Number(x.gross) !== 0).sort((a, b) => b.net - a.net);
-  return G.length ? <SoldCard groups={G} title="What sold today" tags={<At t={d.read_at} />} read={readAt(d.read_at)} /> : <Card title="What sold today"><None icon="clock" t="Oracle's sales by group haven't been read yet today" /></Card>;
+  return G.length ? <SoldCard sum groups={G} title="What sold today" tags={<At t={d.read_at} />} read={readAt(d.read_at)} /> : <Card title="What sold today"><None icon="clock" t="Oracle's sales by group haven't been read yet today" /></Card>;
 }
 type SK = "name" | "net" | "checks" | "speed" | "prep";
 /** Oracle's "speed of service" and "prep time": how long an order stays on the expediter screen and on the prep screen before someone clears it (Oracle's own manual).
@@ -88,7 +88,8 @@ function DailyOps() {
 /** Oracle's day-by-day report for one business day: every store's net sales and checks, last year's same weekday where it is on file, and a mark on the store-days that needed one */
 type DayRows = { from?: string | null; to?: string | null; on_file?: { first: string | null; last: string | null; days: number; read_at: string | null } | null; counts?: { rows: number; halved: number; unchecked: number } | null; columns?: string[]; rows?: any[][] };
 type DRow = { code: string; name: string; sub: string; note: string; net: number; checks: number; avg: number | null; ya: number | null; chg: number | null; mark: string };
-const HALVED = "Oracle counted this store twice that day; shown corrected", UNCHECKED = "Not checked yet";
+/** Oracle counted the store twice that day: the card's "i" says so */
+const HALVED = "Corrected", UNCHECKED = "Not checked yet";
 const DCOLS = (yaDay: string, anyYa: boolean): TC<DRow>[] => [{ k: "net", l: "Net sales", get: (r) => r.net, fmt: (v) => money(v), phone: true, bar: true }, { k: "checks", l: "Checks", get: (r) => r.checks, fmt: (v) => num(v), phone: !anyYa }, { k: "avg", l: "Average check", get: (r) => r.avg, fmt: (v) => cents(v) },
   ...(anyYa ? [{ k: "ya", l: wd(yaDay) + ", " + md(yaDay) + ", " + yaDay.slice(0, 4), s: "Year before", get: (r: DRow) => r.ya, fmt: (v: number) => money(v), phone: true }, { k: "chg", l: "Change", get: (r: DRow) => r.chg, fmt: (v: number) => chg(v) }] : [])];
 const ByHead = ({ title, sub, pick, tags, info }: { title: string; sub?: string; pick: React.ReactNode; tags?: React.ReactNode; info?: Why[] }) => <CardHead className="p-4 sm:px-5" title={title} sub={sub} tags={tags} info={info} right={pick} />;

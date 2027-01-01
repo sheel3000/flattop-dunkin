@@ -5,7 +5,7 @@ import * as React from "react";
 import { Heat } from "@/components/charts";
 import { Card, CardHead, Seg, Tag, Tile, Tiles } from "@/components/kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { H, S, cents, fmtD, ids, money, num, set, useAsk, useS } from "@/dunkin/core";
+import { H, S, cents, fmtD, ids, money, num, set, useAsk, useS, where } from "@/dunkin/core";
 import { Meter, None, Shade, SortTable, shade, type TC } from "@/dunkin/parts";
 import { GroupMonths, type GM } from "@/dunkin/pages/OrderMonths";
 
@@ -19,7 +19,7 @@ type G = { net: number; checks: number; avg: number | null; sn: number; sc: numb
 type Row = { code: string; name: string; sub: string; g: Record<string, G>; net: number };
 /** The answer's groups rows, by store: [store, group, net, checks, avg_check, share_net, share_checks] */
 export function byStore(d: OrcMonth | null): Row[] {
-  const o = new Map<string, Row>(); for (const r of d?.groups || []) { const code = String(r[0]), st = H.by[code]; let x = o.get(code); if (!x) o.set(code, (x = { code, name: st ? st.short : code, sub: st ? st.city || "" : "", g: {}, net: 0 })); x.g[String(r[1])] = { net: Number(r[2]) || 0, checks: Number(r[3]) || 0, avg: r[4] == null ? null : Number(r[4]), sn: Number(r[5]) || 0, sc: Number(r[6]) || 0 }; x.net += Number(r[2]) || 0; }
+  const o = new Map<string, Row>(); for (const r of d?.groups || []) { const code = String(r[0]), st = H.by[code]; let x = o.get(code); if (!x) o.set(code, (x = { code, name: st ? st.short : code, sub: st ? (innerWidth < 640 ? st.city || "" : where(st)) : "", g: {}, net: 0 })); x.g[String(r[1])] = { net: Number(r[2]) || 0, checks: Number(r[3]) || 0, avg: r[4] == null ? null : Number(r[4]), sn: Number(r[5]) || 0, sc: Number(r[6]) || 0 }; x.net += Number(r[2]) || 0; }
   return [...o.values()];
 }
 /** The middle store for each group: [group, share_net, share_checks, avg_check] */
@@ -37,7 +37,7 @@ function ByStoreOrder({ ok }: { ok: boolean }) {
   const all = byStore(d), rows = all.filter((r) => on.has(r.code) || (S.scope.type === "all" && !H.by[r.code])), mid = middleOf(d), period = d.period || "", periods = (d.periods || []).slice().sort().reverse();
   if (!period || !all.length) return <Card title="Store by store"><NotIn what="Oracle's order types by store and month are still loading, one store at a time." /></Card>;
   const groups = GROUPS.filter((g) => rows.some((r) => r.g[g] && (r.g[g].net || r.g[g].checks)) || (mid[g] && mid[g].sn)), val = (r: Row, g: string) => { const x = r.g[g]; return !x ? (m === "Average check" ? null : 0) : m === "Share of sales" ? x.sn : m === "Share of checks" ? x.sc : x.avg; }, fmt = (v: number) => (m === "Average check" ? cents(v) : pc(v));
-  const cols: TC<Row>[] = groups.map((g, i) => ({ k: g, l: g, s: SHORT[g] || g, get: (r: Row) => val(r, g), fmt: (v: number) => fmt(v), phone: i < 2, bar: m !== "Average check" }));
+  const cols: TC<Row>[] = groups.map((g, i) => ({ k: g, l: g, s: SHORT[g] || g, get: (r: Row) => val(r, g), fmt: (v: number) => fmt(v), phone: i < 2, bar: m !== "Average check", top: 1 }));
   const middle: Row = { code: "", name: "Middle store", sub: "", net: 0, g: Object.fromEntries(groups.map((g) => [g, { net: 0, checks: 0, avg: mid[g]?.avg ?? null, sn: mid[g]?.sn ?? 0, sc: mid[g]?.sc ?? 0 }])) };
   const sorted = rows.slice().sort((a, b) => (b.g["Drive-thru"]?.sn || 0) - (a.g["Drive-thru"]?.sn || 0)), hm = groups.filter((g) => g !== "Other"), vals = sorted.flatMap((r) => hm.map((g) => (m === "Average check" ? r.g[g]?.avg ?? null : val(r, g)))).filter((v): v is number => v != null), hi = Math.max(1e-9, ...vals), lo = m === "Average check" ? Math.min(hi, ...vals) : 0, shown = every ? sorted : sorted.slice(0, 15), wide = innerWidth >= 640;
   return <>
