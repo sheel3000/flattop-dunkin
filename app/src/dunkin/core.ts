@@ -50,6 +50,8 @@ export const stepTo = (v: Period, by: 1 | -1) => step(v.k === "month" || v.k ===
 const live = new Map<object, { at: string; can: Kind[] }>(), last: Record<string, Kind[]> = {}, here = () => S.page + "/" + S.sub;
 /** The kinds the page on screen can show, or null when nothing on it asks */
 export function canNow(): Kind[] | null { const L = [...live.values()].filter((x) => x.at === here()); return L.length ? (["day", "week", "month", "range"] as Kind[]).filter((k) => L.some((x) => x.can.includes(k))) : last[here()] || null; }
+/** What the page on screen shows, for a piece that is on every page (a store's panel): it asks for nothing and doesn't touch the picker */
+export const shown = (): View => view(S.per, H.all, canNow() || ["day"]);
 /** What is picked, as this page can show it. can: the kinds it knows; leave it out when it knows them all. Calling it also puts the picker in the top bar.
  *  from and to never run past the latest day on file. prev and year are what to hold it against; instead says so when the page shows something near the pick, not the pick */
 export function usePeriod(can?: Kind[]): View {
