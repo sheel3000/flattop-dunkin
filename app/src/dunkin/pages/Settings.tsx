@@ -54,7 +54,7 @@ function People() {
         {me ? <span className="px-1 text-[14px] text-muted-foreground md:text-right">You</span> : <Button size="sm" variant="outline" className="justify-self-end" onClick={() => open(u)}>Edit</Button>}</div>; }) : <p className="py-8 text-center text-[15px] text-muted-foreground">Nobody has access yet</p>}
       {inn.length === 1 && inn[0].id === P.myId && !out.length ? <p data-only-you className="px-1 pt-3 text-[15px] text-muted-foreground">It's only you so far. Tap Add a person to let someone else in.</p> : null}
     </Card>
-    {out.length ? <Card title={out.length === 1 ? "1 sign-in with no access" : out.length + " sign-ins with no access"} sub="They made a sign-in on the sign-in page. They see nothing until you let them in. Only let in people you know">
+    {out.length ? <Card title={out.length === 1 ? "1 sign-in with no access" : out.length + " sign-ins with no access"} sub="They see nothing until you let them in. Only let in people you know" info={["They made a sign-in on the sign-in page."]}>
       {out.map((u) => <div key={u.id} data-waiting className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-border px-1 py-3 last:border-b-0"><div className="flex min-w-0 items-center gap-3"><Face who={u.email} /><span className="min-w-0"><b className={cn("block text-[15px] font-medium leading-snug text-foreground", wrap)}>{u.email}</b><span className="block text-[14px] text-muted-foreground">{when(u.created_at) ? "Made " + when(u.created_at) : "No access yet"}{u.confirmed ? "" : ". Email not confirmed yet"}</span></span></div><Button size="sm" variant="outline" onClick={() => open(u)}>Give access</Button></div>)}
     </Card> : null}
     <Drawer open={add} onClose={shut} title="Add a person" sub="You send them the address and the password yourself" foot={<Button disabled={busy || !f.email.trim()} onClick={() => run(personCreate(f))}>{busy ? "Adding" : "Add person"}</Button>}>
@@ -85,7 +85,7 @@ export function Settings() {
   React.useEffect(() => { loadMe(); }, [who]);
   const owner = P.who === who && P.me === "ok" && P.role === "owner", tabs = [{ k: "people", l: "People" }, { k: "account", l: "Account" }], cur = owner ? (S.sub === "account" ? "account" : "people") : "account";
   // a person who is not an owner gets their own account and nothing else; People is never drawn for them
-  return <Page title="Settings" sub={owner && cur === "people" ? "Who can open this dashboard. Owner: sees every store, manages people and emails. Member: sees every store" : undefined} tabs={owner ? <SubTabs page="settings" cur={cur} tabs={tabs} /> : undefined}>
+  return <Page title="Settings" sub={owner && cur === "people" ? "Who can open this dashboard" : undefined} info={owner && cur === "people" ? [["Owner", "Sees every store, manages people and emails."], ["Member", "Sees every store."]] : undefined} tabs={owner ? <SubTabs page="settings" cur={cur} tabs={tabs} /> : undefined}>
     {/* what was said to the last person who signed in here is never drawn for the next one */}
     {P.who === who ? <Said /> : null}
     {P.who !== who || P.me === "wait" ? <Loading t="Checking your access" /> : P.me === "failed" ? <Words t="Couldn't check your access" s={P.meErr} alert><Button variant="outline" size="sm" className="mt-1" onClick={() => loadMe(true)}>Try again</Button></Words> : P.me === "setup" ? <NotSetUp /> : null}

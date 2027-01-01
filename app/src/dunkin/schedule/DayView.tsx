@@ -4,7 +4,8 @@
 // Under the rows, in the same columns: the hour's usual transactions, people on, and people needed by the manager's own number.
 import * as React from "react";
 import { useWidth } from "@/components/charts";
-import { Card } from "@/components/kit";
+import { Card, Info, Tile, Tiles } from "@/components/kit";
+import { Note } from "@/dunkin/parts";
 import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { fmtD, md, money, num } from "@/dunkin/core";
@@ -38,10 +39,10 @@ function DayNotes({ c, d, lines }: { c: Ctx; d: number; lines: HourLine[] }) {
   const has = !!dd && dd.hours.length > 0, list = (t: string, rows: HourLine[], none: string) => <div className="min-w-0"><h3 className="mb-1.5 text-[15px] font-medium text-foreground">{t}</h3>{rows.length ? <ul className="flex flex-col gap-1 text-[15px] leading-snug text-fu-body">{rows.map((x) => <li key={x.h} className="tabular-nums">{needLine(x)}</li>)}</ul> : <p className="text-[15px] text-muted-foreground">{none}</p>}</div>;
   return <div className="flex flex-col gap-4 border-t border-border px-4 py-4 sm:px-5" data-day-notes>
     {!has ? <p className="text-[15px] text-fu-body"><b className="font-medium text-foreground">Not in yet.</b> A usual {DAYS[d]} at this store isn't on file, so there is nothing to hold the day against.</p> : <>
-      <p className="text-[15px] leading-snug text-fu-body">A usual {DAYS[d]} here: <b className="font-medium text-foreground">{num(dd!.checks)} transactions</b> and {money(dd!.sales)} in sales. {builtFrom(dd!, md)}{ly ? " Same week last year, " + fmtD(ly.day, { weekday: "short", month: "short", day: "numeric" }) + (ly.holiday ? " (" + ly.holiday + ")" : "") + ": " + (ly.checks != null ? num(ly.checks) + " transactions, " : "") + money(ly.sales) + " in sales." : ""}</p>
+      <div><h3 className="mb-2 text-[15px] font-medium text-foreground">A usual {DAYS[d]} here</h3><Tiles n={ly ? 3 : 2}><Tile l="Transactions" v={num(dd!.checks)} /><Tile l="Sales" v={money(dd!.sales)} />{ly ? <Tile l={"Same week last year, " + fmtD(ly.day, { weekday: "short", month: "short", day: "numeric" })} v={money(ly.sales)} d={[ly.checks != null ? num(ly.checks) + " transactions" : "", ly.holiday || ""].filter(Boolean).join(", ") || undefined} /> : null}</Tiles><p className="pt-2 text-[14px] leading-snug text-muted-foreground">{builtFrom(dd!, md)}</p></div>
       <PerControl c={c} />
       {c.per ? <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">{list("Thin hours", thin, "No hour is a whole person short.")}{list("Heavy hours", heavy, "No hour is a whole person over.")}</div> : null}
-      {c.per ? <p className="text-[14px] leading-snug text-muted-foreground">People needed is the hour's usual transactions divided by your number, to the nearest whole person. Thin is a whole person short, heavy a whole person over. It is said, not judged: you know the store.</p> : null}</>}
+      {c.per ? <Note about="thin and heavy hours" more={["People needed is the hour's usual transactions divided by your number, to the nearest whole person.", "Thin is a whole person short, heavy a whole person over.", "It is said, not judged: you know the store."]}>Thin is a person short, heavy a person over</Note> : null}</>}
   </div>;
 }
 
@@ -137,6 +138,6 @@ export function DayView({ c, d, setD }: { c: Ctx; d: number; setD: (d: number) =
       </div>
     </div></div>
     <DayNotes c={c} d={d} lines={lines} />
-    <p className="border-t border-border px-4 py-3 text-[14px] leading-snug text-muted-foreground sm:px-5">{touch ? "Tap a row at the hour a shift starts to add one. Tap a shift to change its times, copy it or remove it." : "Drag a shift to move it, or drag an end to stretch it. Both land on quarter hours. Click a row to add a shift at that hour. Left and Right move the shift in focus, Shift with them moves its end, Alt its start."}{open ? " The shaded hours have no usual transactions." : ""}{sp.to > 1440 ? " Past the line at 12a is the next morning." : ""}</p>
+    <div className="flex items-center gap-1 border-t border-border py-2 pl-4 pr-2 text-[14px] leading-snug text-muted-foreground sm:pl-5"><p className="min-w-0 flex-1">{touch ? "Tap a row to add a shift, a shift to change it." : "Click a row to add a shift, drag one to move it."}{sp.to > 1440 ? " Past the line at 12a is the next morning." : ""}</p><Info t="the day view" b={[touch ? "Tap a row at the hour a shift starts to add one. Tap a shift to change its times, copy it or remove it." : "Drag a shift to move it, or drag an end to stretch it. Both land on quarter hours. Click a row to add a shift at that hour.", touch ? "" : ["Keys", "Left and Right move the shift in focus, Shift with them moves its end, Alt its start."], open ? "The shaded hours have no usual transactions." : ""]} /></div>
   </Card>;
 }

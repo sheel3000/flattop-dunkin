@@ -377,7 +377,7 @@ flow("notsetup", async (look) => {
 flow("past", async (look) => {
   const o = await open(look, { ...BUILT, week: THIS, hols: { "2027-01-01": "New Year's Day" }, thin: true }), { page } = o; await o.has("Planned and worked");
   await page.locator("[data-planned]").scrollIntoViewIfNeeded(); let text = await o.shot("70-planned", true); const pl = await page.locator("[data-planned]").innerText();
-  for (const t of ["Days already worked, Dec 27 to Dec 30", "Not worked yet", "Overtime is the store's total for the day. Hours by person aren't kept, so it can't say whose they were.", "hourly labor, from clock-ins", "66.5", "4 days worked"]) assert.ok(pl.includes(t), "planned and worked says " + t + " in: " + pl.slice(0, 300));
+  for (const t of ["Days already worked, Dec 27 to Dec 30", "Not worked yet", "Overtime is a store total, not by person.", "hourly labor, from clock-ins", "66.5", "4 days worked"]) assert.ok(pl.includes(t), "planned and worked says " + t + " in: " + pl.slice(0, 300));
   for (const t of ["Friday Jan 1 is New Year's Day", "Holidays usually run differently", "early read", "Not in yet"]) assert.ok(text.includes(t), "the week says " + t);
   await page.getByRole("radio", { name: "Day" }).click(); await page.getByRole("tab", { name: /^Friday/ }).click(); await o.has("Friday, Jan 1"); text = await o.shot("71-holiday-day", true);
   for (const t of ["New Year's Day", "Built from ordinary Fridays (the last 3 Fridays on file", "Holidays usually run differently.", "An early read: 3 days."]) assert.ok(text.includes(t), "a holiday built from ordinary days says " + t);
