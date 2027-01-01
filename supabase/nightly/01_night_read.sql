@@ -4,11 +4,13 @@
 --
 -- WHAT IT DOES EVERY MORNING (Central time)
 --   6:00  "six":   yesterday's sales, labor and hours for every open store; the bills with their lines for the month of yesterday
---                  (and the month before, during a month's first seven days); on a Sunday morning, Saturday's stock count.
+--                  (and the month before, during a month's first seven days).
 --   7:00  "seven": yesterday again for every store that has no loaded answer yet (nothing there, failed, or never asked because the
---                  six o'clock pass was stopped); Saturday's count again for stores without one, up to Tuesday morning; then SALES
---                  and LABOR of the two days before yesterday once more, whole, because sales and punches are still corrected
---                  after the day. HOURS is asked for yesterday only: it is most of the requests and does not change afterwards.
+--                  six o'clock pass was stopped); then SALES and LABOR of the two days before yesterday once more, whole, because
+--                  sales and punches are still corrected after the day. HOURS is asked for yesterday only: it is most of the
+--                  requests and does not change afterwards.
+--   The weekly stock counts are NOT read: they are Crunchtime's own book quantities, not shelf counts (found Jan 1, 2027), so
+--   asking for them every week buys nothing. A count can still be loaded by hand: select public.ct_load('counts', '2026-12-26');
 --   Every request is the same kind the history load sends (a chosen day or month, one store after another, a pause before each), so
 --   every store and day is noted in ct_history_log and rows are upserted as always. A night that fails changes nothing on file.
 --   When a pass is over, one line goes into ct_pulls (what = 'night:six' or 'night:seven'), and ct_food_month / ct_count_totals and
@@ -299,7 +301,7 @@ as $function$
 declare
   v_now timestamp := now() at time zone 'America/Chicago';
   v_day date := coalesce(p_day, (now() at time zone 'America/Chicago')::date - 1);
-  v_run text; v_stores text[]; v_half text[]; v_miss text[]; n integer; i integer; k integer := 0; d date; m date; f text; v_sat date;
+  v_run text; v_stores text[]; v_half text[]; v_miss text[]; n integer; i integer; k integer := 0; d date; m date; f text;
   v_since timestamptz := date_trunc('day', now() at time zone 'America/Chicago') at time zone 'America/Chicago';   -- midnight in Chicago today
 begin
   if p_pass is null or p_pass not in ('six', 'seven') then return jsonb_build_object('ok', false, 'why', 'pass must be six or seven'); end if;
@@ -347,16 +349,6 @@ begin
         k := k + 1;
       end loop;
     end loop;
-    -- the stock count, when yesterday was a Saturday
-    if extract(isodow from v_day) = 6 then
-      for i in 0..1 loop
-        v_half := case i when 0 then v_stores[1:(n + 1) / 2] else v_stores[(n + 1) / 2 + 1:n] end;
-        continue when coalesce(cardinality(v_half), 0) = 0;
-        insert into public.ct_night_queue (run, priority, fn, body) values (v_run, 1, 'crunchtime-more',
-          jsonb_build_object('what', 'counts', 'day', v_day, 'seconds', 50, 'stores', to_jsonb(v_half), 'again', true));
-        k := k + 1;
-      end loop;
-    end if;
 
   else
     -- 1. what yesterday still lacks: stores with no loaded answer for a feed (this also covers a six o'clock pass that was stopped)
@@ -380,17 +372,6 @@ begin
       insert into public.ct_night_queue (run, priority, fn, body) values (v_run, 1, 'crunchtime-more',
         jsonb_build_object('what', 'orders', 'month', to_char(m, 'YYYY-MM'), 'lines', true, 'seconds', 45, 'stores', to_jsonb(v_miss), 'again', true));
       k := k + 1;
-    end if;
-    -- the latest Saturday's count, for stores that still have none, while that Saturday is yesterday or one or two days before it
-    v_sat := v_day - ((extract(isodow from v_day)::integer + 1) % 7);
-    if v_day - v_sat <= 2 then
-      select array_agg(s.code order by s.code) into v_miss from unnest(v_stores) s(code)
-      where not exists (select 1 from public.ct_history_log l where l.what = 'counts' and l.day = v_sat and l.location_code = s.code and l.status = 200);
-      if v_miss is not null then
-        insert into public.ct_night_queue (run, priority, fn, body) values (v_run, 1, 'crunchtime-more',
-          jsonb_build_object('what', 'counts', 'day', v_sat, 'seconds', 50, 'stores', to_jsonb(v_miss), 'again', true));
-        k := k + 1;
-      end if;
     end if;
     -- 2. sales and labor of the two days before yesterday, whole, once more (hours is asked for yesterday only)
     foreach d in array array[v_day - 1, v_day - 2] loop

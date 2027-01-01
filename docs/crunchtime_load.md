@@ -32,6 +32,7 @@ Three more feeds, added Jan 1, 2027 (`crunchtime-more` version 3), for purchases
 | ORDER LINES | `crunchtime-more` | `{"what":"orders","month":"2026-06","lines":true}` | `ct_orders` and `ct_order_lines` (product, pack, quantities, price billed) | `order_lines` | 1 a store a month, about a second |
 | STOCK COUNTS | `crunchtime-more` | `{"what":"counts","day":"2026-11-28"}` | `ct_counts` (quantity and value by product and storage place) | `counts` | about 4 a store a count |
 
+READ FIRST: these "counts" are Crunchtime's own book quantities, not shelf counts (see the nightly section). Do not take stock or usage from them.
 Counts loaded this way hold counted lines only: lines Crunchtime keeps under no storage place (UNASGN) are book quantities
 that are never counted, and are left out (`crunchtime-more` version 4). Dec 19 and Dec 26, 2026, loaded earlier another way,
 hold both kinds, so compare days with `storage <> 'UNASGN'`.
@@ -186,16 +187,20 @@ What a morning looks like (Central time):
 
 | When | Pass | What is asked |
 |---|---|---|
-| 6:00 | `six` | Yesterday's SALES, LABOR and HOURS for every open store, asked again whatever was there. The bills with lines for yesterday's month (and the month before, in a month's first seven days). On Sunday morning, Saturday's count. |
-| 7:00 | `seven` | Yesterday for every store with no loaded answer. Saturday's count for stores still without one (to Tuesday morning). Then SALES and LABOR of the two days before yesterday, whole, once more. HOURS is asked for yesterday only. |
+| 6:00 | `six` | Yesterday's SALES, LABOR and HOURS for every open store, asked again whatever was there. The bills with lines for yesterday's month (and the month before, in a month's first seven days). |
+| 7:00 | `seven` | Yesterday for every store with no loaded answer. Then SALES and LABOR of the two days before yesterday, whole, once more. HOURS is asked for yesterday only. |
 
 Each pass is queued as calls for half of the stores each, and a ten-second tick sends them: two in flight at most, each call
 one request to Crunchtime at a time as always. The tick exists only while there is work. A pass ends with one line in `ct_pulls`
 (`night:six`, `night:seven`), and `food_month_refresh` and `prices_refresh` are run if bills or counts came in.
 
-How long, from the seconds measured above with two in flight: the six o'clock pass about 11 minutes, about 16 on a Sunday
-morning (the count), about 19 at worst (a Sunday in a month's first week). The seven o'clock pass about 6 to 7 minutes, so it
-ends well before a 7:15 email; what it re-asks for YESTERDAY is done in its first two minutes, the rest is the two older days.
+The weekly stock counts are not read at night. They are Crunchtime's own book quantities, not shelf counts (every line is
+marked "by exception", the same stores' stock value climbs in a straight line month after month), so `dunkin_food` gives
+"used" as null with a "used_note" and food cost is what was bought. A count can still be loaded by hand with `ct_load`.
+
+How long, from the seconds measured above with two in flight: the six o'clock pass about 11 minutes, about 14 in a month's
+first week (last month's bills too). The seven o'clock pass about 6 to 7 minutes, so it ends well before a 7:15 email; what it
+re-asks for YESTERDAY is done in its first two minutes, the rest is the two older days.
 
 To switch over, in this order, when the history loads are finished (they use the old gate word):
 
