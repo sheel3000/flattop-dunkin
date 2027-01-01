@@ -18,10 +18,11 @@ at the Chicago clock itself, or does no harm the second time.
 | 7:00 | `orc-night-plan` | Puts an Oracle step that failed once back in line | The same |
 | 7:40 | `kept-answers` | Works out Find money and Delivered and rung up | Nothing |
 | 7:45 | `kept-donuts` | Works out the Donuts pages and the donut order finding | Nothing |
+| 7:47 | `kept-streaks` | Works out Streaks (Home, Stores > Streaks, each store's page) | Nothing |
 | 7:50 | `kept-moneyback` | Works out Donuts > Money back | Nothing |
 | Mondays 8:10 (9:10 in summer) | `weather-effects` | Works out again what weather and holidays moved with. About 8 seconds | Nothing |
 
-- In winter the three kept answers also run an hour earlier, at 6:40, 6:45 and 6:50; in summer an hour later. The second run replaces the first.
+- In winter the other three kept answers (not `kept-streaks`, which runs once, at 7:47 all year) also run an hour earlier, at 6:40, 6:45 and 6:50; in summer an hour later. The second run replaces the first.
 - `ct-night-tick` (every 10 seconds) is not on the clock. It exists only while Crunchtime has calls waiting, in the morning or for a load by
   hand, and takes itself away when the line is empty. If it is missing in the afternoon, that is right.
 - Supplyit, National DCP and the emails have no timer. Those are read or sent only when someone does it.
@@ -60,7 +61,7 @@ select cron.alter_job((select jobid from cron.job where jobname = 'ct-night-six'
 
 - Crunchtime: `ct-night-six` and `ct-night-seven`. Calls already waiting are still worked off by the tick. To stop those as well, mark the run as
   stopped, and the next tick ends it: `update public.ct_night_runs set stopped = 'by hand' where finished_at is null;`
-- Oracle: `orc-night-tick` and `orc-night-plan`. Reviews: `reviews-read`. Kept answers: `kept-answers`, `kept-donuts`, `kept-moneyback`.
+- Oracle: `orc-night-tick` and `orc-night-plan`. Reviews: `reviews-read`. Kept answers: `kept-answers`, `kept-donuts`, `kept-moneyback`, `kept-streaks`.
 
 A morning that was missed: `select public.ct_nightly('six', true);` any time before midnight reads yesterday; give the day to read an earlier one
 (`select public.ct_nightly('six', true, date '2027-01-02');`). Then `select public.insights_refresh();`, `select public.keep_sellthrough();`,
