@@ -46,7 +46,8 @@ function TableTab() {
 /** Years: Oracle's 24 whole months first (the seasonal question), or Crunchtime's days on file held against the same dates a year before */
 function YearsTab({ v: per }: { v?: View }) {
   const [v, setV] = React.useState("Month by month");
-  return <>{per ? <PeriodYear v={per} /> : null}<Seg o={["Month by month", "Same dates"]} v={v} on={setV} />{v === "Month by month" ? <MonthsView /> : <Years />}</>;
+  /* a day is what a first visit has: the months come first then, and the day sits under them */
+  return <>{per && per.k !== "day" ? <PeriodYear v={per} /> : null}<Seg o={["Month by month", "Same dates"]} v={v} on={setV} />{v === "Month by month" ? <MonthsView /> : <Years />}{per && per.k === "day" ? <PeriodYear v={per} /> : null}</>;
 }
 type HM = "Sales" | "Labor" | "Checks";
 /** The two weeks on file: a line for the stores in view, then every store against every day */
