@@ -3,7 +3,7 @@ import * as React from "react";
 import { BLUE, Heat, Trend } from "@/components/charts";
 import { Card, Key, See, Seg, Stat, Tag, Tile, Tiles } from "@/components/kit";
 import { k as short } from "@/lib/format";
-import { cents, chg, codesArg, count, go, hour, md, money, num, set, setPeriod, useAsk, wd, type View } from "@/dunkin/core";
+import { H, cents, chg, codesArg, count, go, hour, md, money, num, set, setPeriod, useAsk, wd, type View } from "@/dunkin/core";
 import { Move, None, Ranked, Shade, shade, tiny } from "@/dunkin/parts";
 import { Part, prevWord } from "@/dunkin/PeriodCards";
 import { addDays, holding, monthStart, weekStart } from "@/dunkin/period";
@@ -47,5 +47,5 @@ export function PeekPeriod({ v, code }: { v: View; code: string }) {
   if (!T || !T.days) return <None icon="clock" t={"No sales on file for " + v.label} />;
   const chgs = (g: number | null | undefined, t: string) => (g == null ? null : <Move className="h-auto whitespace-normal" v={g} t={chg(g) + " " + t} />);
   return <><section><h3 className="mb-2 text-[15px] font-medium text-foreground">{v.label}</h3><div className="mb-3 flex flex-wrap gap-1.5"><Part v={v} d={D} labor /></div><div className="grid grid-cols-2 gap-x-4 gap-y-4"><Stat l="Net sales" v={money(T.net)} d={count(T.days, "day")} /><Stat l="On a year ago" v={y ? chg(y.net) : "Not in"} d={y ? "from " + money(y.was) : undefined} />{d.noPrev ? null : <Stat l={prevWord(v)} v={p ? chg(p.net) : "Not in"} d={p ? "from " + money(p.was) : undefined} />}<Stat l="Checks" v={T.checks ? num(T.checks) : "Not in"} d={chgs(y?.checks, "on a year ago")} /><Stat l="Average check" v={cents(T.ticket)} d={chgs(y?.ticket, "on a year ago")} /><Stat l="Comps and discounts" v={money(T.comps)} d={T.compPct == null ? undefined : pc1(T.compPct) + " of sales"} /></div></section>
-    <section><h3 className="mb-2 text-[15px] font-medium text-foreground">Labor</h3><div className="grid grid-cols-2 gap-x-4 gap-y-4">{T.pct == null ? <p className="col-span-2 text-[15px] text-muted-foreground">No clock-ins on file for these days</p> : <><Stat l="Labor of net sales" v={pc1(T.pct)} d="Shown, not judged" /><Stat l="Labor dollars" v={money(T.labor)} /><Stat l="Hours worked" v={num(T.hours)} /><Stat l="Overtime hours" v={T.otHours == null ? "None on file" : num(T.otHours)} /></>}</div></section></>;
+    <section><h3 className="mb-2 text-[15px] font-medium text-foreground">Labor</h3><div className="grid grid-cols-2 gap-x-4 gap-y-4">{T.pct == null ? <p className="col-span-2 text-[15px] text-muted-foreground">No clock-ins on file for these days</p> : <><Stat l="Labor of net sales" v={pc1(T.pct)} d={H.adjusted.has(code) ? "Manager clock left out" : "Shown, not judged"} /><Stat l="Labor dollars" v={money(T.labor)} /><Stat l="Hours worked" v={num(T.hours)} /><Stat l="Overtime hours" v={T.otHours == null ? "None on file" : num(T.otHours)} /></>}</div></section></>;
 }
