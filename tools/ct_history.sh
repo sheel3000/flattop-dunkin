@@ -59,6 +59,7 @@ while :; do
       ok=$(echo "$r" | jq -r '.ok // false' 2>/dev/null); left=$(echo "$r" | jq -r '.left // -1' 2>/dev/null); lim=$(echo "$r" | jq -r '.limited // 0' 2>/dev/null); stop=$(echo "$r" | jq -r '.stopped // ""' 2>/dev/null)
       if [ "$ok" != "true" ]; then tries=$((tries + 1)); echo "$key: no proper answer ($(echo "$r" | head -c 160))"; if [ $tries -ge 3 ]; then echo "stopping after three tries. Start again later with the same line."; exit 1; fi; sleep 20; continue; fi
       calls=$((calls + $(echo "$r" | jq -r '.calls // 0'))); got=$((got + $(echo "$r" | jq -r '.got // 0'))); empty=$((empty + $(echo "$r" | jq -r '.empty // 0'))); failed=$((failed + $(echo "$r" | jq -r '.failed // 0')))
+      if [ "$(echo "$r" | jq -r '.failed // 0')" != "0" ]; then echo "$key: some requests failed in this call: $(echo "$r" | jq -c '{failed, statuses, said}')"; fi
       if [ "$lim" != "0" ]; then echo "$key: Crunchtime said too many requests. Stopped. Wait a good while before starting again."; exit 3; fi
       if [ -n "$stop" ] && [ "$stop" != "time" ]; then echo "$key: stopped ($stop): $(echo "$r" | jq -c '{statuses, said}')"; exit 4; fi
       if [ "$left" = "$prev" ]; then stuck=$((stuck + 1)); else stuck=0; fi; prev="$left"
