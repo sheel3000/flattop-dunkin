@@ -49,9 +49,14 @@ const Line = ({ t, s, children }: { t: React.ReactNode; s?: React.ReactNode; chi
 const Words = ({ t, s, alert, children }: { t: string; s?: string; alert?: boolean; children?: React.ReactNode }) => <Card><div className="flex flex-col items-center gap-2 py-9 text-center"><p className="text-[17px] font-medium text-foreground">{t}</p>{s ? <p role={alert ? "alert" : undefined} className="max-w-[460px] text-[15px] leading-snug text-muted-foreground">{s}</p> : null}{children}</div></Card>;
 const Told = ({ m }: { m: { ok: boolean; t: string } | null }) => (m ? <p role={m.ok ? "status" : "alert"} className={cn("text-[14px] leading-snug", m.ok ? "text-fu-body" : "text-fu-negative-text")}>{m.t}</p> : null);
 
-/** The email itself, in a frame with its own styles. Scripts cannot run in it and its links do nothing here */
+/** The narrowest inbox the email is laid out for: a small phone. The card on a phone is narrower than that */
+const INBOX = 375;
+/** The email itself, in a frame with its own styles. Scripts cannot run in it and its links do nothing here.
+ *  Where the card is narrower than a phone's inbox the email is drawn at that width and shown smaller, whole, instead of with its right side cut off */
 function Frame({ html, title }: { html: string; title: string }) {
-  const at = React.useRef<HTMLIFrameElement | null>(null), [h, setH] = React.useState(480);
+  const at = React.useRef<HTMLIFrameElement | null>(null), box = React.useRef<HTMLDivElement | null>(null), [h, setH] = React.useState(480), [room, setRoom] = React.useState(0);
+  React.useEffect(() => { const b = box.current; if (!b) return; const see = () => setRoom(b.clientWidth); see(); if (typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(see); ro.observe(b); return () => ro.disconnect(); }, []);
+  const k = room > 0 && room < INBOX ? room / INBOX : 1;
   const doc = React.useMemo(() => html.replace("</head>", "<style>a{pointer-events:none;cursor:default}html,body{overflow:hidden}</style></head>"), [html]);
   React.useEffect(() => {
     const f = at.current; if (!f) return; let ro: ResizeObserver | null = null, dead = false;
@@ -60,7 +65,7 @@ function Frame({ html, title }: { html: string; title: string }) {
     f.addEventListener("load", ready); if (f.contentDocument && f.contentDocument.readyState === "complete") ready();
     return () => { dead = true; f.removeEventListener("load", ready); if (ro) ro.disconnect(); };
   }, [doc]);
-  return <iframe ref={at} title={title} srcDoc={doc} sandbox="allow-same-origin" data-mail-frame style={{ height: h }} className="block w-full rounded-lg border border-border bg-white" />;
+  return <div ref={box} className="w-full overflow-hidden rounded-lg border border-border bg-white" style={{ height: Math.ceil(h * k) }}><iframe ref={at} title={title} srcDoc={doc} sandbox="allow-same-origin" data-mail-frame data-mail-scale={k < 1 ? k.toFixed(3) : undefined} style={{ height: h, width: k < 1 ? INBOX : "100%", transform: k < 1 ? "scale(" + k + ")" : undefined, transformOrigin: "0 0" }} className="block bg-white" /></div>;
 }
 
 export function Emails() {
