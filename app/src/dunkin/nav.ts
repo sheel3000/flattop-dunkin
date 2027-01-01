@@ -32,7 +32,7 @@ export const GROUPS: Group[] = [
   { k: "donuts", l: "Donuts", i: "chef-hat", was: ["Donuts"], tabs: [
     { l: "Overview", parts: [{ l: "All days", at: ["donuts", ""], words: "donuts supplyit kitchen billed" }, { l: "One day", at: ["donuts", "day"], words: "donuts by day" }, { l: "By store", at: ["donuts", "stores"], words: "donuts stores week invoice" }] },
     one("Orders", "donuts", "orders", "donut orders order sheet standing order supplyit packs"),
-    one("Delivered and rung up", "donuts", "rung", "donuts left over waste munchkins sell through"),
+    { l: "Delivered and rung up", parts: [{ l: "Compare", at: ["donuts", "rung"], words: "donuts left over waste munchkins sell through" }, { l: "Count the case", at: ["donuts", "count"], words: "count what's left closing count morning opening donuts close" }, { l: "Pilot", at: ["donuts", "pilot"], words: "donut pilot who counted sold by kind waste" }] },
     { l: "Prices and fees", parts: [{ l: "Products and fees", at: ["donuts", "products"], words: "donuts" }, { l: "Prices by month", at: ["donuts", "prices"], words: "donut prices" }] },
     one("Money back", "donuts", "back", "donuts too good to go leftover bags")] },
   { k: "guests", l: "Guests", i: "star", was: ["Google reviews", "Reviews", "Delivery"], tabs: [one("Reviews", "reviews", "", "google stars rating"), one("To answer", "reviews", "inbox", "reviews reply inbox"), one("By store", "reviews", "stores", "reviews rating"), one("Topics", "reviews", "topics", "reviews complaints"), one("Food quality signs", "delivery", "quality", "returns voids supplier credits")] },
