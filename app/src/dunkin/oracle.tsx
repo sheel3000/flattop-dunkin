@@ -1,0 +1,48 @@
+// The cards Today so far and The counter share, from Oracle's registers: how orders came in, the day by quarter-hour, hours by job,
+// how it was paid and what sold. All stores together. Nothing is judged.
+import * as React from "react";
+import { Ring, Trend } from "@/components/charts";
+import { Card, Seg, Tile, Tiles, type Why } from "@/components/kit";
+import { k } from "@/lib/format";
+import { BLUE, GRAY, GREEN, PINK, YELLOW } from "@/lib/palette";
+import { cents, hrs, money, num } from "@/dunkin/core";
+import { None, Ranked } from "@/dunkin/parts";
+
+export const clock = (t?: string | null) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + ", " + new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+export const oclock = (m: number, long = true) => { const h = Math.floor(m / 60) % 24, q = m % 60, t = (h % 12 || 12) + (q ? ":" + String(q).padStart(2, "0") : ""); return long ? t + (h < 12 ? " AM" : " PM") : (h % 12 || 12) + (h < 12 ? "a" : "p"); };
+export const share = (v: number, t: number) => (t > 0 ? ((100 * v) / t).toFixed(1) + "%" : "Not in"), isApp = (n: string) => /doordash|uber|grub/i.test(n), isGift = (n: string) => /gift card/i.test(n), isCash = (n: string) => /^cash$/i.test(n), isCard = (n: string) => /visa|mastercard|discover|american express|amex/i.test(n);
+/** Day parts in the order of the clock, whatever order they arrive in */
+const order = (n: string) => { const m = /^(\d+)\s*(AM|PM)/i.exec(n); if (!m) return 99; return (Number(m[1]) % 12) + (/pm/i.test(m[2]) ? 12 : 0); };
+type Common = { title: string; tags?: React.ReactNode; /** where and when it was read, for behind the "i" */ read: Why[] };
+type Type = { name: string; net: number; checks: number; avg_check: number | null };
+export function OrderTypes({ types, title, tags, read }: Common & { types: Type[] }) {
+  const T = types.reduce((t, x) => t + Number(x.net || 0), 0);
+  return <Card title={title} tags={tags} sub="Share of net sales" info={["Oracle calls these order types: drive-thru, mobile, eat in, the delivery apps and so on, as each store's registers ring them.", "Share is of the net sales across these types. Avg is net sales for each check.", "All stores together: this reading isn't split by store.", ...read]}><Ranked wide first={6} word="order types" rows={types.map((x) => ({ k: x.name, name: x.name.replace(/:\s*/, ": "), sub: num(x.checks) + " checks" + (x.avg_check != null ? ", " + cents(x.avg_check) + " avg" : ""), side: share(x.net, T), t: money(x.net), v: x.net }))} /></Card>;
+}
+export function DayLine({ quarters, parts, title, tags, read }: Common & { quarters: { minutes: number; daypart: string | null; net: number; checks: number }[]; parts: { name: string; net: number; checks: number }[] }) {
+  const [m, setM] = React.useState("Sales"), Q0 = quarters; let a = 0, z = Q0.length - 1; while (a < z && !Number(Q0[a].net) && !Number(Q0[a].checks)) a++; while (z > a && !Number(Q0[z].net) && !Number(Q0[z].checks)) z--;
+  const Q = Q0.slice(a, z + 1), step = innerWidth < 640 ? 180 : innerWidth < 1100 ? 120 : 60, names = Q.map((x, i) => (x.minutes % step === 0 ? i : -1)).filter((i) => i >= 0), P = parts.slice().sort((x, y) => order(x.name) - order(y.name));
+  if (Q.length < 3) return null;
+  return <Card title={title} tags={tags} sub="Every 15 minutes" right={<Seg o={["Sales", "Checks"]} v={m} on={setM} />} info={["Net sales and checks rung in each quarter-hour, and the same added up by Oracle's day parts.", "All stores together: this reading isn't split by store.", ...read]}>
+    <div className={P.length ? "grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]" : ""}><Trend height={innerWidth < 640 ? 210 : 290} fmt={m === "Sales" ? k : (v) => num(v)} exact={m === "Sales" ? money : (v) => num(v)} names={names} labels={Q.map((x) => oclock(x.minutes, false))} titles={Q.map((x) => oclock(x.minutes) + " to " + oclock(x.minutes + 15) + (x.daypart ? ", " + x.daypart.replace(/\s-\s/, " to ") : ""))} series={[{ n: m === "Sales" ? "Net sales" : "Checks", v: Q.map((x) => Number(m === "Sales" ? x.net : x.checks) || 0), area: true }]} />
+      {P.length ? <div className="flex flex-col"><Ranked word="parts" rows={P.map((x) => ({ k: x.name, name: x.name.replace(/\s-\s/, " to "), side: m === "Sales" ? num(x.checks) + " checks" : money(x.net), t: m === "Sales" ? money(x.net) : num(x.checks), v: m === "Sales" ? x.net : x.checks }))} /></div> : null}</div></Card>;
+}
+export type LaborSum = { hours: number | null; overtime: number | null; pay: number | null; share: number | null } | null | undefined;
+export function Jobs({ jobs, labor: L, title, tags, read, done }: Common & { jobs: { name: string; hours: number; overtime: number }[]; labor: LaborSum; done: boolean }) {
+  return <Card title={title} tags={tags} sub={done ? "Hours worked" : "Hours clocked so far"} info={["Hours by job, all stores together. Totals only: no names. A job with no overtime beside it has none on file.", "Shown, not judged: no labor targets are set.", "Oracle gives pay for all jobs together, not by job, and keeps labor a little differently from Crunchtime, so the two won't match to the dollar.", ...read]}>
+    {L ? <Tiles n={4} className="mb-2"><Tile l={done ? "Hours" : "Hours so far"} v={L.hours == null ? "Not in yet" : num(L.hours)} /><Tile l="Overtime hours" v={L.overtime == null ? "Not in yet" : hrs(L.overtime)} /><Tile l={done ? "Labor pay" : "Pay so far"} v={L.pay == null ? "Not in yet" : money(L.pay)} /><Tile l="Labor of sales" v={L.share == null ? "Not in yet" : Number(L.share).toFixed(1) + "%"} /></Tiles> : null}
+    <Ranked wide first={6} color="var(--fu-normal)" word="jobs" empty="No hours by job in this reading" rows={jobs.map((x) => ({ k: x.name, name: x.name, side: Number(x.overtime) ? hrs(x.overtime) + " overtime" : undefined, t: num(x.hours) + " h", v: x.hours }))} /></Card>;
+}
+/** How it was paid: the four kinds as a ring, every way to pay as bars, and the delivery apps on their own */
+export function Paid({ tenders: P, total, count: n, title, tags, read }: Common & { tenders: { name: string; amount: number; count: number }[]; total: number; count: number }) {
+  const sum = (f: (n: string) => boolean) => P.filter((x) => f(x.name)).reduce((t, x) => t + Number(x.amount || 0), 0), apps = P.filter((x) => isApp(x.name)), kinds = [["Cards", sum((q) => isCard(q) && !isGift(q)), BLUE], ["Gift cards", sum(isGift), PINK], ["Cash", sum(isCash), YELLOW], ["Delivery apps", sum(isApp), GREEN]] as [string, number, string][], rest = total - kinds.reduce((t, x) => t + x[1], 0), parts = kinds.concat(rest > 0.5 ? [["Other", rest, GRAY]] : []).filter((x) => x[1] > 0).map(([a, v, color]) => ({ k: a, v, color }));
+  const more = ["Everything paid, cash included: " + money(total) + " in " + num(n) + " payments. Cards are credit and debit cards.", "All stores together: this reading isn't split by store.", ...read];
+  return <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <Card title={title} tags={tags} sub="Cash included" info={more}><Ring parts={parts} fmt={k} total="paid" valueL="Paid" /></Card>
+    <Card title="Every way to pay" tags={tags} sub={num(n) + " payments"} info={more}><Ranked first={6} word="ways to pay" rows={P.map((x) => ({ k: x.name, name: x.name.replace(/ Tender$/, ""), sub: num(x.count) + " payments", side: share(x.amount, total), t: money(x.amount), v: x.amount }))} /></Card>
+    <Card title="Delivery apps" tags={tags} sub="Share of everything paid" className="md:max-xl:col-span-2" info={more}>{apps.length ? <Ranked word="apps" rows={apps.map((x) => ({ k: x.name, name: x.name.replace(/ Tender$/, ""), sub: num(x.count) + " orders", side: share(x.amount, total), t: money(x.amount), v: x.amount }))} /> : <None t="No delivery app payments in this reading" />}</Card></div>;
+}
+export function Sold({ groups, title, tags, read }: Common & { groups: { name: string; net: number; discounts: number; qty: number }[] }) {
+  const T = groups.reduce((t, x) => t + Number(x.net || 0), 0), D = groups.reduce((t, x) => t + Math.abs(Number(x.discounts || 0)), 0);
+  return <Card title={title} tags={tags} sub="Share of net sales" info={["Oracle sorts every item into a major group such as Beverage, Bakery or Food AM. Groups with no dollars, such as flavor and size lines, are left out.", "Off is what was given away in discounts: " + money(D) + " across these groups. Shown, not judged.", "All stores together: this reading isn't split by store.", ...read]}><Ranked wide first={6} word="groups" rows={groups.map((x) => ({ k: x.name, name: x.name.trim(), sub: num(x.qty) + " sold" + (Number(x.discounts) ? ", " + money(Math.abs(Number(x.discounts))) + " off" : ""), side: share(x.net, T), t: money(x.net), v: x.net }))} /></Card>;
+}
