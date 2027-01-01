@@ -1,11 +1,12 @@
 // Sales by menu category for any stretch (dunkin_items_span), and how guests paid: every way to pay from Oracle, by month or by closed day (dunkin_orc_span),
 // then Crunchtime's own payment, discount and paid-out lines, which are on file for its newest day only. All stores together, except the categories.
-import { Card, Key, Page, Tag, Tile, Tiles } from "@/components/kit";
+import { Card, Key, Tag, Tile, Tiles } from "@/components/kit";
 import { BLUE } from "@/lib/palette";
-import { S, chg, count, md, mdY, money, num, p1, set, useAsk, usePeriod, useS, wd } from "@/dunkin/core";
+import { chg, count, md, money, num, useAsk, useS, wd } from "@/dunkin/core";
 import { None, Only, Pending, Ranked, Wait } from "@/dunkin/parts";
 import { REST, SOFT, Stack, type Part } from "@/dunkin/parts2";
 import { Against, ByMonth, NoDays, SidePick, monthsName, pctUp } from "@/dunkin/spans";
+import { orcAbout, orcMonths, orcVs, orcWhen, orcWhy, useOrc, type OrcRow } from "@/dunkin/orc";
 import { MATCH, SoldTags, useSold } from "@/dunkin/pages/Items";
 
 type Line = { account: string; name: string; amount: number; stores: number };
@@ -25,16 +26,6 @@ export function Categories() {
     {disc.length && m?.day ? <Card title="Discounts and refunds" sub="As Crunchtime's accounts have them" tags={<Only t={"Only has " + wd(m.day) + ", " + md(m.day)} />} info={["On file for that one day, all stores together. Shown, not judged. The days picked don't change it."]}><Ranked color="var(--fu-normal)" word="lines" rows={disc.map((x) => ({ k: x.account, name: x.name.replace(/^DDSales/, "Sales").replace(/^BR Sales/, "Baskin-Robbins sales"), sub: count(x.stores, "store"), t: money(x.amount), v: Math.abs(x.amount) }))} /></Card> : null}
   </>;
 }
-/** One way of ordering or paying over a stretch: [name, group, dollars, count, dollars and count where a comparison is on file, the same two then] */
-export type OrcRow = [string, string, number, number, number | null, number | null, number | null, number | null];
-export type Orc = { basis: "days" | "months"; fell_back: boolean; left_out?: string[]; on_file?: { first: string | null; last: string | null }; touched?: string[]; months: [string, string | null, number | null][]; cmp: { months?: string[]; was?: string[]; from?: string; to?: string; days?: number; store_days: number; was_store_days: number } | null; rows: OrcRow[] };
-/** Ways to order or pay for the stretch picked. By month, the year before is the same months; by closed day, the other stretch is */
-export function useOrc(kind: "order_type" | "tender", ok = true) { const p = usePeriod(), q = useAsk<Orc>("dunkin_orc_span", ok ? { p_kind: kind, p_from: p.from, p_to: p.to, p_cmp_from: p.prev.from, p_cmp_to: p.prev.to } : null); return { p, q }; }
-/** Which days the numbers are for, and what they are held against, in words */
-export const orcWhen = (d: Orc, label: string) => (d.basis === "days" ? label : monthsName(d.months.map((m) => m[0])));
-export const orcVs = (d: Orc, prev: string) => (!d.cmp ? "" : d.basis === "days" ? prev : monthsName(d.cmp.was || [], true));
-/** Said when the months shown aren't quite what was picked */
-export const orcWhy = (d: Orc): string => { const T = d.touched || [], on = d.months.map((m) => m[0]), miss = T.filter((x) => !on.includes(x)); return d.basis === "days" ? "" : d.fell_back ? "Nothing is on file for " + monthsName(T) + " yet, so this is the month on file before it." : miss.length ? "On file for " + on.length + " of " + T.length + " months picked. Missing: " + monthsName(miss) + "." : ""; };
 const tidy = (n: string) => n.replace(/ Tender$/, "").replace(/^Gift Card Redeem$/, "Gift cards").replace(/^Delivery:\s*/, "").replace(/^Credit Card - /, "");
 export function Paid() {
   useS(); const { p, q } = useOrc("tender"), d = q.d, m = useAsk<Mix>("dunkin_more", d || q.err ? { p_what: "mix" } : null);
@@ -44,7 +35,7 @@ export function Paid() {
   const of = (f: (n: string) => boolean) => R.filter((r) => f(r[0])), cards = of((n) => !isApp(n) && !isGift(n) && isCard(n)), gift = of(isGift), apps = of(isApp), cash = of((n) => /^cash/i.test(n)), rest = R.filter((r) => ![cards, gift, apps, cash].some((L) => L.includes(r))), add = (L: OrcRow[]) => L.reduce((t, r) => t + Math.max(0, r[2]), 0), part = (k: string, L: OrcRow[], color: string): Part => ({ k, v: add(L), t: money(add(L)), p: share(add(L), T), color });
   const pts = (r: OrcRow) => (!d.cmp || !C || !W ? null : (100 * (r[4] || 0)) / C - (100 * (r[6] || 0)) / W), sg = (v: number) => (Math.abs(v) < 0.05 ? "0.0" : (v > 0 ? "+" : "\u2212") + Math.abs(v).toFixed(1)) + " pts";
   return <>
-    <Card title="How guests paid" sub={when} tags={<>{d.basis === "months" ? <ByMonth m={d.months.map((x) => x[0])} p={p} /> : null}<Tag>Oracle only</Tag></>} info={["Everything taken at the registers, cash included, with sales tax, all stores together.", why, d.basis === "months" ? ["By month", "Oracle's payments are on file by month" + (d.on_file?.first ? " from " + monthsName([d.on_file.first]) : "") + ". A day, a week or a range shows the whole months it touches. Single days are kept from Dec 31, 2026 on."] : ["By day", "From Oracle's reading after each of these days closed."], !!d.left_out?.length && ["Left out", monthsName(d.left_out) + ": its payments don't agree with its sales in Oracle."]]}>
+    <Card title="How guests paid" sub={when} tags={<>{d.basis === "months" ? <ByMonth m={orcMonths(d)} p={p} /> : null}<Tag>Oracle only</Tag></>} info={["Everything taken at the registers, cash included, with sales tax, all stores together.", why, orcAbout(d, "payments"), !!d.left_out?.length && ["Left out", monthsName(d.left_out) + ": its payments don't agree with its sales in Oracle."]]}>
       {why ? <p data-why className="-mt-1 mb-3 text-[14px] text-muted-foreground">{why}</p> : null}
       <p className="mb-4 flex flex-wrap items-baseline gap-x-2.5"><b className="text-[30px] font-medium leading-tight tracking-[-0.03em] tabular-nums text-foreground">{money(T)}</b>{d.cmp && W ? <span className="text-[14px] text-muted-foreground"><Against v={pctUp(C / Math.max(1, d.cmp.store_days), W / Math.max(1, d.cmp.was_store_days))} on={vs + ", a store a day"} /></span> : null}</p>
       <Stack label="How guests paid" parts={[part("Credit and debit cards", cards, BLUE), part("Gift cards", gift, SOFT), part("Cash", cash, "var(--fu-normal)"), part("Delivery apps", apps, REST)].concat(rest.length ? [part("Other", rest, "var(--fu-faint)")] : [])} /></Card>
