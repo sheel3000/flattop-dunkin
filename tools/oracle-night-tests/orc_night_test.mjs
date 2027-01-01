@@ -1,0 +1,38 @@
+// The night's plan, lock, sign-in limits and stop switch, step by step, in a local PGlite database (read the lines it prints).
+import { PGlite } from '@electric-sql/pglite'; import fs from 'fs';
+const db = new PGlite();
+await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create function auth.uid() returns uuid language sql as 'select null::uuid';
+create table members(user_id uuid); create table calls(f text);
+create function night_call(text, jsonb, integer default 1) returns bigint language sql as 'insert into calls values ($1) returning 7::bigint';
+${['orc_store_day16_refresh','orc_store_day_refresh','orc_close_refresh','orc_offer_day_refresh','orc_store_day_ops_refresh'].map(f=>`create function ${f}() returns jsonb language sql as $$ select '{"rows":1}'::jsonb $$;`).join('\n')}`);
+let t = fs.readFileSync(new URL('../../supabase/pending/orc_night.sql',import.meta.url),'utf8') + `
+create temp table _t (n serial, what text, v jsonb) on commit drop;
+insert into _t(what,v) select 'plan', orc_night_plan('2026-12-31');
+insert into _t(what,v) select 'next not hour', orc_night_next(false);
+insert into _t(what,v) select 'first: sign in', orc_night_next(true);
+insert into _t(what,v) select 'again: wait', orc_night_next(true);
+select orc_night_signed_in(true);
+insert into _t(what,v) select 'look 1', orc_night_next(true);
+insert into _t(what,v) select 'one under way', orc_night_next(true);
+insert into _t(what,v) select 'lock take, second take', jsonb_build_array(orc_lock_take('a',198), orc_lock_take('b',198)); select orc_lock_release('b');
+insert into _t(what,v) select 'busy', orc_night_next(true); select orc_lock_release('a');
+insert into _t(what,v) select 'done 1 failed', orc_night_done('2026-12-31',1,false,'cut');
+insert into _t(what,v) select 'quiet', orc_night_next(true);
+insert into _t(what,v) select 'tick quiet null', to_jsonb(orc_night_tick(true));
+update orc_night_state set quiet_until=null;
+insert into _t(what,v) select 'look 2', orc_night_next(true)-'body';
+insert into _t(what,v) select 'done 2', orc_night_done('2026-12-31',2,true,'ok');
+update orc_night_state set signed_in_at=now()-interval '800 seconds';
+insert into _t(what,v) select 'old session: wait', orc_night_next(true);
+update orc_night_state set signed_in_at=now()-interval '970 seconds', sign_in_asked=array[now()-interval '970 seconds'];
+insert into _t(what,v) select 'second sign in', orc_night_next(true);
+update orc_night_state set sign_in_asked=array[now()-interval '28 minutes', now()-interval '17 minutes'];
+insert into _t(what,v) select 'third: stop', orc_night_next(true);
+insert into _t(what,v) select 'stopped', orc_night_next(true); select orc_night_clear();
+insert into _t(what,v) select 'after clear: sign-in limits stay', orc_night_next(true); select orc_night_clear();
+insert into _t(what,v) select 'second pass', orc_night_plan('2026-12-31');
+insert into _t(what,v) select 'password stops', orc_night_done('2026-12-31',3,false,'x','password');
+insert into _t(what,v) select 'status outsider', dunkin_orc_status();
+select what, v from _t order by n;
+`;
+const r = await db.exec(t); for (const x of r.at(-1).rows) console.log(x.what, '->', JSON.stringify(x.v).slice(0,260));
