@@ -14,13 +14,14 @@ import { each, fee, type StoreD } from "@/dunkin/pages/Donuts";
 import { oclock } from "@/dunkin/oracle";
 import { open } from "@/dunkin/pages/Today";
 import { Years } from "@/dunkin/pages/Years";
+import { StreaksTab } from "@/dunkin/pages/Streaks";
 import { OrderTab } from "@/dunkin/pages/Order";
 import { MonthsView } from "@/dunkin/pages/Months";
 import { WideTable } from "@/dunkin/pages/StoresWide";
 import { PeriodGrid, PeriodLine, usePicked } from "@/dunkin/PeriodCards";
 import { PeriodCompare, PeriodYear, StorePeriod } from "@/dunkin/PeriodStores";
 
-const TABS = [{ k: "table", l: "Table" }, { k: "days", l: "Over time" }, { k: "compare", l: "Compare" }, { k: "order", l: "How people order" }, { k: "years", l: "Years" }];
+const TABS = [{ k: "table", l: "Table" }, { k: "days", l: "Over time" }, { k: "compare", l: "Compare" }, { k: "order", l: "How people order" }, { k: "years", l: "Years" }, { k: "streaks", l: "Streaks" }];
 export function Stores() {
   useS(); const sub = S.sub; return H.by[sub] ? <OneStore id={sub} /> : sub === "order" ? <StoresPage /> : <StoresBy />;
 }
@@ -29,9 +30,9 @@ function StoresBy() { return <StoresPage v={usePeriod()} />; }
 function OneStore({ id }: { id: string }) { const v = usePeriod(); return v.k === "day" ? <StoreView id={id} /> : <StoreLong id={id} v={v} />; }
 function StoresPage({ v }: { v?: View }) {
   const sub = S.sub, long = v && v.k !== "day" ? v : null;
-  const cur = sub === "compare" || sub === "days" || sub === "years" || sub === "order" ? sub : "table";
-  const info: Why[] = cur === "order" ? ["How checks were rung: the whole group month by month, then store by store.", ["Source", "Oracle's order types and payments."]] : cur === "years" ? [["Month by month", "Whole months, two years. Crunchtime's figures wherever it holds both; Oracle's monthly totals, marked, for the rest."], ["Same dates", "The days on file in Crunchtime, against the same dates a year before."]] : cur === "table" ? [["More columns", "Sales, labor, food cost, donuts, cash and how people order."], ["Day or week", "Sales and labor for a day, a week or two weeks."]] : [["Source", "Read from Crunchtime. " + (cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked." : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day) + ".")]];
-  return <Page title="Stores" info={info} sub={long && cur !== "years" ? (cur === "table" ? "Side by side, " : cur === "days" ? "Over " : "") + long.label : cur === "order" ? "How people order, from Oracle" : cur === "years" ? "Each month next to a year before" : cur === "table" ? "Side by side, " + wd(S.day, "long") + ", " + mdY(S.day) : cur === "days" ? "Day by day to " + wd(S.day) + ", " + md(S.day) : "7 days to " + wd(S.day) + ", " + md(S.day)} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "order" ? <OrderTab /> : cur === "years" ? <YearsTab v={v} /> : long ? <LongTab v={long} cur={cur} /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <TableTab />}</Page>;
+  const cur = sub === "compare" || sub === "days" || sub === "years" || sub === "order" || sub === "streaks" ? sub : "table";
+  const info: Why[] = cur === "streaks" ? ["How many weeks or months in a row each store has sold more, or less, than a year ago. It counts back from the last day picked at the top.", ["Source", "Sales and checks from Crunchtime."]] : cur === "order" ? ["How checks were rung: the whole group month by month, then store by store.", ["Source", "Oracle's order types and payments."]] : cur === "years" ? [["Month by month", "Whole months, two years. Crunchtime's figures wherever it holds both; Oracle's monthly totals, marked, for the rest."], ["Same dates", "The days on file in Crunchtime, against the same dates a year before."]] : cur === "table" ? [["More columns", "Sales, labor, food cost, donuts, cash and how people order."], ["Day or week", "Sales and labor for a day, a week or two weeks."]] : [["Source", "Read from Crunchtime. " + (cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked." : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day) + ".")]];
+  return <Page title="Stores" info={info} sub={cur === "streaks" ? "Weeks and months in a row against a year ago" + (long ? ", to " + md(long.last) : "") : long && cur !== "years" ? (cur === "table" ? "Side by side, " : cur === "days" ? "Over " : "") + long.label : cur === "order" ? "How people order, from Oracle" : cur === "years" ? "Each month next to a year before" : cur === "table" ? "Side by side, " + wd(S.day, "long") + ", " + mdY(S.day) : cur === "days" ? "Day by day to " + wd(S.day) + ", " + md(S.day) : "7 days to " + wd(S.day) + ", " + md(S.day)} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "streaks" ? <StreaksTab /> : cur === "order" ? <OrderTab /> : cur === "years" ? <YearsTab v={v} /> : long ? <LongTab v={long} cur={cur} /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <TableTab />}</Page>;
 }
 /** A week, a month or a range: the same tabs, added up in the database */
 function LongTab({ v, cur }: { v: View; cur: string }) {
