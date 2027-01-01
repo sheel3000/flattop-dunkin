@@ -35,7 +35,7 @@ export function Card({ title, sub, tags, right, info, about, className, body, ch
 /** The top of a card on its own, for a card whose table runs edge to edge (Card with p-0): give it className="p-4 sm:px-5" */
 export function CardHead({ title, sub, tags, right, info, about, className }: { title: React.ReactNode; sub?: React.ReactNode; tags?: React.ReactNode; right?: React.ReactNode; info?: Why[]; about?: string; className?: string }) {
   return <div className={cn("flex flex-wrap items-start justify-between gap-x-3 gap-y-2", className)}>
-    <div className="min-w-0 flex-1 basis-[min(55%,15rem)]"><div className="flex items-start gap-0.5"><h2 className="min-w-0 text-[17px] font-medium leading-[1.4] tracking-[-0.015em] text-foreground">{title}</h2>{info ? <Info t={about || (typeof title === "string" ? title : "this card")} b={info} className="-my-1" /> : null}</div>{sub ? <p className="text-[14px] leading-snug text-muted-foreground">{sub}</p> : null}{tags ? <div className="mt-1.5 flex flex-wrap gap-1.5">{tags}</div> : null}</div>
+    <div className="min-w-0 flex-1 basis-[min(55%,15rem)]"><h2 className="text-wrap text-[17px] font-medium leading-[1.4] tracking-[-0.015em] text-foreground">{title}{info ? <span className="inline-flex align-middle"><Info t={about || (typeof title === "string" ? title : "this card")} b={info} className="-my-1.5 ml-0.5" /></span> : null}</h2>{sub || tags ? <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", tags && "mt-0.5")}>{sub ? <p className="text-[14px] leading-snug text-muted-foreground">{sub}</p> : null}{tags}</div> : null}</div>
     {right ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{right}</div> : null}
   </div>;
 }
