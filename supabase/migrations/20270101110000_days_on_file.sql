@@ -1,7 +1,7 @@
 -- Days on file, said one way everywhere (Jan 1, 2027). Additive: one new function, two functions replaced in place. Nothing is dropped.
 -- Why: dunkin_years "whole" and dunkin_food "days" counted a day as on file as soon as ONE store had sales for it, so a month read
 -- whole while its last day was still loading. Both now ask ct_days_on_file().
--- The full text of dunkin_years after this change is in the file next to this one (dunkin_years v4); here it is patched in place.
+-- The full text of dunkin_years after this change is in 20270101111000_dunkin_years_v4.sql; here it is patched in place.
 
 -- ct_days_on_file(p_from, p_to, p_store, p_floor): for each day of a span of whole months, how many stores have sales on file and
 -- whether the day counts as on file. Used by dunkin_years ("whole", "last_month") and dunkin_food ("days"), so both say the same.
