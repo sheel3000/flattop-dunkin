@@ -170,10 +170,15 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
 - The first four are custom ("legacy") reports: blocked by the guard, see above. Processed Transactions (610) does not run by
   itself when opened and would need its filters changed on the page, which the reader never does.
 
-### Menu Item Waste by Location (report 335) : nothing recorded
+### Waste: Menu Item Waste (330), Detail (13320), by Location (335) : nothing recorded so far
 
-- Asked for today and for the year to date, all stores: "No information is available for the selected range" both times.
-  Stores do not record waste in Oracle, so there is nothing to keep (Dec 24 to 30 included).
+- 335 was asked for Dec 31, 2026 and for the year to date, all stores: "No information is available for the selected range" both
+  times. That says no store records waste at the register. 330 and 13320 have not been asked yet.
+- 330 is the one to read: count and amount by menu item and price level, and store by store when asked that way. 13320 is the same in
+  detail. 335 splits by employee, so it is not used again. No reason for the waste is promised by any of the three.
+- All three are open to this login and on the normal address. The inventory reports that speak of waste (Usage Summary, Cost of Sales
+  with waste filter) are in the blocked or "legacy" group.
+- Written and waiting: `supabase/pending/orc_waste.sql` (table `orc_waste`, log `orc_waste_read`, test plan at its foot).
 
 ### Not open or not there
 
