@@ -3,7 +3,7 @@
 //   * Crunchtime (dunkin_years 'months' and 'heat'): its same-store figures, for every month it holds WHOLE in both years. Only these are shown as fact.
 //   * Oracle's monthly totals by store (dunkin_orc_store_months): they fill the months Crunchtime does not hold in both years yet, drawn lighter and
 //     dashed and marked "Oracle only, not yet confirmed". They are left out of the sentence and out of every total.
-// An Oracle month known not to tie with Crunchtime (September 2025 runs about 11% high at nearly every store) is never drawn at all.
+// An Oracle month known not to tie with Crunchtime (September 2025 runs high at nearly every store) is never drawn at all.
 // A month moves from Oracle to Crunchtime by itself once Crunchtime holds it whole in both years. Nothing is judged: gray and blue only.
 import * as React from "react";
 import { BLUE, Trend } from "@/components/charts";
@@ -30,24 +30,28 @@ export function read(d: SM | null) {
   const off = new Set(OFF), it = PC.findIndex((n) => /tie/i.test(n)); if (it >= 0) for (const r of d?.periods || []) if (r[it] === false) off.add(String(r[pi("period")]));
   return { by, periods, off };
 }
-/** Oracle months known not to tie with Crunchtime. September 2025 runs about 11% high at 98 of 99 stores; every other month that can be compared ties */
+/** Oracle months known not to tie with Crunchtime. September 2025 runs high at nearly every store; every other month that can be compared ties */
 export const OFF = ["2025-09"];
 
 // ---------- Crunchtime's side
 type CSame = { stores?: number; days?: number; net?: number | null; ly_net?: number | null; checks?: number | null; ly_checks?: number | null };
 type CMonth = { month: string; days: number; days_in?: number; whole?: boolean; stores?: number; net: number | null; net_per_store_day?: number | null; ly: { month: string; days: number; stores?: number; store_days?: number; net: number | null; net_per_store_day?: number | null } | null; same: CSame | null };
-export type CM = { months?: CMonth[] };
+export type CM = { store?: string | null; months?: CMonth[] };
 type CHeat = { heat_months?: string[]; heat?: { code: string; change_pct?: (number | null)[]; net?: (number | null)[]; checks?: (number | null)[]; days?: (number | null)[] }[] };
 type Conf = { p: string; sales: number; checks: number | null; avg: number | null; stores: number; net: number; lyNet: number; tx: number | null; lyTx: number | null; perDay: number | null; lyPerDay: number | null };
-/** The months Crunchtime holds whole in both years, with its same-store figures (same stores, same days). Only these are shown as fact */
+/** The months Crunchtime holds whole in both years, with its same-store figures (same stores, same days). Only these are shown as fact.
+ *  All stores together: the function says the month is whole, and the year before has every date of its month.
+ *  One store: a store shuts on some days (most do on Christmas Day), so its month counts when the function says the month is whole and the store
+ *  traded 27 days or more of it in both years, with the year before no more than a day short of this year (a month still being loaded is shorter) */
 export function confirmedOf(c: CM | null): Map<string, Conf> {
-  const out = new Map<string, Conf>();
+  const out = new Map<string, Conf>(), one = !!c?.store;
   for (const m of c?.months || []) {
     const ly = m.ly, x = m.same, net = Number(x?.net), lyNet = Number(x?.ly_net);
-    if (m.whole !== true || m.days !== (m.days_in || daysIn(m.month)) || !ly || ly.days !== daysIn(ly.month) || !x || !(net > 0) || !(lyNet > 0)) continue;
-    // a year before that has every date but only part of its stores, or only part of their days, is still being loaded: not whole
-    if (ly.stores && ly.store_days != null && ly.store_days < 0.9 * ly.stores * ly.days) continue;
-    if (m.stores && x.stores != null && x.stores < 0.8 * m.stores) continue;
+    if (m.whole !== true || !ly || !x || !(net > 0) || !(lyNet > 0)) continue;
+    if (one ? m.days < 27 || ly.days < 27 || ly.days < m.days - 1 : m.days !== (m.days_in || daysIn(m.month)) || ly.days !== daysIn(ly.month)) continue;
+    // all stores: a year before that has every date but only part of its stores, or only part of their days, is still being loaded
+    if (!one && ly.stores && ly.store_days != null && ly.store_days < 0.9 * ly.stores * ly.days) continue;
+    if (!one && m.stores && x.stores != null && x.stores < 0.8 * m.stores) continue;
     const tx = x.checks != null && Number(x.checks) > 0 ? Number(x.checks) : null, lyTx = x.ly_checks != null && Number(x.ly_checks) > 0 ? Number(x.ly_checks) : null;
     out.set(m.month, { p: m.month, sales: (net / lyNet - 1) * 100, checks: tx && lyTx ? (tx / lyTx - 1) * 100 : null, avg: tx && lyTx ? (net / tx / (lyNet / lyTx) - 1) * 100 : null, stores: Number(x.stores) || 0, net, lyNet, tx, lyTx, perDay: m.net_per_store_day ?? null, lyPerDay: ly.net_per_store_day ?? null });
   }
@@ -157,7 +161,7 @@ export function MonthsView() {
       <Trend height={innerWidth < 640 ? 240 : 280} zero fmt={(x) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(0) + "%"} exact={(x) => sgp(x)} labels={labels} titles={G.map((x) => long(x.a) + " " + Y + " against " + long(x.b) + " " + (Y - 1) + (x.c ? ", Crunchtime, " + num(x.c.stores) + " stores" : ", " + NOTYET))}
         series={has([{ n: "Sales", v: only((x) => x.sales, true) }, { n: "Checks", v: only((x) => x.checks, true), color: GRAY }, { n: "Average check", v: only((x) => x.avg, true), color: SOFT, thin: true }, { n: "Sales, Oracle only", v: only((x) => x.sales, false), color: faint(BLUE), dash: true, thin: true }, { n: "Checks, Oracle only", v: only((x) => x.checks, false), color: faint(GRAY), dash: true, thin: true }, { n: "Average check, Oracle only", v: only((x) => x.avg, false), color: faint(SOFT), dash: true, thin: true }])} />
       <div className="pt-2"><Key items={C.length ? [[BLUE, "Sales"], [GRAY, "Checks"], [SOFT, "Average check"], ...(O.length ? [[faint(GRAY), NOTYET, "dash"] as [string, string, "dash"]] : [])] : [[faint(BLUE), "Sales", "dash"], [faint(GRAY), "Checks", "dash"], [faint(SOFT), "Average check", "dash"]]} /></div>
-      <p className="pt-2 text-[14px] leading-snug text-muted-foreground">Above the zero line is up on the same month a year before, below it is down.{O.length ? " " + oNames + ": " + NOTYET + ", for the " + num(n) + " stores open in every month Oracle has. " + (O.length === 1 ? "It moves" : "Each moves") + " to a solid line by itself once Crunchtime holds the month whole in both years, and until then " + (O.length === 1 ? "it is" : "they are") + " in no sentence and no total here." : ""}{open.length ? " " + list(open.map((x) => longY(x.p))) + (open.length === 1 ? " is" : " are") + " still in progress and left out until whole." : ""}</p></Card>
+      <p className="pt-2 text-[14px] leading-snug text-muted-foreground">Above the zero line is up on the same month a year before, below it is down.{q.err ? " Oracle's monthly totals couldn't be read just now, so only the months Crunchtime holds are here." : ""}{O.length ? " " + oNames + ": " + NOTYET + ", for the " + num(n) + " stores open in every month Oracle has. " + (O.length === 1 ? "It moves" : "Each moves") + " to a solid line by itself once Crunchtime holds the month whole in both years, and until then " + (O.length === 1 ? "it is" : "they are") + " in no sentence and no total here." : ""}{open.length ? " " + list(open.map((x) => longY(x.p))) + (open.length === 1 ? " is" : " are") + " still in progress and left out until whole." : ""}</p></Card>
     {G.some((x) => x.day1 != null) ? <Card title="Sales per store per day" data-per-day-card sub={"A month's sales over its stores and its days, so a 28-day month reads fairly next to a 31-day one." + (C.length ? " Solid: Crunchtime, for the months it holds whole in both years." : "") + (O.length ? " Dashed: " + NOTYET + " (the " + num(n) + " stores open in every month Oracle has)." : "")}>
       <Trend height={innerWidth < 640 ? 220 : 260} fmt={k} exact={money} labels={labels} titles={G.map((x) => nm(x.m) + ": a store's day" + (x.c ? ", Crunchtime" : ", " + NOTYET))} series={has([{ n: String(Y), v: only((x) => x.day1, true) }, { n: String(Y - 1), v: only((x) => x.day0, true), color: GRAY }, { n: Y + ", Oracle only", v: only((x) => x.day1, false), color: faint(BLUE), dash: true, thin: true }, { n: Y - 1 + ", Oracle only", v: only((x) => x.day0, false), color: faint(GRAY), dash: true, thin: true }])} />
       <div className="pt-2"><Key items={C.length ? [[BLUE, String(Y)], [GRAY, String(Y - 1)], ...(O.length ? [[faint(GRAY), NOTYET, "dash"] as [string, string, "dash"]] : [])] : [[faint(BLUE), String(Y), "dash"], [faint(GRAY), String(Y - 1), "dash"]]} /></div></Card> : null}
