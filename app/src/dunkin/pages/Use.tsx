@@ -8,6 +8,7 @@ import { k } from "@/lib/format";
 import { H, S, STATE, addD, count, go, ids, mdY, num, useAsk, useS } from "@/dunkin/core";
 import { Meter, None, Oops, Ranked, Wait } from "@/dunkin/parts";
 import { city, nm, type IList } from "@/dunkin/money/parts";
+import { Fixed } from "@/dunkin/between";
 
 type Head = { allowed: boolean; none?: boolean; from: string; mid: string; to: string; stores: number; over: number };
 type Kind = { product: string; name: string; grp: string; one: string; many: string; /** judge: counted. own: has a finding of its own. show: how much was poured isn't known, so it is shown only */ mode: "judge" | "own" | "show"; about: string | null; bought: number; used: number; paid: number; /** the share of what was bought that was never rung up */ gap: number; q1: number; mid: number; q3: number; usd: number; usd_gap: number; pack: number | null };
@@ -77,5 +78,5 @@ export function StoreUse({ code, ok }: { code: string; /** hold the read until t
 export function Use() {
   useS(); const sub = S.sub, store = !!H.by[sub], product = /^P\d+$/.test(sub), q = useAsk<any>("dunkin_use", store ? { p_store: sub } : product ? { p_product: sub } : {}), d = q.d, scoped = S.scope.type !== "all", every = scoped && !product && !store ? <Tag icon="store" className="border border-border bg-card">Every store, not only {STATE[S.scope.value || ""] || S.scope.value}</Tag> : undefined;
   const title = store ? nm(sub) + ": bought against rung up" : product && d?.name ? d.name : "Should have used", back = store || product ? <><See onClick={() => go("use")}>All products</See>{store ? <See onClick={() => go("store", sub)}>The store</See> : null}</> : undefined;
-  return <Page title={title} sub={store ? city(sub) : product ? "Bought against what the recipes used" : undefined} tags={every} right={back}>{!d ? (q.err ? <Oops t={q.err} again={q.again} /> : <><Wait h={80} /><Wait h={420} /></>) : d.none ? <Card><None icon="clock" t="Not worked out yet" /></Card> : store ? <Store d={d} /> : product ? <Product d={d} /> : <Group d={d} />}</Page>;
+  return <Page title={title} sub={store ? city(sub) : product ? "Bought against what the recipes used" : undefined} tags={d && !d.none ? <>{<Fixed t={"Set dates: " + dates(d)} />}{every}</> : every} right={back}>{!d ? (q.err ? <Oops t={q.err} again={q.again} /> : <><Wait h={80} /><Wait h={420} /></>) : d.none ? <Card><None icon="clock" t="Not worked out yet" /></Card> : store ? <Store d={d} /> : product ? <Product d={d} /> : <Group d={d} />}</Page>;
 }

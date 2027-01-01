@@ -25,8 +25,8 @@ export function barName(by: By, b: string, p: View): string {
 /** A tap on a bar goes into it: the day, the week or the month becomes what is picked */
 export const openBar = (by: By, b: string) => { if (by === "day") set({ day: b }); else setPeriod(holding(by, b)); };
 
-/** What it is held against, by name: "Nov 2026", "Wed, Dec 23", "the 14 days before" */
-export const prevName = (p: View) => (p.k === "range" ? "the " + p.days + (p.days === 1 ? " day" : " days") + " before" : p.k === "week" && p.partial ? "the same days a week before" : p.k === "week" ? "the week before" : p.prev.label);
+/** What it is held against, by name: "Nov 2026", "Wed, Dec 23", "14 days before" */
+export const prevName = (p: View) => (p.k === "range" ? p.days + (p.days === 1 ? " day" : " days") + " before" : p.k === "week" && p.partial ? "the same days a week before" : p.k === "week" ? "the week before" : p.prev.label);
 /** Percent up or down from one sum to another */
 export const pctOf = (now: number | null | undefined, was: number | null | undefined) => (now == null || !was ? null : (Number(now) / Number(was) - 1) * 100);
 /** One over the other, in percent */
