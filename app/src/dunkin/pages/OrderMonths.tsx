@@ -8,6 +8,7 @@ import { Card, Seg } from "@/components/kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { cents, fmtD } from "@/dunkin/core";
+import { OFF } from "@/dunkin/pages/Months";
 import { clock } from "@/dunkin/pages/SoFar";
 
 export type GM = { allowed?: boolean; source?: string | null; kind?: string; read_at?: string | null; periods?: string[]; totals?: any[][]; rows?: any[][]; groups?: any[][] };
@@ -45,7 +46,8 @@ export function GroupMonths({ o, t }: { o: Ask; t: Ask }) {
   if (!o.d) return <Card title="How people order, month by month">{o.err ? <NotIn what="Oracle's order types by month couldn't be read just now." again={o.again} /> : <div role="status" aria-label="Loading" className="h-[300px] animate-pulse rounded-lg bg-fu-track-soft" />}</Card>;
   if (R.periods.length < 2 || !R.groups.length) return <Card title="How people order, month by month"><NotIn what="Oracle's order types by month for the whole group aren't on file yet." /></Card>;
   const P = R.periods, last = P[P.length - 1], now = can.includes(pick) ? pick : can[can.length - 1] || last, was = before(now), both = can.includes(now), names = P.map((p, i) => ((P.length - 1 - i) % 4 === 0 ? i : -1)).filter((i) => i >= 0), small = innerWidth < 640;
-  const foot = <>Oracle's monthly totals for all stores together (its Daily Operations report, one month at a time), on file from {monY(P[0])}; earlier months are not loaded.{o.d.read_at ? " Read " + clock(o.d.read_at) + "." : ""} Oracle counts checks a little differently from Crunchtime, so read these for direction. Shown, not judged.</>;
+  const inQ = P.filter((p) => OFF.includes(p));
+  const foot = <>Oracle's monthly totals for all stores together (its Daily Operations report, one month at a time), on file from {monY(P[0])}; earlier months are not loaded.{o.d.read_at ? " Read " + clock(o.d.read_at) + "." : ""} Oracle counts checks a little differently from Crunchtime, so read these for direction.{inQ.length ? " Oracle's totals for " + list(inQ.map(monY)) + " are in question (its sales run high against Crunchtime's): a share may still be right, but read " + (inQ.length === 1 ? "that month" : "those months") + " with care." : ""} Shown, not judged.</>;
   type PR = { k: string; l: string; sub?: boolean; a: number | null; b: number | null; ca: number | null; cb: number | null };
   const rowsO: PR[] = []; for (const n of R.groups) { rowsO.push({ k: n, l: n, a: R.share(was, n), b: R.share(now, n), ca: R.avg(was, n), cb: R.avg(now, n) }); if (n === "Delivery apps") rowsO.push(...R.types(n).map((x): PR => ({ k: x, l: x.replace(/^Delivery:\s*/, ""), sub: true, a: R.tShare(was, x), b: R.tShare(now, x), ca: R.tAvg(was, x), cb: R.tAvg(now, x) })).filter((x) => (x.a ?? 0) >= 0.05 || (x.b ?? 0) >= 0.05).sort((p, q) => (q.b ?? 0) - (p.b ?? 0))); }
   // how people paid: each way's share of the month's payments, the small ones folded into one line

@@ -21,7 +21,7 @@ const TABS = [{ k: "table", l: "Table" }, { k: "days", l: "Over time" }, { k: "c
 export function Stores() {
   useS(); const sub = S.sub; if (H.by[sub]) return <StoreView id={sub} />;
   const cur = sub === "compare" || sub === "days" || sub === "years" || sub === "order" ? sub : "table";
-  return <Page title="Stores" sub={cur === "order" ? "How checks were rung: the whole group month by month, then store by store. Read from Oracle" : cur === "years" ? "Each month next to the same month a year before. Oracle's monthly totals first, then Crunchtime's days on file" : cur === "table" ? "Every store side by side, ending " + wd(S.day, "long") + ", " + mdY(S.day) : (cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked" : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day)) + ". Read from Crunchtime"} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "order" ? <OrderTab /> : cur === "years" ? <YearsTab /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <TableTab />}</Page>;
+  return <Page title="Stores" sub={cur === "order" ? "How checks were rung: the whole group month by month, then store by store. Read from Oracle" : cur === "years" ? "Each month next to the same month a year before. Crunchtime's figures wherever it holds both years; Oracle's monthly totals, marked, for the rest" : cur === "table" ? "Every store side by side, ending " + wd(S.day, "long") + ", " + mdY(S.day) : (cur === "days" ? "Every day on file, with " + wd(S.day, "long") + " " + mdY(S.day) + " marked" : "The 7 days ending " + wd(S.day, "long") + " " + mdY(S.day)) + ". Read from Crunchtime"} tabs={<SubTabs page="stores" cur={cur} tabs={TABS} />}>{cur === "order" ? <OrderTab /> : cur === "years" ? <YearsTab /> : cur === "compare" ? <Compare /> : cur === "days" ? <OverTime /> : <TableTab />}</Page>;
 }
 /** The table: the wide one first (more than sales and labor, 28 days and the month), or the day and week table that reads what is already loaded */
 function TableTab() {
@@ -31,7 +31,7 @@ function TableTab() {
 /** Years: Oracle's 24 whole months first (the seasonal question), or Crunchtime's days on file held against the same dates a year before */
 function YearsTab() {
   const [v, setV] = React.useState("Month by month");
-  return <><div className="flex flex-wrap items-center gap-x-3 gap-y-1"><Seg o={["Month by month", "Same dates"]} v={v} on={setV} /><span className="text-[14px] text-muted-foreground">{v === "Month by month" ? "Whole months from Oracle, two years" : "The days on file in Crunchtime, against the same dates a year before"}</span></div>{v === "Month by month" ? <MonthsView /> : <Years />}</>;
+  return <><div className="flex flex-wrap items-center gap-x-3 gap-y-1"><Seg o={["Month by month", "Same dates"]} v={v} on={setV} /><span className="text-[14px] text-muted-foreground">{v === "Month by month" ? "Whole months, two years. Crunchtime where it holds both" : "The days on file in Crunchtime, against the same dates a year before"}</span></div>{v === "Month by month" ? <MonthsView /> : <Years />}</>;
 }
 type HM = "Sales" | "Labor" | "Checks";
 /** The two weeks on file: a line for the stores in view, then every store against every day */
