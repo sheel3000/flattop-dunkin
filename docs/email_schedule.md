@@ -7,6 +7,12 @@ Every block of SQL on this page is marked **NOT APPLIED**. Nothing on this page 
 ## What is already in place
 
 - The two reports are drawn on the server by the `email-reports` function from `email_daily_data()` and `email_weekly_data()`.
+- "Yesterday at the counter" in the daily (written, NOT live yet): Oracle's closing read for the daily's own day, all stores together:
+  sales and checks, labor share, how orders came in, discounts given and the top sellers. The function asks `email_counter_data(p_day)`
+  after the daily's numbers and draws the block only when the database hands it over; without that function the daily is exactly as
+  before. Two steps are still needed, in this order: apply `supabase/migrations/20270101140000_email_counter.sql` (one read-only
+  function, service role only), then deploy `email-reports`. Its labor share is Oracle's and is never blended with Crunchtime's; the
+  block says so. A day whose closing read is not on file reads "Not in yet".
 - The switches: the master switch (`email_settings.sending_on`, off), each person's own switch (`email_prefs.reports`, off),
   and the Resend key (not set).
 - Nobody gets the same report twice: one "sent" row per person, kind and report date in `email_log` (a unique index holds

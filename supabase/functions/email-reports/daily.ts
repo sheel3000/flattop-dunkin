@@ -2,7 +2,9 @@
 // Real numbers only. A number that is not on file reads "Not in yet" with the reason, never a zero or a guess.
 // Every comparison says what it is compared with, and counts only stores with a number on both days.
 // Store totals only: nothing here is about one employee. No targets, so nothing is called good or bad.
-import { card, change, esc, FOOT, has, holiday, hrs, int, isDay, list, long, type Mail, md, missing, moved, note, NOT_IN, num, p1, page, para, pct, place, plainText, rows, s_, share, short, small, T, td, tiles, usd, usd2, weekday, year } from "./look.ts";
+// "Yesterday at the counter" is Oracle's closing read for the same day (email_counter_data), all stores together: it is drawn only
+// when the database hands it over, and its labor share is never blended with Crunchtime's.
+import { addDays, card, change, esc, FOOT, has, holiday, hrs, int, isDay, list, long, type Mail, md, missing, moved, note, NOT_IN, num, p1, page, para, pct, place, plainText, rows, s_, share, short, small, T, td, tiles, usd, usd2, weekday, year } from "./look.ts";
 
 /** The donut note, word for word as on the Donuts page */
 export const GAP_NOTE = "The gap is what was thrown out, given away, or rung up under another button (a combo or an offer). It is the most that could have been wasted, not what was.";
@@ -93,17 +95,44 @@ export function dailyEmail(d: D): Mail {
       : rows([{ h: "Pieces" }, { h: "Delivered", w: 78 }, { h: "Rung up", w: 70 }, { h: "Gap", w: 96 }], [["<b style=\"font-weight:600\">Donuts</b>", int(N.donuts_delivered), int(N.donuts_rung), gap(N.donuts_delivered, N.donuts_rung)], ["<b style=\"font-weight:600\">Munchkins</b>", int(N.munchkins_delivered), int(N.munchkins_rung), gap(N.munchkins_delivered, N.munchkins_rung)]]) +
         T(`<tr>${td(GAP_NOTE, "padding:10px 0 0")}</tr>`) + note("Counts these buttons: 1, 6 and 12 donuts, specialty donut, and Munchkins 1 to 50."));
 
+  // ---- the counter: Oracle's closing read for the same business day, all stores together. Only when the database hands it over
+  // (d.counter, from email_counter_data); a database without that function leaves this block out and the email is as before
+  const O = d.counter && typeof d.counter === "object" ? d.counter : null, oIn = !!O && O.closed === true && O.day === day;
+  const oTitle = isDay(d.today) && addDays(d.today, -1) === day ? "Yesterday at the counter" : "At the counter";
+  let counter = "";
+  if (O && !oIn) counter = card(oTitle, `Oracle's closing read for ${esc(short(day))}, all stores together.`, missing(`Oracle's closing read for ${esc(short(day))} is not on file yet, so nothing from the registers' own day is shown.`));
+  if (oIn) {
+    const oNet = num(O.net), oTx = num(O.checks), oCheck = oNet != null && oTx ? oNet / oTx : null, OL = O.labor ?? {}, gave = has(O.discounts) ? Math.abs(Number(O.discounts)) : null, before = oNet != null && gave != null ? oNet + gave : null;
+    // deno-lint-ignore no-explicit-any
+    const ty: any[] = (O.types ?? []).filter((x: any) => has(x.net) && Number(x.net) !== 0), tyNet = ty.reduce((t, x) => t + Number(x.net), 0), first = ty.slice(0, 6), rest = ty.slice(6);
+    const tyRows = first.map((x) => [`<b style="font-weight:600">${esc(String(x.name ?? "").replace(/:\s*/, ": "))}</b>`, usd(x.net), p1(share(x.net, tyNet)), int(x.checks)]);
+    if (rest.length) tyRows.push([`${s_(rest.length, "other way")} of ordering`, usd(rest.reduce((t, x) => t + Number(x.net), 0)), p1(share(rest.reduce((t, x) => t + Number(x.net), 0), tyNet)), int(rest.reduce((t, x) => t + (Number(x.checks) || 0), 0))]);
+    // deno-lint-ignore no-explicit-any
+    const best: any[] = (O.top ?? []).filter((x: any) => has(x.net));
+    const oTop = tiles([{ label: "Net sales", value: usd(oNet) }, { label: "Checks", value: int(oTx) }, { label: "Average check", value: usd2(oCheck) }]);
+    const oMore = tiles([{ label: "Labor share of sales", value: p1(OL.share), under: has(OL.pay) ? `${usd(OL.pay)} in pay` : "" }, { label: "Given away in discounts", value: usd(gave), under: share(gave, before) != null ? `${p1(share(gave, before))} of sales before discounts` : "" }]);
+    const said: string[] = [`From Oracle's closing read for the day${stamp(O.read_at) ? ", taken " + stamp(O.read_at) : ""}. All stores together: it is not split by store.`,
+      "Oracle keeps labor a little differently from Crunchtime, so this labor share and the one at the top of this email will not match to the dollar. Neither is changed to fit the other.",
+      "Discounts are the dollars given away at the register: meal deals, loyalty rewards and coupons."];
+    counter = card(oTitle, `The registers' own day for ${esc(short(day))}: sales and checks, labor, how orders came in, discounts and the top sellers.`,
+      oTop + oMore
+      + sub("How orders came in") + (tyRows.length ? rows([{ h: "Order type" }, { h: "Net sales", w: 84 }, { h: "Share", w: 56 }, { h: "Checks", w: 64 }], tyRows) : missing("Order types are not in this closing read."))
+      + sub("Top sellers") + (best.length ? rows([{ h: "Item" }, { h: "Sold", w: 64 }, { h: "Net sales", w: 84 }], best.map((x) => [`<b style="font-weight:600">${esc(x.name)}</b>${x.family ? small(esc(x.family)) : ""}`, int(x.qty), usd(x.net)])) : missing("What sold is not in this closing read."))
+      + note(said.join(" ")));
+  }
+
   // ---- what is and is not in
   const thru = (x: unknown) => (isDay(x) ? short(x) : NOT_IN);
   const src = rows([{ h: "Read for this email" }, { h: "On file through", w: 120 }], [
     ["Sales: Crunchtime day totals", thru(C.sales_to)], ["Transactions: Crunchtime checks", thru(C.tx_to)], ["Labor: Crunchtime clock-ins", thru(C.labor_to)],
     ["Items rung up: Crunchtime", thru(C.items_to)], [`Donut kitchen deliveries: Supplyit, ${s_(Number(C.kitchen_stores) || 0, "store")}`, thru(C.kitchen_to)],
+    ...(O ? [["The counter: Oracle's closing read", oIn ? thru(day) : NOT_IN]] : []),
   ]);
   const inNotes: string[] = [`${s_(Number(S.stores) || 0, "store")} of the ${int(d.stores_open)} open stores on Crunchtime's list had sales on ${esc(short(day))}.`];
   if (stamp(C.sales_read)) inNotes.push(`Those sales were last read ${stamp(C.sales_read)}.`);
-  inNotes.push("Not in this email: National DCP and the donut kitchen's bills (they are in the weekly email), anything from Oracle, stock counts and schedules. Nothing here is about one employee.");
+  inNotes.push(`Not in this email: National DCP and the donut kitchen's bills (they are in the weekly email), ${O ? "" : "anything from Oracle, "}stock counts and schedules. Nothing here is about one employee.`);
   const cover = card("What is and is not in", "", src + note(inNotes.join(" ")));
 
-  const html = page({ title, kind: "Daily report", when: short(day) + ", " + year(day), headline, sub: lead.join(" "), body: `<tr><td style="padding:8px 0 0">${numbers}</td></tr>` + movers + overtime + till + donuts + cover, foot: FOOT });
+  const html = page({ title, kind: "Daily report", when: short(day) + ", " + year(day), headline, sub: lead.join(" "), body: `<tr><td style="padding:8px 0 0">${numbers}</td></tr>` + counter + movers + overtime + till + donuts + cover, foot: FOOT });
   return { kind: "daily", report_date: day, ready: true, why: "", subject: `Dunkin' stores: daily report for ${long(day)}`, html, text: plainText(html) };
 }

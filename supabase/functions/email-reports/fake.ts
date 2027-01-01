@@ -23,6 +23,14 @@ export function dailyData(o: { prev?: boolean; labor?: boolean; tx?: boolean; do
     coverage: { sales_read: "2031-03-06T11:00:00+00:00", sales_to: "2031-03-05", labor_to: labor ? "2031-03-05" : null, tx_to: tx ? "2031-03-05" : null, items_to: "2031-03-05", kitchen_to: "2031-03-05", kitchen_stores: 3, kitchen_invoice_to: "2031-03-01", dcp_invoice_to: "2031-03-04", dcp_stores: 4, dcp_items_stores: 1, dcp_items_to: "2031-02-28" },
   };
 }
+/** Oracle's closing read for the daily's day, as email_counter_data answers. open: the day's closing read is not on file */
+// deno-lint-ignore no-explicit-any
+export function counterData(o: { open?: boolean; day?: string } = {}): any {
+  const day = o.day ?? "2031-03-05"; if (o.open) return { day, closed: false };
+  return { day, closed: true, read_at: "2031-03-06T07:10:00+00:00", net: 8100, checks: 900, discounts: 450, labor: { hours: 205, overtime: 6, pay: 1701, share: 21 },
+    types: [{ name: "Drive Thru", net: 4050, checks: 450 }, { name: "Mobile DT", net: 1620, checks: 170 }, { name: "Eat In", net: 1215, checks: 140 }, { name: "Delivery:Sample App", net: 405, checks: 20 }, { name: "Mobile Walk In", net: 405, checks: 50 }, { name: "Kiosk Eat In", net: 243, checks: 30 }, { name: "Curbside", net: 81, checks: 20 }, { name: "Online Order", net: 81, checks: 20 }],
+    top: [{ name: "Sample Donut", family: "Donuts", net: 700, qty: 420 }, { name: "Sample Iced Coffee", family: "Iced Coffee", net: 610, qty: 180 }, { name: "Sample Sandwich", family: "Sandwiches AM", net: 540, qty: 100 }] };
+}
 const add = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 // deno-lint-ignore no-explicit-any
 export function weeklyData(o: { beforeDays?: number; curDays?: number; txDays?: number; over?: boolean; foodDays?: number; foodPct?: number; kitchen?: boolean } = {}): any {
@@ -49,7 +57,7 @@ export const KEY = "made-up-key-not-a-real-one";
 // deno-lint-ignore no-explicit-any
 export type Row = Record<string, any>;
 export type Sent = { url: string; key: string; idem: string | null; to: string[]; subject: string; from: string; html: string; text: string };
-export type Opt = { key?: string; sending?: boolean; noTables?: boolean; refuse?: boolean; refuseFor?: string; daily?: Row; weekly?: Row };
+export type Opt = { key?: string; sending?: boolean; noTables?: boolean; refuse?: boolean; refuseFor?: string; daily?: Row; weekly?: Row; /** what email_counter_data answers; "none" = the database doesn't have that function yet */ counter?: Row | "none" };
 export type World = { t: Record<string, Row[]>; tokens: Record<string, string>; sent: Sent[]; rpc: { fn: string; args: Row }[]; opt: Opt; clock: number; ids: number };
 
 /** Owner a, members b and c, d who signed up and was never added, and e who was removed but left a switch on */
@@ -96,7 +104,7 @@ export function client(w: World): Svc {
       admin: { getUserById: (id) => Promise.resolve(ADDR[id] ? { data: { user: { id, email: ADDR[id] } }, error: null } : { data: { user: null }, error: { message: "User not found", status: 404 } }) },
     },
     from: table,
-    rpc: (fn, args = {}) => { w.rpc.push({ fn, args }); if (w.opt.noTables) return Promise.resolve({ data: null, error: { message: "function not found", code: "PGRST202" } }); return Promise.resolve({ data: fn === "email_daily_data" ? (w.opt.daily ?? dailyData()) : fn === "email_weekly_data" ? (w.opt.weekly ?? weeklyData()) : null, error: null }); },
+    rpc: (fn, args = {}) => { w.rpc.push({ fn, args }); if (w.opt.noTables) return Promise.resolve({ data: null, error: { message: "function not found", code: "PGRST202" } }); if (fn === "email_counter_data") return Promise.resolve(w.opt.counter === "none" ? { data: null, error: { message: "function not found", code: "PGRST202" } } : { data: w.opt.counter ?? counterData({ day: String(args.p_day ?? "2031-03-05") }), error: null }); return Promise.resolve({ data: fn === "email_daily_data" ? (w.opt.daily ?? dailyData()) : fn === "email_weekly_data" ? (w.opt.weekly ?? weeklyData()) : null, error: null }); },
   };
 }
 /** Stands in for Resend. Nothing goes on the network: it only writes down what it was asked to send */

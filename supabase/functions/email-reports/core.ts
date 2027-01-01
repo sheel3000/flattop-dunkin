@@ -103,6 +103,11 @@ async function act(req: Request, { svc, key, send = fetch, now = () => new Date(
     const date = isDay(b.date) ? b.date : null;
     const r = kind === "daily" ? await svc.rpc("email_daily_data", date ? { p_day: date } : {}) : await svc.rpc("email_weekly_data", date ? { p_end: date } : {});
     if (r.error || !r.data) throw notSetUp(r.error) ? new Fail("Email reports aren't set up in the database yet.", 503, "not_set_up") : new Fail("The report's numbers couldn't be read. Try again in a minute.", 500);
+    // The daily also carries Oracle's closing read for the same day ("Yesterday at the counter"). It is an extra: a database that
+    // doesn't have the function yet, or a read that fails, leaves that block out and the rest of the email is unchanged.
+    if (kind === "daily" && r.data.on_file && isDay(r.data.day)) {
+      try { const c = await svc.rpc("email_counter_data", { p_day: r.data.day }); if (!c.error && c.data && typeof c.data === "object") r.data = { ...r.data, counter: c.data }; } catch { /* left out */ }
+    }
     return kind === "daily" ? dailyEmail(r.data) : weeklyEmail(r.data);
   };
   /** One email to one address through Resend. Throws with the reason, never with the address */

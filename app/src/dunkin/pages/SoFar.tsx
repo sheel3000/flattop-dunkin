@@ -5,7 +5,7 @@ import { Card, Seg } from "@/components/kit";
 import { k } from "@/lib/format";
 import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
-import { H, S, addD, cents, chg, count, hrs, ids, md, mdY, money, num, scopeLabel, set, stretch, useAsk, useS, wd, where } from "@/dunkin/core";
+import { H, S, addD, cents, chg, count, go, hrs, ids, md, mdY, money, num, scopeLabel, set, stretch, useAsk, useS, wd, where } from "@/dunkin/core";
 import { None, NotLoaded, Note, Only, Oops, Ranked, SortTable, Stats, Wait, type TC } from "@/dunkin/parts";
 
 type Live = { day: string | null; read_at: string | null; net: number | null; checks: number | null; by_store?: { code: string; name: string; city: string | null; state: string | null; net: number; checks: number; avg: number | null }[] };
@@ -143,7 +143,7 @@ export function SoFarPage() {
   return <>
     {!d ? <Oops t={err} again={again} /> : has ? <Stats items={[["Net sales so far", money(net), wd(d.day!, "long") + ", " + md(d.day!)], ["Checks", num(tx)], ["Average check", tx ? cents(net / tx) : "Not in"], ["Stores with sales", rows.length + " of " + on.size]]} /> : <Card><None t="Oracle hasn't been read yet today." /></Card>}
     {has ? <Note>Each part of this page is one reading of the registers (Oracle MICROS), with its time shown. It is not a running count: it stays as it is until the next read. Sales by store were read at {clock(d!.read_at)}.</Note> : null}
-    {S.day ? <Note>Two cards follow the day picked at the top, {wd(S.day)}, {mdY(S.day)}: <Jump to="by-store">Sales by store</Jump> and <Jump to="kitchen">Time on the kitchen screen</Jump>. The rest of this page only has today's reading.</Note> : null}
+    {S.day ? <Note>Two cards follow the day picked at the top, {wd(S.day)}, {mdY(S.day)}: <Jump to="by-store">Sales by store</Jump> and <Jump to="kitchen">Time on the kitchen screen</Jump>. The rest of this page only has today's reading. A finished day has the same cards on <button type="button" onClick={() => go("today", "counter")} className="font-medium text-foreground underline decoration-fu-line-strong underline-offset-4 hover:decoration-foreground">The counter</button>.</Note> : null}
     {has ? <><AllOnly /><DailyOps /><Paid /><Sold /></> : null}
     <ByStore live={d} rows={rows} />
     <SpeedTable />

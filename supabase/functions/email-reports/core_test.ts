@@ -2,7 +2,7 @@
 // Every action and every refusal of email-reports, against a fake database and a fake mail service. Nobody here is real:
 // the people, the addresses, the stores, the numbers and the key are made up, and nothing leaves this file. No email is sent.
 import { handle, NO_KEY, ORIGIN, RESEND, scrub } from "./core.ts";
-import { A, ADDR, B, C, client, D, dailyData, GONE, KEY, post, type Row, weeklyData, world, type World } from "./fake.ts";
+import { A, ADDR, B, C, client, counterData, D, dailyData, GONE, KEY, post, type Row, weeklyData, world, type World } from "./fake.ts";
 import { dailyEmail, GAP_NOTE } from "./daily.ts";
 import { weeklyEmail } from "./weekly.ts";
 import { APP, NOT_IN } from "./look.ts";
@@ -74,7 +74,8 @@ Deno.test("preview works with no key, sends nothing, and is drawn on the server"
   const d = await call(w, "token-b", { action: "preview", kind: "daily" }), k = await call(w, "token-b", { action: "preview", kind: "weekly", date: "2031-03-02" });
   eq(d.status, 200, "daily"); eq(d.body.report_date, "2031-03-05", "the day"); eq(d.body.subject, "Dunkin' stores: daily report for Wednesday, March 5", "the subject names the day"); yes(d.body.html.includes("Wednesday, March 5: $8,000 in net sales at 4 stores."), "the first line names the day");
   eq(k.status, 200, "weekly"); eq(k.body.report_date, "2031-03-02", "the Sunday that ends the week"); eq(k.body.subject, "Dunkin' stores: weekly report for February 24 to March 2", "weekly subject");
-  eq(w.rpc, [{ fn: "email_daily_data", args: {} }, { fn: "email_weekly_data", args: { p_end: "2031-03-02" } }], "the two reads, with the date asked for");
+  eq(w.rpc, [{ fn: "email_daily_data", args: {} }, { fn: "email_counter_data", args: { p_day: "2031-03-05" } }, { fn: "email_weekly_data", args: { p_end: "2031-03-02" } }], "the reads, with the date asked for: the daily, Oracle's closing read for the daily's own day, the weekly");
+  yes(d.body.html.includes("Yesterday at the counter"), "the daily carries the counter block when the database hands it over");
   eq(w.sent.length, 0, "nothing sent"); eq(w.t.email_log.length, 0, "nothing logged"); yes(!holdsAddress(d.body) && !holdsAddress(k.body), "no address in a preview");
 });
 Deno.test("preview refuses a kind or a date it cannot read", async () => {
@@ -201,6 +202,25 @@ Deno.test("the daily email: what is missing reads Not in yet, never a zero", () 
   yes(m.html.split(NOT_IN).length > 6, "Not in yet, many times"); yes(!/\$0\b|>0\.0%<|>0<\/div>/.test(m.html), "no zero stands in for a missing number");
   for (const t of ["Clock-ins for this day are not on file", "Transactions for this day are not on file", "No store has a deposit entered", "No day in the last two weeks has both"]) yes(m.html.includes(t), "says why: " + t);
   yes(!m.html.includes(GAP_NOTE), "no donut note without donut numbers");
+});
+Deno.test("the daily email: yesterday at the counter, from Oracle's closing read for the same day", () => {
+  const m = dailyEmail({ ...dailyData(), counter: counterData() }); clean(m.html);
+  for (const t of ["Yesterday at the counter", "$8,100", ">900<", "$9.00", "21.0%", "$1,701 in pay", "Given away in discounts", "$450", "5.3% of sales before discounts", "How orders came in", "Drive Thru", "50.0%", "Delivery: Sample App", "2 other ways of ordering", "Top sellers", "Sample Donut", "The counter: Oracle's closing read"]) yes(m.html.includes(t), "has " + t);
+  yes(m.text.includes("Oracle keeps labor a little differently from Crunchtime, so this labor share and the one at the top of this email will not match to the dollar. Neither is changed to fit the other."), "the two labor numbers are said to be kept differently, never blended");
+  yes(m.html.includes("20.0%") && m.html.includes("21.0%"), "Crunchtime's labor share and Oracle's are both there, each as it is");
+  yes(!m.html.includes("anything from Oracle"), "the last block no longer says nothing is from Oracle");
+  yes(m.html.indexOf("Yesterday at the counter") < m.html.indexOf("Stores furthest from"), "it sits right under the day's big numbers");
+});
+Deno.test("the daily email: the counter block says Not in yet when the closing read is missing, and is left out when the database cannot give it", () => {
+  const open = dailyEmail({ ...dailyData(), counter: counterData({ open: true }) }); clean(open.html);
+  yes(open.html.includes("Yesterday at the counter") && open.text.includes("Oracle's closing read for Wed, Mar 5 is not on file yet"), "says it is not in, with the day"); yes(!open.html.includes("$8,100") && !open.html.includes("Top sellers"), "no number from a read that isn't there");
+  const other = dailyEmail({ ...dailyData(), counter: counterData({ day: "2031-03-04" }) }); yes(other.text.includes("is not on file yet") && !other.html.includes("$8,100"), "a closing read for another day is not shown as this day's");
+  const none = dailyEmail(dailyData()); clean(none.html); yes(!/at the counter/i.test(none.html) && none.html.includes("anything from Oracle"), "without it the email is as it was");
+  const late = dailyEmail({ ...dailyData(), today: "2031-03-08", counter: counterData() }); yes(late.html.includes("At the counter") && !late.html.includes("Yesterday at the counter"), "it is only called yesterday when the day is yesterday");
+});
+Deno.test("the counter block is an extra: a database without its function still sends the daily as before", async () => {
+  const w = world({ counter: "none" }), d = await call(w, "token-b", { action: "preview", kind: "daily" });
+  eq(d.status, 200, "the preview still works"); yes(!/at the counter/i.test(d.body.html) && d.body.html.includes("Wednesday, March 5: $8,000 in net sales at 4 stores."), "the daily without the block");
 });
 Deno.test("the weekly email: two whole weeks side by side, by store", () => {
   const m = weeklyEmail(weeklyData()); clean(m.html);
