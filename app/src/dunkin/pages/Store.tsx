@@ -9,6 +9,7 @@ import { Card, Empty, Insight, Legend, Page, Pager, See, Seg, Tag, Tile, Tiles, 
 import { k } from "@/lib/format";
 import { H, S, addD, cents, go, hasOt, hrs, md, mdY, money, num, otOnly, otWhy, range, scoped, set, useAsk, useS, wd, where } from "@/dunkin/core";
 import { Meter, Move, None, Oops, Wait } from "@/dunkin/parts";
+import { StoreDonutOrders } from "@/dunkin/pages/DonutOrders";
 import { LaborTime } from "@/dunkin/LaborTime";
 import { StoreReviews } from "@/dunkin/reviews/parts";
 import { LookRow } from "@/dunkin/pages/Home";
@@ -97,6 +98,8 @@ export function Store() {
       {!latest ? <None icon="calendar" t="Only for the latest days on file" s="Pick the latest day to see it." /> : !dn.d ? (dn.err ? <Later s="It didn't load." /> : <Pulse />) : dz ? <>
         <div className="mb-4 grid gap-x-8 gap-y-3 sm:grid-cols-2"><Meter l="Donuts" t={dz.donut_pct == null ? "Not in yet" : Math.round(dz.donut_pct) + "%"} v={dz.donut_pct || 0} max={100} mark={dn.d.donut_middle ?? undefined} markL={dn.d.donut_middle != null ? "middle store " + Math.round(dn.d.donut_middle) + "%" : undefined} /><Meter l="Munchkins" t={dz.munchkin_pct == null ? "Not in yet" : Math.round(dz.munchkin_pct) + "%"} v={dz.munchkin_pct || 0} max={100} mark={dn.d.munchkin_middle ?? undefined} markL={dn.d.munchkin_middle != null ? "middle store " + Math.round(dn.d.munchkin_middle) + "%" : undefined} /></div>
         <Tiles n={2}><Tile l="Donuts not rung up" v={dz.donuts_left == null ? "Not in yet" : num(dz.donuts_left)} d={dz.donuts_delivered != null ? "of " + num(dz.donuts_delivered) : null} /><Tile l="At the kitchen's price" v={dz.donut_left_cost == null ? "Not in yet" : money((dz.donut_left_cost || 0) + (dz.munchkin_left_cost || 0))} d="with Munchkins" /></Tiles></> : <None t="Not on the donut kitchen's sign-in" s="So there is nothing to compare." />}</Part>
+
+    <StoreDonutOrders code={id} ok={!!mq.d || !!mq.err} />
 
     <Part t="Vendor prices that stepped" sub={pw ? md(pw.from) + " to " + md(pw.to) : undefined} tags={<Tag>Estimate</Tag>} to={{ l: "Prices", run: () => go("prices") }} info={["From this store's bills" + (pw ? ", " + span(pw.from, pw.to) : "") + ", against its own earlier price.", ["A step", "A price 1% or more away from this store's own earlier price on every delivery since."], ["Dollars a month", "An estimate: the step times what the store bought in the latest 28 days. They hold only if the price and the volume hold."]]}>
       {!sq.d ? (sq.err ? <Later s="Prices didn't load." /> : <Pulse />) : ps && (ps.rises.length || ps.falls.length) ? <>
