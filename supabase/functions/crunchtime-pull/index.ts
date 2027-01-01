@@ -98,17 +98,19 @@ Deno.serve(async (req: Request) => {
 
   // One-off reads that go through the same gate and queue. left: 0 always, so the queue never sends one twice by itself.
   if (what === "recipes") {   // the recipe list from a page on, kept as one new row of raw_pulls in the shape crunchtime-try keeps. People's names are left out
+    // extra: more of the question, such as "includeDetails=true". check: true keeps the answer as ct_recipes_check, which recipes_refresh does not read
+    const extra = /^[A-Za-z]{2,40}=[A-Za-z0-9]{1,20}(&[A-Za-z]{2,40}=[A-Za-z0-9]{1,20}){0,3}$/.test(String(body.extra ?? "")) ? "&" + body.extra : "", label = body.check === true ? "ct_recipes_check" : "ct_recipes"; let parts = 0;
     const first = Math.min(Math.max(Math.floor(Number(body.page) || 1), 1), 500), most = Math.min(Math.max(Math.floor(Number(body.pages) || 40), 1), 40), t0 = Date.now(), sets: any[] = []; let status = 0, more = false, rows = 0;
     const person = /user|employee|email|phone|ssn|birth|firstname|lastname|address1|contact|buyer|driver|signature|by$/i;
     const slim = (v: any): any => Array.isArray(v) ? v.map(slim) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).filter((k) => !person.test(k) && v[k] !== null).map((k) => [k, slim(v[k])])) : v;
     for (let p = first; p < first + most && Date.now() - t0 < 100000; p++) {
       if (p > first) await new Promise((ok) => setTimeout(ok, 1050));
-      const r = await get(`/recipe/v2/getRecipesEnhancedByPage?activeFlag=true&pageSize=100&pageNumber=${p}`); status = r.status; if (status !== 200) break;
-      const L = rowsOf(r.j); rows += L.length; if (L.length) sets.push({ page: p, rows: slim(L), label: "recipes", store: null }); more = !!r.j?.hasNext; if (!more) break;
+      const r = await get(`/recipe/v2/getRecipesEnhancedByPage?activeFlag=true${extra}&pageSize=100&pageNumber=${p}`); status = r.status; if (status !== 200) break;
+      const L = rowsOf(r.j); rows += L.length; parts += L.filter((x: any) => x?.recipeEnhancedComponentDetails?.length).length; if (L.length) sets.push({ page: p, rows: slim(L), label: "recipes", store: null }); more = !!r.j?.hasNext; if (!more) break;
     }
     const done = status === 200 || (status === 404 && sets.length > 0);
-    if (sets.length) await db("raw_pulls", { site: "crunchtime", what: "ct_recipes", body: { sets } }, "return=minimal");
-    return Response.json({ ok: true, what, asked: calls, got: sets.length, empty: 0, failed: done ? 0 : 1, left: 0, limited, stopped: limited ? "Crunchtime asked for fewer requests" : null, calls, statuses, said, rows, first_page: first, last_page: first + sets.length - 1, more: more || !done });
+    if (sets.length) await db("raw_pulls", { site: "crunchtime", what: label, body: { sets } }, "return=minimal");
+    return Response.json({ ok: true, what, asked: calls, got: sets.length, empty: 0, failed: done ? 0 : 1, left: 0, limited, stopped: limited ? "Crunchtime asked for fewer requests" : null, calls, statuses, said, rows, with_parts: parts, extra, kept_as: label, first_page: first, last_page: first + sets.length - 1, more: more || !done });
   }
   if (what === "check_fields") {   // one page of one store's checks: the names and kinds of the fields, and how checks and items point to each other. No values but short codes of how an order was placed
     const code = String(body.store ?? ""), D1 = new Date(String(body.day) + "T00:00:00Z"); if (!/^\d{4,8}$/.test(code) || Number.isNaN(D1.getTime())) return Response.json({ ok: false, why: "store and day are needed" });
