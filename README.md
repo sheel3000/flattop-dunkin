@@ -113,3 +113,20 @@ Queued for the end, in this order: speed of service over time, the insights pass
 - Branch `schedule` merged. Migration `20261231203000_schedules.sql` is applied: table `schedules` and `dunkin_schedule_get / _list / _save`.
 - The app now writes one thing: a store's week, through `dunkin_schedule_save` into `schedules` (an upsert of that store and week, nothing else). Everything else is still read-only.
 - Names typed on a schedule stay in the database and the browser: they are never sent to a model, logged, or put in the repo.
+
+## Dec 31, 9:25 PM: all nine jobs were stopped at once and restarted fresh
+
+Between 8:57 and 9:08 PM every background job was stopped (logged as a stop from the owner's side; not intended). Nothing saved was lost: the database, the pushed branches and each job's folder were intact, and no program was left running. Stopped jobs cannot be resumed, so nine fresh ones were started at 9:20 PM, each briefed on what was already done and told to commit, push and send a note at every milestone.
+
+Who owns what now (one reader per vendor sign-in; nobody else calls that site):
+- Builder and only deployer: /home/claude/flattop-dunkin-app, branch `views6`. First job: check and deploy the Schedule page (merged, never deployed), then the other pages as they are merged, then a Years view from `dunkin_years`.
+- Settings and people: /home/claude/fd-people, branch `people` (roles and `admin-users` are in; the page is half built).
+- Emailed reports: /home/claude/fd-email, branch `email` (only a drafted migration so far).
+- Donut gap: /home/claude/fd-gap, branch `gap` (`dunkin_sellthrough2` is applied; findings not yet reported).
+- Crunchtime code, sales and mix detail load, `dunkin_years`, order lines: /home/claude/fd-history, branch `history`.
+- Crunchtime labor and hours load: /home/claude/fd-ctloader2 (no code, no commits).
+- `site-look` code and ALL Oracle reading: /home/claude/fd-sites, branch `sites` (v15 deployed; branch was never pushed before the stop).
+- Supplyit month loads: /tmp/real/dunkin/suploader/ (only reader of Supplyit).
+- National DCP month loads for store 306321: /tmp/real/dunkin/dcploader/ (only reader of National DCP; that sign-in cannot be renewed by us).
+
+Limits: Crunchtime at most four requests in flight in total (two per job), everyone drops to one on a 429. Oracle one request at a time. No timers anywhere.
