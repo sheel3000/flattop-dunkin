@@ -323,7 +323,7 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 
 - **Stores > Years > Same dates** (`Years.tsx`, `dunkin_years('months')` and its new fields): a line of sales per store per day by month from Crunchtime's days on file, with the year before beside it where there is one. Months that are not whole are marked "Not whole" in the table and named under the chart with their days on file; a month with no days is named too. Each month's row also shows its sales a store a day. The three reads (`months`, `stores`, `heat`) now go one after another.
 - **The daily email** carries "Yesterday at the counter" (Oracle's closing read for the report's own day): `email_counter_data` was applied through the approval card and `email-reports` is at version 3 with verify_jwt on, its five files byte-equal to this repo. A day with no closed read gets no block and its email is byte-for-byte what version 2 drew. Sending is off, nobody is switched on, and nothing was sent. Not proven: the live function called by a signed-in member (no sign-in was available to the job that rolled it out); it was proven by running the same bytes on the real answers for Dec 31 and Dec 30.
-- Overtime by store and job is not built: Oracle's months by store hold order types and payments (November 2026, part of the stores) and the adjustments (December 2026) so far.
+- Overtime by store and job is not built: Oracle's hours by job are not usable (see the nightly Oracle read, below in this file).
 
 ## Jan 1, 2027, 9:45 AM Central: voids by store, and Oracle's 2025 months confirmed (branch `sites`)
 
@@ -337,6 +337,7 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - It was run once by hand for Dec 31, 2026 and agrees with Crunchtime and with the closing read of the night before.
 - Oracle's hours by job are about twice Crunchtime's: jobs with no hourly pay are left clocked in all day there, and those hours never reach Crunchtime. Today > The counter now shows the day's hours, overtime, labor cost and labor share from Crunchtime, with one line on Oracle's number, and no list of jobs; Today so far shows no hours.
 - Waste: Oracle has none recorded by any store for December 2026, so there is no waste page to build from it.
+- Order types by store are complete for November and December 2026 (every store that traded; each store-month equals its net and checks, and the stores add up to the group). Delivery's store table and Stores' "How people order" columns filled in by themselves and now stand on December. A new month is not read by the nightly run: it is about 105 requests, added by hand with `orc_night_add` once the month is over.
 
 - Later the same day, so that the app's calls stay light (each explained at the top of its migration):
   - `dunkin_food` reads two small tables, `ct_food_month` and `ct_count_totals`, filled by `food_month_refresh(month)`. Before, it read every bill line on each call.

@@ -88,8 +88,10 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
   only where a split by store is wanted; the group's mix by month comes from the all-stores answer below.
 - On file by store: adjustments (voids, manager voids, returns, cancels, error corrects) for December 2026, every store that traded: 107
   requests, about 9 seconds each, 10 or so in a look. Checked against Crunchtime's voids for the month: within 1% for the group, most
-  stores to the dollar. Oracle gives voids and returns as minus dollars, cancels and error corrects as plus dollars. Order types and
-  tenders by store are on file for part of the stores only.
+  stores to the dollar. Oracle gives voids and returns as minus dollars, cancels and error corrects as plus dollars. Order types by
+  store are on file for November and December 2026, every store that traded, and each store-month equals that store's net and checks
+  from the Order Channel report (tenders by store for part of the stores only). Read through `orc_night_add`, seven stores a look and
+  five in the first look after a sign-in, which is the slow one.
 
 ### Daily Operations, all stores together for a month : the group's order types and tenders, LOADED (24 months)
 
