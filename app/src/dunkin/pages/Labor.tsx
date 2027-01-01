@@ -7,6 +7,7 @@ import { Move, None, Stats, StoreTable } from "@/dunkin/parts";
 import { Tags, WeekRows } from "@/dunkin/parts2";
 import { HourHeat, hoursOf } from "@/dunkin/heat";
 import { LaborTime } from "@/dunkin/LaborTime";
+import { ClockTag } from "@/dunkin/clock";
 
 const TABS = [{ k: "week", l: "This week" }, { k: "overtime", l: "Overtime" }, { k: "hours", l: "Busy hours" }];
 const scopeSub = () => (S.scope.type === "all" ? "" : scopeLabel() + ". ");
@@ -28,7 +29,7 @@ function Overtime() {
   return <>
     <div className="flex flex-wrap items-center gap-2"><Seg o={["This week", "Last week"]} v={wk} on={setWk} />{only ? <Tags><Tag>{only}</Tag><Info t="overtime on file" className="-my-1" b={[why]} /></Tags> : null}</div>
     <Stats items={[["Overtime hours", hrs(w.ot), span || "No clock-ins on file", run(I, (a) => a.ot)], ["Stores with overtime", w.ot == null ? "Not in" : L.length + " of " + w.laborStores], ["Share of all hours", w.ot != null && w.hours ? ((100 * w.ot) / w.hours).toFixed(1) + "%" : "Not in"], ["The week before", b && b.ot != null ? hrs(b.ot) : "Not in", b && b.ot != null ? "same days" : "not on file"]]} />
-    <Card title="Overtime by store" sub="Hours each day, most first" info={["Overtime hours for each store on each day, " + (span || "no days on file") + ". A darker box is more hours; an empty box is none. Tap a store to open it.", ["Hours, not pay", "Crunchtime gives overtime in hours for each store and day. Overtime pay isn't split out from labor dollars, so it isn't shown."], "Shown, not judged. No names are kept."]}>{L.length ? <WeekRows cols={days.map((d) => wd(d))} fmt={hrs} rows={L.map((x) => ({ k: x.s.code, name: x.s.short, sub: where(x.s), t: hrs(x.t) + " h", v: x.by.map((q) => q.v), run: () => set({ peek: x.s.code }) }))} /> : <None t="No overtime hours on file for these days" />}</Card>
+    <Card title="Overtime by store" sub="Hours each day, most first" info={["Overtime hours for each store on each day, " + (span || "no days on file") + ". A darker box is more hours; an empty box is none. Tap a store to open it.", ["Hours, not pay", "Crunchtime gives overtime in hours for each store and day. Overtime pay isn't split out from labor dollars, so it isn't shown."], "Shown, not judged. No names are kept."]}>{L.length ? <WeekRows cols={days.map((d) => wd(d))} fmt={hrs} rows={L.map((x) => ({ k: x.s.code, name: x.s.short, sub: where(x.s) + (H.adjusted.has(x.s.code) ? ". Clock left out" : ""), t: hrs(x.t) + " h", v: x.by.map((q) => q.v), run: () => set({ peek: x.s.code }) }))} /> : <None t="No overtime hours on file for these days" />}</Card>
     <Card title="Overtime hours by day" sub="Tap a bar to pick that day" info={["Every day on file, the last 14. The darker bar is the day picked, " + wd(S.day) + " " + mdY(S.day) + "."]}>{ds.length ? <Columns height={innerWidth < 640 ? 190 : 220} name="Overtime hours" fmt={(v) => num(v) + " h"} sel={ds.indexOf(S.day)} onSel={(i) => { if (ds[i]) set({ day: ds[i] }); }} data={ds.map((d) => ({ l: wd(d).slice(0, 2), l2: String(Number(d.slice(8))), t: wd(d) + ", " + md(d), v: agg(I, d).ot || 0, f: hrs(agg(I, d).ot) + " h" }))} /> : <None t="No clock-ins on file" />}</Card>
   </>;
 }
@@ -43,5 +44,5 @@ function BusyHours() {
 }
 export function Labor() {
   useS(); const cur = S.sub === "overtime" || S.sub === "hours" ? S.sub : "week", mon = monday(S.day);
-  return <Page title="Labor" info={MINE} sub={scopeSub() + (cur === "week" ? "Week of " + md(mon) + ", through " + wd(S.day) + ", " + md(S.day) : cur === "hours" ? "7 days ending " + wd(S.day) + ", " + md(S.day) : "Overtime, week of " + md(mon) + " or the one before")} tabs={<SubTabs page="labor" cur={cur} tabs={TABS} />}>{!Object.keys(H.labor).length ? <Card><None t="No clock-ins are on file yet" /></Card> : cur === "overtime" ? <Overtime /> : cur === "hours" ? <BusyHours /> : <Week />}</Page>;
+  return <Page title="Labor" info={MINE} tags={cur === "hours" ? undefined : <ClockTag />} sub={scopeSub() + (cur === "week" ? "Week of " + md(mon) + ", through " + wd(S.day) + ", " + md(S.day) : cur === "hours" ? "7 days ending " + wd(S.day) + ", " + md(S.day) : "Overtime, week of " + md(mon) + " or the one before")} tabs={<SubTabs page="labor" cur={cur} tabs={TABS} />}>{!Object.keys(H.labor).length ? <Card><None t="No clock-ins are on file yet" /></Card> : cur === "overtime" ? <Overtime /> : cur === "hours" ? <BusyHours /> : <Week />}</Page>;
 }

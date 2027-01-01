@@ -2,7 +2,7 @@
 // taken out of a store's labor. The labor tables are never touched. Everything here is pure, so app/test/questions.test.ts can check it.
 
 export type QState = "open" | "asked" | "answered";
-export type Q = { id: number; kind: string; stores: string[]; question: string; why: string | null; /** what is on file right now, in one sentence */ number: string | null; usd: number | null; who: string | null; state: QState; answer: string | null; /** hours a week that belong to other stores */ hours: number | null; hours_kind: HoursKind | null; away: boolean; added: string; asked: string | null; answered: string | null; /** who typed the answer */ by: string; updated: string; /** newest first: when, who, what, the answer it had before */ log: [string, string, string, string | null][] };
+export type Q = { id: number; kind: string; stores: string[]; question: string; why: string | null; /** what is on file right now, in one sentence */ number: string | null; usd: number | null; who: string | null; state: QState; answer: string | null; /** hours a week that belong to other stores */ hours: number | null; hours_kind: HoursKind | null; /** the payroll question: what was said, store by store. Anything but "paid" keeps the clock out of labor */ paid?: Record<string, "paid" | "not_paid"> | null; clock?: boolean; away: boolean; added: string; asked: string | null; answered: string | null; /** who typed the answer */ by: string; updated: string; /** newest first: when, who, what, the answer it had before */ log: [string, string, string, string | null][] };
 export type HoursKind = "manager" | "trainer" | "shared" | "other";
 /** Labor on file for a store, a day, over the days the labor finding counts. over: dollars a day over stores with the same visits, when it is listed */
 export type OnFile = { days: number; cost: number; hours: number; net: number; over: number | null };
@@ -23,6 +23,16 @@ export function lent(code: string, rows: Q[], f: OnFile | undefined): Lent | nul
   const last = L.slice().sort((a, b) => (b.answered || "").localeCompare(a.answered || ""))[0], told = L.reduce((t, q) => t + q.hours!, 0), hours = Math.min(told, f.hours * 7), pay = f.cost / f.hours, day = (hours / 7) * pay, after = f.cost - day, over = f.over;
   return { hours, kinds: [...new Set(L.map((q) => q.hours_kind!))], when: last.answered || "", by: last.by, pay, day, cost: f.cost, after, pct: f.net > 0 ? (100 * f.cost) / f.net : null, pctAfter: f.net > 0 ? (100 * after) / f.net : null, over, left: over == null ? null : Math.max(0, over - day), all: over != null && day >= over };
 }
+
+// ---- the payroll question: paid or not, store by store
+export type PaidPick = "Don't know" | "Paid" | "Not paid";
+const AUTO = /^(Not paid|Paid) at .+$/;
+/** The words kept as the answer when only the choices were made. An earlier one of these is dropped, so it can't contradict a new choice */
+export function paidAnswer(typed: string, pick: Record<string, PaidPick>, name: (code: string) => string): { answer: string; paid: Record<string, "paid" | "not_paid"> } {
+  const E = Object.entries(pick).filter(([, v]) => v !== "Don't know"), text = AUTO.test(typed.trim()) ? "" : typed.trim();
+  return { answer: text || E.map(([c, v]) => v + " at " + name(c)).join(". "), paid: Object.fromEntries(E.map(([c, v]) => [c, v === "Paid" ? "paid" as const : "not_paid" as const])) };
+}
+export const typedOnly = (t: string) => (AUTO.test(t.trim()) ? "" : t);
 
 // ---- the list as plain text, to paste into a message or read out on a call
 export function plain(rows: Q[], name: (code: string) => string, day: string): string {

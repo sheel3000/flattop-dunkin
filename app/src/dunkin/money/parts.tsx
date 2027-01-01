@@ -26,7 +26,7 @@ export function sub(r: IRow, a: Assume): string {
   switch (r.kind) {
     case "visits": return "Visits down " + Math.abs(x.pct) + "% on a year before, " + r.n + " stores";
     case "broke": return (x.codes || []).slice(0, 2).map(nm).join(" and ") + ((x.codes || []).length > 2 ? " and more" : "");
-    case "labor": return "Over in all four tests, smallest gap used";
+    case "labor": return x.clock && (x.clock.stores || []).some((s: any) => s.paid !== "paid") ? k(x.clock.file_usd) + " on file, before leaving out manager clocks" : "Over in all four tests, smallest gap used";
     case "opened": return "Within " + a.near_miles + " straight-line miles. Moved, not gone";
     case "hour": return x.start ? x.start + " of them ring under $" + a.low_hour + ". Start there" : "Sales against the cost of staying open";
     case "fees": return "A fuel surcharge was added on top";
