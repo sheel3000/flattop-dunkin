@@ -68,7 +68,7 @@ export const isEmail = (s: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
 export const address = () => location.host + (location.pathname === "/" ? "" : location.pathname);
 
 export function personCreate(f: { email: string; pw: string; role: Role }): Promise<boolean> {
-  const email = f.email.trim();
+  const email = f.email.trim().toLowerCase(); // as it is stored
   if (!isEmail(email)) { say({ ok: false, t: "Enter the person's email address." }); return Promise.resolve(false); }
   if (f.pw.length < 10) { say({ ok: false, t: "The temporary password needs at least 10 characters." }); return Promise.resolve(false); }
   return api("create", { email, password: f.pw, role: f.role }).then(() => {
