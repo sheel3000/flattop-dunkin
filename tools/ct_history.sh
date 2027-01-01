@@ -1,4 +1,8 @@
 #!/bin/bash
+# RETIRED Jan 1, 2027. The Crunchtime functions now ask for the word in the vault, which nobody knows, so this script opens nothing.
+# Load by hand through the database's own queue instead, for example:  select public.ct_load('sales', '2026-07-31', '2026-07-01');
+# and watch it with:  select public.ct_night_status();   See docs/crunchtime_load.md. Kept only for its history.
+#
 # Loads Crunchtime history into the dunkin database, gently: one request to Crunchtime at a time, over a second apart.
 # It can be stopped at any moment (Ctrl-C) and started again with the same line: it carries on where it stopped.
 #
@@ -31,9 +35,10 @@
 #   CT_LANE=a tools/ct_history.sh sales 2025-07-01 2026-03-31   and   CT_LANE=b tools/ct_history.sh sales 2026-12-16 2026-04-01
 # A second copy with the same feed and lane is refused. Keep to the number of copies the owner has agreed (two a job, Jan 1, 2027).
 set -u
+echo "Retired: use select public.ct_load(...) in the database. See docs/crunchtime_load.md." >&2; exit 5
 WHAT="${1:-}"; A="${2:-}"; B="${3:-}"; MINUTES="${4:-0}"
 URL="${CT_URL:-https://aivtwfnbawtiprbtsgma.supabase.co/functions/v1/crunchtime-pull}"
-GATE="${CT_GATE:-ct-test-8f3a1c7e52d94b06}"   # the same one-off word the function has in this repo; not a credential
+GATE="${CT_GATE:-}"
 PROGRESS="${CT_PROGRESS:-$HOME/.flattop-dunkin-history.tsv}"
 EXTRA="${CT_EXTRA:-}"                          # more JSON fields, for example: "closed":true   or   "stores":["123456"]
 CHUNK=0                                        # days after the first in one request: 0 = a day at a time

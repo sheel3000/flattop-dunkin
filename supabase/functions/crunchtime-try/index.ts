@@ -6,7 +6,17 @@
 // Only our own stores: store codes that are not in ct_locations are dropped, and feeds that are kept by store (orders, receipts,
 // sales, checks, time clock, stock, forecasts) are refused unless the address asks for one store with locationCode={L}: without a
 // store those feeds answer for every store on the Crunchtime site, most of them not ours. The vendor price feed is refused.
-const KEY = "ct-test-8f3a1c7e52d94b06";   // a one-off word while this is being tried, not a credential
+// The gate. The caller shows a word in the header x-night-gate; the database says whether it is the right one (night_gate_ok,
+// service only). The word lives in the vault: it is not in this file and is never compared here. Anything but a plain "true"
+// from the database, an error included, means no.
+async function gateOk(req: Request): Promise<boolean> {
+  const w = req.headers.get("x-night-gate") ?? ""; if (w.length < 40 || w.length > 200) return false;
+  try {
+    const key = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim(), url = (Deno.env.get("SUPABASE_URL") ?? "").trim();
+    const r = await fetch(url + "/rest/v1/rpc/night_gate_ok", { method: "POST", headers: { apikey: key, authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ p_word: w }), signal: AbortSignal.timeout(10000) });
+    return r.ok && (await r.json()) === true;
+  } catch { return false; }
+}
 const HOST = "https://webservices.net-chef.com";
 const env = (k: string) => (Deno.env.get(k) ?? "").trim();
 const PERSON = /user|employee|email|phone|ssn|birth|firstname|lastname|address1|contact|buyer|driver|signature|by$/i;
@@ -16,7 +26,7 @@ function rowsOf(j: any): any[] { if (Array.isArray(j)) return j; if (j && typeof
 function shape(v: any, d = 0): any { if (v === null) return "null"; if (Array.isArray(v)) return v.length ? [shape(v[0], d + 1)] : "[]"; if (typeof v === "object") { if (d >= 4) return "{...}"; const o: any = {}; for (const k of Object.keys(v).slice(0, 160)) o[k] = shape(v[k], d + 1); return o; } return typeof v; }
 function slim(v: any): any { if (Array.isArray(v)) return v.map(slim); if (v && typeof v === "object") { const o: any = {}; for (const k of Object.keys(v)) if (!PERSON.test(k) && v[k] !== null) o[k] = slim(v[k]); return o; } return v; }
 Deno.serve(async (req: Request) => {
-  if (req.headers.get("x-test") !== KEY) return new Response("no", { status: 401 });
+  if (!(await gateOk(req))) return new Response("no", { status: 401 });
   try {
     const headers = { authenticationtoken: env("CRUNCHTIME_TOKEN"), sitename: env("CRUNCHTIME_SITE"), userid: env("CRUNCHTIME_USER"), password: env("CRUNCHTIME_PASSWORD"), accept: "application/json" };
     const body = await req.json().catch(() => ({})) as any, keep = /^[a-z_]{3,30}$/.test(String(body.keep ?? "")) ? String(body.keep) : "";

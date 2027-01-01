@@ -331,8 +331,8 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
   - `ct_days_on_file()` says which days count as on file, one way for `dunkin_years` ("whole", "last_month") and `dunkin_food` ("days"): at least 80% of the month's busiest day's stores have sales, or the load's notes say nearly every store was asked and answered (Christmas).
   - AFTER A LOAD OF BILLS OR COUNTS BY HAND: `select public.food_month_refresh(date '2026-12-01');` for each month touched, and `select public.prices_refresh();`. Sales need nothing.
 - THE WEEKLY STOCK "COUNTS" ARE NOT SHELF COUNTS. They are Crunchtime's own book quantities: every line is marked "by exception", the same stores' stock value climbs in a straight line month after month, and paper goods rise by exactly what was delivered. So `dunkin_food` (fourth version) gives "used" as null with a "used_note", and food cost is what was bought. `ct_counts` and `ct_count_totals` are kept as they are. `dunkin_extra('counts')` still shows those values as stock and needs the same caution.
-- The gate: a word made inside the database sits in the vault (`night_gate`) and `night_gate_ok(p_word)` says whether a word is the right one. Nothing uses them yet: the three functions still have the one-off gate word while the history loads run.
-- The nightly read is WRITTEN AND NOT ON: `supabase/nightly/` (its SQL, the three functions with the new gate, the switch) and the section "The nightly read" in `docs/crunchtime_load.md`. No timer exists.
+- The gate: a word made inside the database sits in the vault (`night_gate`) and `night_gate_ok(p_word)` says whether a word is the right one. In use since the switch-over (last section).
+- The nightly read: see the last section and "The nightly read" in `docs/crunchtime_load.md`.
 
 ## Jan 1, 2027, 4:40 PM (UTC): food cost is what was bought; Crunchtime's book stock; how far back the donut kitchen's orders are whole (branch `views8`, seventh deploy)
 
@@ -357,3 +357,12 @@ Home reads `dunkin_worth` first (sales, labor and cash: nothing from the bills, 
 - A point with nothing on either side of it in a dashed or thin line now gets a dot (`Trend`), so a lone month is not invisible.
 - For the coordinator: the by-store table can only move a month to Crunchtime when `dunkin_years('heat')` holds both years of it; today it reaches back 18 months.
 - `app/test/home.draw.ts` answers a store's Crunchtime months from `dunkin_years_months_<store>.json` and, with `SAY=1`, prints what each store page says under "Month by month". Figures are kept out of this file.
+
+## Jan 1, 2027, 3:15 PM (UTC): the morning read of Crunchtime is on (branch `history`)
+
+- **On by itself from Jan 2, 2027.** 6:00 AM Central: yesterday's sales, labor and hours for every open store, and the month's bills with their lines (last month's too in a month's first week). 7:00 AM: whatever yesterday still lacks, then sales and labor of the two days before once more. Two pg_cron timers (`ct-night-six`, `ct-night-seven`) at both UTC hours; `ct_nightly` checks the Chicago clock. How it works, the stop rules, loads by hand (`ct_load`) and how to switch it off: "The nightly read" in `docs/crunchtime_load.md`.
+- Migrations: `night_read`, `dunkin_ct_status`, `night_timers`. `crunchtime-pull` v8, `crunchtime-more` v5 and `crunchtime-try` v3 ask the vault's word and nothing else about them changed (deployed source byte-equal to this repo, verify_jwt off as before). `tools/ct_history.sh` is retired: it opens nothing now.
+- Reviewed before it was applied; five weak spots fixed (listed in the doc). Both passes were run by hand for Dec 31, 2026: every store answered on every feed, no row lost, hours add up to sales in every store, never more than two calls at once, the food and price tables worked out again.
+- **For the Data page**: `dunkin_ct_status()` (members only) gives the last passes, their state (good, partly, stopped, running), what is missing by feed, whether the timers are on, whether this morning's read is late, and how yesterday stands. Shape in the doc. No page reads it yet.
+- **Can be retired** (still deployed, nothing deleted): `oracle-look` (replaced by `site-look`), `crunchtime-test` (field names, first day only), `crunchtime-gl` (one run, filled `ct_gl`; would be needed again only for new accounts), `crunchtime-try` (no caller can reach it: `night_call` does not list it). The first three still open with the old one-off word, which is in this repo, so they are better gone.
+- Open: the store list is not part of the morning read, so a store that opens or closes is not noticed; items, mix detail and stock are not read either.
