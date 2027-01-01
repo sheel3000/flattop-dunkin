@@ -3,6 +3,10 @@
 # unfinished task first), so the order can be changed while it runs. Stops at the first sign of trouble. Nothing is written on Oracle.
 #   {"t":"days","dates":[...]}                       one all-stores answer per business day (Speed of Service, quick service, main part)
 #   {"t":"quarters","date":"YYYY-MM-DD","locs":[..]} one answer per store for that day (Service Performance, quick service, hour part)
+#   {"t":"parts","date":"A..B","span":"star","type":2,"only":[..],"locs":[..],"keep":"orc_parts_YYYY_MM"} a whole month per store (Daily Operations parts)
+#   {"t":"ranges","name":..,"report":2,"only":[..],"dates":["A..B",..],"keep":..} all stores together for each range, one answer per part
+#   {"t":"offers","dates":[...]}                     discounts by offer, all stores together, one answer per business day
+#   {"t":"look","name":..,"body":{..}}               a one-off look; "not_before" (UTC) on any task makes it wait until then
 import json, subprocess, sys, time, datetime, os
 HERE = os.path.dirname(os.path.abspath(__file__)); CALL = os.path.join(HERE, '..', '..', 'call.sh')
 P = lambda n: os.path.join(HERE, n)
@@ -38,12 +42,18 @@ def next_look(done, qdone, size, ldone={}):
                 ask = todo[:size.get('offers', 5)]
                 return 'offers', ask, {"mode": "explore", "site": "oracle", "save": True, "keep": "orc_offers", "urls": [BASE + "30"], "values": ["reports/generate"], "settle": 20000,
                                        "ask_again": {"dates": ask, "only": ["DiscountsReport_MainRpt"], "type": 1, "system": "", "pause": 2500, "margin": 1.2}}
+        if task.get('t') == 'ranges':                                      # all stores together for a whole month (a range of up to 31 days), one answer per part
+            rd = load('rdone.json', {}); todo = [d for d in task['dates'] if task['name'] + ' ' + d not in rd]
+            if todo:
+                ask = todo[:task.get('per') or size.get('ranges', 1)]
+                return 'ranges', [task['name'] + ' ' + d for d in ask], {"mode": "explore", "site": "oracle", "save": True, "keep": task['keep'], "urls": [BASE + str(task['report'])], "values": ["reports/generate"], "settle": 3000,
+                                       "ask_again": {"dates": ask, "only": task['only'], "type": 2, "system": "", "span": "star", "partial": True, "pause": 2500, "margin": 1.2, "max": 12}}
         if task.get('t') == 'parts':
             todo = [l for l in task['locs'] if task['name'] + ' ' + l not in pdone]
             if todo:
                 ask = todo[:size.get('parts', 8)]
                 return 'parts', [task['name'] + ' ' + l for l in ask], {"mode": "explore", "site": "oracle", "save": True, "keep": task['keep'], "urls": [BASE + str(task['report'])], "values": ["reports/generate"], "settle": 3000,
-                                     "ask_again": {"dates": [task['date']], "only": task['only'], "type": 3, "system": task['system'], "locations": ask, "each_location": True, "partial": True, "pause": 1500, "margin": 1.2, "max": 12}}
+                                     "ask_again": dict({"dates": [task['date']], "only": task['only'], "type": task.get('type', 3), "system": task.get('system', ''), "locations": ask, "each_location": True, "partial": True, "pause": 1500, "margin": 1.2, "max": 12}, **({"span": task['span']} if task.get('span') else {}))}
         if task.get('t') == 'days':
             todo = [d for d in task['dates'] if d not in done]
             if todo:
@@ -74,6 +84,8 @@ def main():
             if age < 960: log('waiting %d s for the old session to end' % (960 - age)); time.sleep(960 - age)
             if not relogin(): log('STOP: could not sign in again'); return 2
             fresh = True; time.sleep(4)
+            kind, ask, body = next_look(done, qdone, size, ldone)      # the queue may have changed during the wait: choose again
+            if not kind: log('queue finished'); return 0
         t0 = time.time(); j = call(body, 'look.json'); took = round(time.time() - t0)
         if j.get('error'):
             fails += 1; log('look answered an error:', str(j.get('error'))[:120], '(%ds)' % took)
@@ -109,6 +121,10 @@ def main():
             od = load('odone.json', {})
             for d in got: od[d] = now
             json.dump(od, open(P('odone.json'), 'w'))
+        elif kind == 'ranges':
+            rd = load('rdone.json', {}); tname = ask[0].split(' ')[0]
+            for d in got: rd[tname + ' ' + d] = now
+            json.dump(rd, open(P('rdone.json'), 'w'))
         elif kind == 'parts':
             pd = load('pdone.json', {}); tname = ask[0].rsplit(' ', 1)[0]
             for d in got: pd[tname + ' ' + d.split(' ')[-1]] = now
@@ -129,5 +145,6 @@ def main():
         cap = 8 if kind == 'days' else 24
         size[kind] = min(cap, len(ask) + (1 if kind == 'days' else 3)) if (len(got) == len(ask) and took < 100) else max(3, len(got) or 3)
         if kind == 'parts' and got: size[kind] = max(3, min(cap, len(got) + (2 if took < 95 else 0)))
+        if kind == 'ranges': size[kind] = max(1, min(4, len(got) + (1 if took < 80 else 0)))
         time.sleep(6)
 sys.exit(main())
