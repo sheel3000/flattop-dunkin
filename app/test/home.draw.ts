@@ -104,6 +104,8 @@ async function run(look: Look) {
   await o.ctx.close();
   o = await open(look, "#/home/worth"); await o.has(/worth a look|Worth a look/); await o.has("Vendor prices stepped up"); await sleep(600); t = await o.shot("03-worth");
   if (!FOOD_ALL && allFood(o.asked).length) problems.push("worth " + look.name + ": asked for all-store food while it is switched off: " + allFood(o.asked).join(", "));
+  // vendor prices are asked a part at a time, as the Prices page asks: never the heavy "all", and in this order
+  { const pa = o.asked.filter((a) => a.startsWith("dunkin_prices")); if (pa.includes("dunkin_prices:all") || pa.join(",") !== "dunkin_prices:steps,dunkin_prices:basket,dunkin_prices:lists") problems.push("worth " + look.name + ": vendor prices were not asked as steps, basket, lists: " + pa.join(", ")); }
   if (o.most() > 1) problems.push("worth " + look.name + ": " + o.most() + " reads at once: " + o.asked.join(", ")); want(t, "worth " + look.name, [/Most dollars|most dollars|a week across the rows|Nothing over/]); await o.ctx.close();
   o = await open(look, "#/home/ranks"); await o.has("Every store, ranked"); await sleep(800); t = await o.shot("04-ranks"); want(t, "ranks " + look.name, ["Every store, ranked", "Middle store"]);
   for (const b of ["Labor share", "Overtime hours", "Food bought"]) { await o.page.getByRole("button", { name: b, exact: true }).first().click(); await sleep(b === "Food bought" ? 900 : 250); const rt = await o.shot("05-ranks-" + b.toLowerCase().replace(/ /g, "-")); if (b === "Food bought" && !FOOD_ALL) want(rt, "food rank " + look.name, [PREP]); }

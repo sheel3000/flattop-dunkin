@@ -55,12 +55,16 @@ export function useWorth(o: { months?: boolean; stores?: boolean; prices?: boole
   const om = FOOD_ALL && !!o.months, os = FOOD_ALL && !!o.stores;
   const fm = useAsk<Food>("dunkin_food", om && s1 ? { p_what: "months", p_store: null } : null), s2 = s1 && (!om || settled(fm));
   const fs = useAsk<Food>("dunkin_food", os && s2 ? { p_what: "stores", p_store: null } : null), s3 = s2 && (!os || settled(fs));
-  // vendor prices have one source, the Prices page's own function, so Home and that page can never show two numbers for one thing
-  const pr = useAsk<Prices>("dunkin_prices", o.prices && s3 ? { p_what: "all", p_vendor: null, p_store: null, p_item: null } : null);
+  // vendor prices have one source, the Prices page's own function, so Home and that page can never show two numbers for one thing.
+  // Asked a part at a time, exactly as the Prices page asks (so an answer read on one page is not read again on the other): the steps, then the basket, then the price lists. Never "all", which is the heavy form
+  const pa = (what: string) => ({ p_what: what, p_vendor: null, p_store: null, p_item: null }), op = !!o.prices && s3;
+  const p1 = useAsk<Prices>("dunkin_prices", op ? pa("steps") : null), t1 = settled(p1), p2 = useAsk<Prices>("dunkin_prices", op && t1 ? pa("basket") : null), t2 = settled(p2), p3 = useAsk<Prices>("dunkin_prices", op && t1 && t2 ? pa("lists") : null), t3 = settled(p3), pDone = t1 && t2 && t3;
+  const prAll: Prices | null = pDone && (p1.d || p2.d || p3.d) ? { allowed: true, window: p1.d?.window || p2.d?.window || p3.d?.window, steps: p1.d?.steps, basket: p2.d?.basket, lists: p3.d?.lists } : null;
+  const pr = { d: prAll, err: pDone && !prAll ? p1.err || p2.err || p3.err : "", again: () => { if (p1.err) p1.again(); if (p2.err) p2.again(); if (p3.err) p3.again(); } };
   if (fs.d) KEPT.stores = fs.d; if (pr.d) KEPT.prices = pr.d;
   const st = fs.d || KEPT.stores, base = fm.d || st, fd: Food | null = base ? { ...base, months: fm.d?.months, stores: st?.stores, store_months: st?.store_months } : null;
   /** every answer this screen asked for is in, or failed: the list can be drawn once and will not grow under a finger */
-  const ready = settled(w) && s1 && (!om || settled(fm)) && (!os || settled(fs)) && (!o.prices || settled(pr));
+  const ready = settled(w) && s1 && (!om || settled(fm)) && (!os || settled(fs)) && (!o.prices || pDone);
   return { w, dn, pr: { d: pr.d || KEPT.prices, err: pr.err, again: pr.again }, fd: { d: fd, err: fm.err || fs.err, again: () => { fm.again(); fs.again(); } }, latest, ready, asked: { stores: !!o.stores || !!KEPT.stores, prices: !!o.prices || !!KEPT.prices } };
 }
 /** One store's answers, one after another: the short list, donuts, then this store's own food cost and price steps (both small) */

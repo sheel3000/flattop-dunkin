@@ -1,0 +1,53 @@
+// National DCP, from the lines of its invoices: what one store was delivered each month, split into food, paper and other.
+// One store at a time (dunkin_dcp_spend with a store). Only the stores whose invoices have been read are on file; the card says which.
+// Dollars only: food cost as a share of sales is Home's job and is not worked out here.
+import * as React from "react";
+import { BLUE } from "@/components/charts";
+import { Card, Key, Tile } from "@/components/kit";
+import { soft } from "@/components/ui/chart-kit";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { H, fmtD, money, num, useAsk, useS } from "@/dunkin/core";
+import { None, Ranked } from "@/dunkin/parts";
+
+type PStore = { code: string; name: string | null; from: string | null; to: string | null; deliveries: number };
+type SMonth = { store: string; name: string | null; month: string; deliveries: number; food: number; paper: number; other: number; delivered: number; direct: number; credits: number; returns: number; charges: number; net: number };
+type SCat = { month: string; category: string | null; basket: string; lines: number; cases: number; total: number };
+type Spend = { store: string | null; baskets?: Record<string, string>; months?: SMonth[]; categories?: SCat[] };
+
+const PAPER = soft(BLUE, 0.55), OTHER = "var(--fu-allowed)";
+const short = (n?: string | null) => String(n || "").replace(/^\s*\d+\s*-\s*/, ""), sname = (s: { code: string; name?: string | null }) => (H.by[s.code] ? H.by[s.code].short : short(s.name) || s.code);
+const mY = (m: string) => fmtD(m.slice(0, 7) + "-01", { month: "long", year: "numeric" }), mS = (m: string) => fmtD(m.slice(0, 7) + "-01", { month: "short" });
+const share = (v: number, t: number) => (t > 0 ? ((100 * v) / t).toFixed(1) + "% of what was delivered" : "");
+/** "On file: 19 stores. 1201 S. Naper Blvd has July 2025 to December 2026. 18 stores have December 2026 only." */
+export function onFile(stores: PStore[]): string {
+  const G = new Map<string, PStore[]>(); for (const s of stores) { if (!s.from || !s.to) continue; const k = s.from.slice(0, 7) + "|" + s.to.slice(0, 7); G.set(k, (G.get(k) || []).concat([s])); }
+  const parts = [...G.entries()].sort((a, b) => a[1].length - b[1].length).map(([k, L]) => { const [a, z] = k.split("|"), span = a === z ? mY(a) + " only" : mY(a) + " to " + mY(z); return (L.length <= 2 ? L.map(sname).join(" and ") + (L.length === 1 ? " has " : " have ") : L.length + " stores have ") + span + "."; });
+  return "On file: " + (stores.length === 1 ? "1 store" : stores.length + " stores") + ". " + parts.join(" ");
+}
+let PICK = "";
+/** Three stacked shades for each month: food, paper, other. Tap a month for its numbers */
+function Months({ months, sel, on }: { months: SMonth[]; sel: string; on: (m: string) => void }) {
+  const top = Math.max(1, ...months.map((m) => m.delivered)), tight = months.length > 12;
+  return <div role="group" aria-label="Months" className="flex items-end gap-[3px] sm:gap-1.5">{months.map((m) => { const is = m.month === sel, h = (v: number) => Math.max(0, (v / top) * 100) + "%"; return <button key={m.month} type="button" aria-pressed={is} aria-label={mY(m.month) + ": " + money(m.delivered) + " delivered, " + money(m.food) + " food, " + money(m.paper) + " paper, " + money(m.other) + " other"} onClick={() => on(m.month)} className="flex min-w-0 flex-1 flex-col items-stretch gap-1 rounded-md pt-1 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="flex h-[170px] flex-col justify-end overflow-hidden rounded-[5px]" style={{ opacity: is ? 1 : 0.55 }}><i className="block" style={{ height: h(m.other), background: OTHER }} /><i className="block" style={{ height: h(m.paper), background: PAPER }} /><i className="block" style={{ height: h(m.food), background: BLUE }} /></span>
+      <span className={"block truncate text-center text-[12px] leading-tight " + (is ? "font-medium text-foreground" : "text-muted-foreground")}>{tight ? mS(m.month).slice(0, 1) : mS(m.month)}<span className="block text-[11px] font-normal text-fu-axis">{m.month.slice(5) === "01" || m === months[0] ? "'" + m.month.slice(2, 4) : "\u00a0"}</span></span></button>; })}</div>;
+}
+export function SpendSplit() {
+  useS(); const list = useAsk<{ stores?: PStore[] }>("dunkin_dcp_prices", { p_store: null, p_item: null, p_limit: 1 }), stores = (list.d?.stores || []).slice().sort((a, b) => b.deliveries - a.deliveries || sname(a).localeCompare(sname(b)));
+  const [pick, setPick0] = React.useState(PICK), cur = stores.find((s) => s.code === pick) || stores[0] || null, q = useAsk<Spend>("dunkin_dcp_spend", cur ? { p_store: cur.code } : null), [m0, setM] = React.useState("");
+  const title = "Food, paper and other by month";
+  if (!list.d) return <Card title={title}><div className="flex flex-col items-center gap-1.5 py-8 text-center"><p className="text-[15px] font-medium text-foreground">{list.err ? "Not in yet" : "Loading"}</p>{list.err ? <p className="max-w-[440px] text-[14px] leading-snug text-muted-foreground">This comes from the lines of National DCP's invoices. It shows here by itself once that reading answers.</p> : null}</div></Card>;
+  if (!cur) return <Card title={title}><None t="Not in yet. No National DCP invoices have been read line by line." /></Card>;
+  const months = (q.d?.months || []).slice().sort((a, b) => a.month.localeCompare(b.month)), m = months.find((x) => x.month === m0) || months[months.length - 1] || null, cats = m ? (q.d?.categories || []).filter((c) => c.month === m.month).sort((a, b) => b.total - a.total) : [], B = q.d?.baskets || {};
+  const also = m ? [m.direct ? money(m.direct) + " billed through National DCP and shipped by someone else" : "", m.charges ? money(m.charges) + " in charges" : "", m.credits ? money(m.credits) + " in credits" : "", m.returns ? money(m.returns) + " in returns" : ""].filter(Boolean) : [];
+  return <Card title={title} right={stores.length > 1 ? <Select value={cur.code} onValueChange={(v) => { PICK = v; setPick0(v); setM(""); }}><SelectTrigger aria-label="Store" className="min-w-0 max-w-full sm:max-w-[280px] [&>span]:block [&>span]:truncate"><SelectValue /></SelectTrigger><SelectContent align="end" className="max-h-[60vh]">{stores.map((s) => <SelectItem key={s.code} value={s.code}>{sname(s)}</SelectItem>)}</SelectContent></Select> : null}
+    sub={<>What National DCP delivered to {sname(cur)}, from the lines of its invoices, by ship date{months.length ? ", " + (months.length === 1 ? mY(months[0].month) : mY(months[0].month) + " to " + mY(months[months.length - 1].month)) : ""}. {onFile(stores)} Dollars only: nothing here is held against sales.</>}
+    info={["Paper is " + (B.paper || "cups and lids, boxes and trays, bags, paper and plastic, liners, register tape") + ".", "Other is " + (B.other || "janitorial, chemicals, signs, uniforms, equipment, retail merchandise, office supplies, service fees") + ".", "Food is everything else.", "Delivered is food plus paper plus other on delivery invoices, by the date they shipped. Credits, returns and charges are listed beside it and are not in the bars.", "Only the stores whose National DCP invoices were read line by line are here. Food cost for every store comes from Crunchtime's bills, on Home."]}>
+    {!q.d ? <p className="py-8 text-center text-[15px] text-muted-foreground">{q.err || "Loading"}</p> : !m ? <None t={"Not in yet. No invoice lines on file for " + sname(cur) + "."} /> : <>
+      {months.length > 1 ? <><Months months={months} sel={m.month} on={setM} /><div className="pt-2"><Key items={[[BLUE, "Food"], [PAPER, "Paper"], [OTHER, "Other"]]} /></div></> : null}
+      <h3 className="pt-4 text-[15px] font-medium text-foreground">{mY(m.month)}, {m.deliveries === 1 ? "1 delivery" : num(m.deliveries) + " deliveries"}</h3>
+      <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4"><Tile l="Food" v={money(m.food)} d={share(m.food, m.delivered)} /><Tile l="Paper" v={money(m.paper)} d={share(m.paper, m.delivered)} /><Tile l="Other" v={money(m.other)} d={share(m.other, m.delivered)} /><Tile l="Delivered" v={money(m.delivered)} d="food, paper and other" /></div>
+      {also.length ? <p className="pt-3 text-[14px] leading-snug text-muted-foreground">Also on {mY(m.month)}'s invoices: {also.join(", ")}. All together, {money(m.net)}.</p> : null}
+      {cats.length ? <><h3 className="pt-4 text-[15px] font-medium text-foreground">By category, {mY(m.month)}</h3><div className="pt-1"><Ranked wide first={8} word="categories" rows={cats.map((c) => ({ k: c.category || "Other", name: c.category || "Not named", sub: [c.basket ? c.basket.charAt(0).toUpperCase() + c.basket.slice(1) : "", num(c.cases) + (Number(c.cases) === 1 ? " case" : " cases"), num(c.lines) + (Number(c.lines) === 1 ? " line" : " lines")].filter(Boolean).join(", "), t: money(c.total), v: c.total }))} /></div></> : null}
+    </>}</Card>;
+}
