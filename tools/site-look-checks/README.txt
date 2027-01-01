@@ -14,3 +14,8 @@ site), 4 of 4 in cases_new_v18 different. Against version 15: 421 identical. cas
 backwards or not on the calendar is left out, and the page code is then the same as for a request with no usable date (no ask_again).
 The lines of the guard are the same in both files; the change is five places: the notes, the list of choices, two lines of the
 ask_again page code and the two lines that read the choice.
+Version 19 (NOT deployed; supabase/pending/site-look-19): the busy lock for Oracle. harness19.ts compares it with version 18 on every case
+file given and plays four scenes (a second request while one is in flight, a lock left behind, an error inside a look, the longest
+lock). Result Jan 1, 2027: 479 of 479 identical apart from the lock calls; 177 Oracle requests locked before and after; busy, database
+down or lock function missing: none of the 177 touches Oracle. Run: KERNEL_API_KEY=x SUPABASE_URL=http://db.local
+SUPABASE_SERVICE_ROLE_KEY=k deno run -A harness19.ts <v18> <v19> <cases.json> ...

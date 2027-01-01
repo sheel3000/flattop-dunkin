@@ -1,0 +1,11 @@
+-- NOT ON. Do not run until the owner has seen one night run by hand and said yes.
+-- One tick every 3 minutes in the two UTC hour bands that hold 6:00-7:59 AM Central all year (winter and summer time);
+-- orc_night_next itself only acts when the Central clock says 6 or 7, so the other band does nothing.
+-- The first tick of the morning makes the plan for the finished day before; the 7:00 pass puts a once-failed step back.
+--
+-- select cron.schedule('orc-night-plan', '0 11-13 * * *', $$ select case when extract(hour from now() at time zone 'America/Chicago') in (6, 7) then public.orc_night_plan() end $$);
+-- select cron.schedule('orc-night-tick', '1-59/3 11-13 * * *', $$ select public.night_call('oracle-night', '{}'::jsonb, 170000) $$);
+--   night_call (the Crunchtime job's, service only) reads the word inside the database and posts to this project's own function with
+--   the header x-night-gate set, so the timer never touches the word.
+--
+-- To switch it off again: select cron.unschedule('orc-night-tick'); select cron.unschedule('orc-night-plan');

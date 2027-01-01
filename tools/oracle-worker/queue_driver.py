@@ -23,6 +23,7 @@ def login_age():
     except Exception: return 1e9
 def relogin():
     j = call({"mode": "relogin", "site": "oracle"}, 'relogin.json'); a = j.get('after') or {}
+    if j.get('busy'): log('sign-in: Oracle is busy (someone else is reading)'); return 'busy'
     ok = a.get('status') == 'AUTHENTICATED' and a.get('flow_status') == 'SUCCESS' and not j.get('error')
     log('sign-in again:', j.get('started'), a.get('status'), a.get('flow_status'), 'ok' if ok else 'NOT OK')
     if ok: open(P('login_at.txt'), 'w').write(str(time.time()))
@@ -82,11 +83,14 @@ def main():
             # The session ends about 14.5 minutes after a real sign-in, and asking Kernel to sign in while it is still alive does
             # nothing. So no look starts after 11.7 minutes; the worker waits until the old session is surely over, then signs in.
             if age < 960: log('waiting %d s for the old session to end' % (960 - age)); time.sleep(960 - age)
-            if not relogin(): log('STOP: could not sign in again'); return 2
+            ok = relogin()
+            if ok == 'busy': time.sleep(30); continue
+            if not ok: log('STOP: could not sign in again'); return 2
             fresh = True; time.sleep(4)
             kind, ask, body = next_look(done, qdone, size, ldone)      # the queue may have changed during the wait: choose again
             if not kind: log('queue finished'); return 0
         t0 = time.time(); j = call(body, 'look.json'); took = round(time.time() - t0)
+        if j.get('busy'): log('Oracle is busy (someone else is reading): waiting'); time.sleep(30); continue
         if j.get('error'):
             fails += 1; log('look answered an error:', str(j.get('error'))[:120], '(%ds)' % took)
             if fails >= 2: log('STOP: two errors in a row'); return 3
