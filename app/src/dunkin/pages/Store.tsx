@@ -11,7 +11,7 @@ import { H, S, addD, cents, go, hrs, md, mdY, money, num, range, scoped, set, us
 import { None, Note, Wait } from "@/dunkin/parts";
 import { LookRow } from "@/dunkin/pages/Home";
 import { StoreOrder } from "@/dunkin/pages/Order";
-import { StoreMonths, type SM } from "@/dunkin/pages/Months";
+import { StoreMonths, type CM, type SM } from "@/dunkin/pages/Months";
 import { BOOK, LINE, checkChg, checkOf, compPct, foodAt, holIn, laborPct, laborPct7, looks, middle, monthName, otPremium, pc1, rankIn, signed, span, txChg, priceOf, useStoreWorth, voidPct, whySales, yearChg, type Look, type WStore } from "@/dunkin/worth";
 
 type Kitchen = { columns?: string[]; rows?: any[][]; from?: string | null; to?: string | null; under_seconds?: number };
@@ -27,7 +27,8 @@ export function Store() {
   // the kitchen screen last, after the store's own answers: one read at a time
   const kq = useAsk<Kitchen>("dunkin_orc_kitchen", s && day && settled ? { p_from: addD(day, -27), p_to: day, p_under: 300 } : null);
   // then Oracle's months for this store, then how people order: still one read at a time
-  const mq = useAsk<SM>("dunkin_orc_store_months", s && (kq.d || kq.err) ? { p_code: id } : null);
+  // the store's months: Crunchtime's first (the only ones shown as fact), then Oracle's to fill what Crunchtime does not hold in both years
+  const cmq = useAsk<CM>("dunkin_years", s && (kq.d || kq.err) ? { p_what: "months", p_store: id } : null), mq = useAsk<SM>("dunkin_orc_store_months", s && (cmq.d || cmq.err) ? { p_code: id } : null);
   if (!s) return <Page title="Store"><Card><Empty icon="store" t="That store isn't on file" /></Card></Page>;
   const list = scoped().some((x) => x.code === id) ? scoped() : H.stores, at = list.findIndex((x) => x.code === id), next = (n: number) => go("store", list[(at + n + list.length) % list.length].code);
   const title = <span className="flex items-center gap-2"><IconButton icon="arrow-left" label="Home" onClick={() => go("home")} className="mr-1 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{s.short}</span></span>, right = <><Button size="sm" variant="outline" onClick={() => go("stores", id)}>Day view</Button>{list.length > 1 ? <Pager at={at} of={list.length} what="store" on={next} /> : null}</>;
@@ -115,7 +116,7 @@ export function Store() {
         <Tile l="Days on file" v={num(Number(kr[ci("days")]) || 0)} d="of 28" /></Four>
         <Say>{READS[String(kr[ci("reading")] || "")] || ""} How long orders stay on the screens before someone clears them; it is only a service time where each order is cleared when it is handed out.</Say></> : <None t="Not in yet. No kitchen screen times on file for this store in these 4 weeks" />}</Part>
 
-    <StoreMonths id={id} q={mq} />
+    <StoreMonths id={id} q={mq} c={cmq} />
     <StoreOrder id={id} ok={!!mq.d || !!mq.err} />
     <Card><div className="flex flex-wrap items-center justify-between gap-3"><p className="min-w-0 flex-1 basis-[240px] text-[15px] leading-snug text-fu-body"><b className="font-medium text-foreground">Schedule.</b> Plan this store's week from its own sales and checks by hour.</p><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => go("schedule")}>Open Schedule</Button><Button size="sm" variant="ghost" onClick={() => go("stores", id)}>Day view, hours and items</Button></div></div></Card>
     <Note>Read from Crunchtime, the vendors' bills and Oracle. Store totals only: nothing here is about any one person. Only food cost has a target; every other number is this store against its own history or the middle store.</Note>
