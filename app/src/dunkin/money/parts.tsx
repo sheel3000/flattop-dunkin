@@ -52,9 +52,9 @@ export function StoreInsights({ code }: { code: string }) {
   </Card>;
 }
 /** The group's largest findings. For Home: <TopInsights n={4} /> */
-export function TopInsights({ n = 4 }: { n?: number }) {
+export function TopInsights({ n = 4, tag }: { n?: number; /** say that it doesn't follow the days picked */ tag?: boolean }) {
   const q = useAsk<IList>("dunkin_insights", { p_what: "list" }), d = q.d;
   if (!d) return q.err ? null : <Wait h={240} />;
-  return <Card title="Find money" info={["The largest findings for every store together, in dollars a year at the low end of each range.", "Cost to cut and lost sales are different money and are never added together."]} right={<See onClick={() => go("money")} label="See all findings">{"All " + d.rows.length}</See>}>{d.rows.length ? <div>{d.rows.slice(0, n).map((r) => <Row key={r.kind} r={r} s={sub(r, d.assume)} />)}</div> : <None t="Nothing worked out yet" />}</Card>;
+  return <Card title="Find money" tags={tag ? <Tag icon="calendar">A year, not the days picked</Tag> : undefined} info={["The largest findings for every store together, in dollars a year at the low end of each range.", "Cost to cut and lost sales are different money and are never added together."]} right={<See onClick={() => go("money")} label="See all findings">{"All " + d.rows.length}</See>}>{d.rows.length ? <div>{d.rows.slice(0, n).map((r) => <Row key={r.kind} r={r} s={sub(r, d.assume)} />)}</div> : <None t="Nothing worked out yet" />}</Card>;
 }
 export { Tag };

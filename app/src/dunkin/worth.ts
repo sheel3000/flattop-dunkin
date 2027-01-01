@@ -48,10 +48,10 @@ const settled = (q: { d: unknown; err: string }) => !!q.d || !!q.err;
  * ones are asked one at a time, each only after the one before it has answered, and only when the screen asks for them:
  * donuts, then the food cost months, then food cost by store, then vendor prices. Never all at once.
  */
-export function useWorth(o: { months?: boolean; stores?: boolean; prices?: boolean } = {}) {
-  const day = S.day, latest = !!day && day === H.LATEST;
+export function useWorth(o: { months?: boolean; stores?: boolean; prices?: boolean; /** a month or a range is picked: the 7-day list isn't asked for, and the bills don't wait for it */ off?: boolean } = {}) {
+  const day = o.off ? "" : S.day, latest = !!day && day === H.LATEST;
   const w = useAsk<Worth>("dunkin_worth", day ? { p_day: day } : null);
-  const dn = useAsk<DonutsMore>("dunkin_worth_more", latest && settled(w) ? { p_what: "donuts", p_day: null } : null), s1 = settled(w) && (!latest || settled(dn));
+  const dn = useAsk<DonutsMore>("dunkin_worth_more", latest && settled(w) ? { p_what: "donuts", p_day: null } : null), s1 = !!o.off || (settled(w) && (!latest || settled(dn)));
   const om = FOOD_ALL && !!o.months, os = FOOD_ALL && !!o.stores;
   const fm = useAsk<Food>("dunkin_food", om && s1 ? { p_what: "months", p_store: null } : null), s2 = s1 && (!om || settled(fm));
   const fs = useAsk<Food>("dunkin_food", os && s2 ? { p_what: "stores", p_store: null } : null), s3 = s2 && (!os || settled(fs));
@@ -164,7 +164,7 @@ const monthDays = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number
 
 // ---- one row of the list
 export type Look = {
-  id: string; kind: string; code: string | null; /** the store, or "All stores" */ where: string; title: string; /** the dollars, with what they are */ val: string; /** Estimate, Upper limit: said next to the dollars */ tag?: string;
+  id: string; kind: string; code: string | null; /** the store, or "All stores" */ where: string; title: string; /** what it is in a few words, where the kind's own words don't fit */ what?: string; /** the dollars, with what they are */ val: string; /** Estimate, Upper limit: said next to the dollars */ tag?: string;
   /** the numbers in one line */ line: string; /** how it was worked out, with its dates */ math: string[]; usdWeek: number; usd: number; /** where the page that explains it is */ to?: { page: string; sub?: string; l: string };
 };
 export const KINDS: Record<string, string> = { labor: "Labor", overtime: "Overtime", voids: "Voids", comps: "Comps", over_short: "Over or short", donuts: "Donuts", prices: "Prices", lists: "Price lists", food: "Food cost" };
