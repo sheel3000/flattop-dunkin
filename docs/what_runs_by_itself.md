@@ -15,6 +15,7 @@ at the Chicago clock itself, or does no harm the second time.
 | 5:08 | `supplyit-daily`, every minute to 5:59 | Supplyit: donut orders not invoiced yet, today's and the three days ahead, new invoices, and a few stores' standing orders. About 25 minutes. See "Supplyit" below | The saved Supplyit sign-in at Kernel |
 | 6:00 | `ct-night-six` (again 6:10, 6:20 if the first could not start) | Crunchtime: yesterday's sales, labor, items sold with sales by hour, the month's bills, then the store list. About 10 minutes | The gate word in the vault |
 | 6:00 | `orc-night-plan`, then `orc-night-tick` every minute from 6:01 to 7:59 | Oracle: yesterday's net, checks, discounts, kitchen times, counter, what sold, offers, voids | The saved Oracle sign-in at Kernel |
+| 6:38, 7:38, 8:38 | `visits` | What Oracle counts for each of Crunchtime's checks, by store, so visits can be held against a year ago. Under a second. See `visits_and_comps.md` | Nothing |
 | 7:00 | `ct-night-seven` (again 7:10, 7:20) | Crunchtime: whatever yesterday still lacks, stores whose items don't add up to sales, and sales and labor of the two days before once more. About 6 minutes | The same |
 | 7:00 | `orc-night-plan` | Puts an Oracle step that failed once back in line | The same |
 | 7:40 | `kept-answers` | Works out Find money and Delivered and rung up | Nothing |

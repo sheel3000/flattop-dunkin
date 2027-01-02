@@ -766,3 +766,11 @@ The live donut test watches these database functions: `donut_trim`, `donut_trim_
 - Database, additive: table `order_guide_kept`, `order_guide_moves(day)`, `order_guide_store(store, day, moves)`, `keep_order_guide()` (8 seconds, timer `kept-order-guide`, 8:14 AM Central), `dunkin_order_guide(store)` for members. Files `20270103010000` to `20270103012000`; the last one holds the store function as it is now.
 - Left out with the reason: new or for a season, going away, stopped or new at the store, and now and then (fewer than 4 of the last 8 trucks).
 - Check it: `cd app && npx tsx test/orderguide.test.ts`; pictures with `test/orderguide.draw.ts`.
+
+## Jan 2, 2027: visits counted a better way, and stores still settling (branch `visits`, database applied)
+
+- **Visits and the average check held against a year ago were wrong on every page.** Crunchtime's daily count of checks changed on February 22, 2026. Visits come from the view `sales_day` now. The rule, the proof and what is still open: `docs/visits_and_comps.md`. Read it before using checks or making a comp.
+- December 2026, same stores: visits -1.3% and average check +2.5%, not -3.9% and +5.3%. The year: -2.3% and +5.1%, not -4.6% and +7.7%.
+- **A store counts in a comp from 78 weeks after it opens** (`same_store_from()`). Until then it is shown apart as Still settling.
+- Functions were changed in place by migrations 20270103060000 to 065000. Anyone with an older copy of one of them must take the database's text first: applying an old copy brings the old numbers back.
+- Checks: `node app/test/settle.test.ts`, `app/test/visits.draw.ts`.

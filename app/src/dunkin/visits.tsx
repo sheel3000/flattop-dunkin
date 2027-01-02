@@ -10,14 +10,14 @@ export const VISITS: Why = ["Checks", "Oracle's count, without the ones it calls
 /** Behind the "i" of everything that holds stores against a year ago */
 export const SETTLED: Why = ["New stores", "A store counts from 78 weeks after it opened, so its opening weeks are never what it is held against. Until then it is still settling and shown apart. Stores already open when the numbers start, January 1, 2025, have no opening day on file, and count."];
 /** The short line where visits changed */
-export const Better = () => <Tag icon="info">Checks counted a better way since January 2, 2027</Tag>;
+export const Better = () => <Tag icon="info">Checks counted better since Jan 2, 2027</Tag>;
 
 /** The stores still settling over a stretch, each with its own change. Empty until it is in */
 export function useSettling(from?: string | null, to?: string | null, on = true) { const q = useAsk<SettleAns>("dunkin_settling", on ? { p_from: from || null, p_to: to || null } : null); return React.useMemo(() => (q.d?.stores || []).map(rowOf), [q.d]); }
 const full = (d: string) => fmtD(d, { month: "short", day: "numeric", year: "numeric" });
 export const SETTLING = "Still settling";
 /** One line for one store: when it opened, when it counts, and how it did against its own opening weeks */
-export const Settle = ({ r, onClick }: { r: SettleRow; onClick?: () => void }) => <Insight t={H.by[r.code]?.short || r.code} tag={SETTLING} sub={"Opened " + full(r.opened) + ". Counts from " + full(r.from)} v={r.sales == null ? "No year ago" : chg(r.sales)} vsub={r.sales == null ? "yet" : settleSay(r)} onClick={onClick} />;
+export const Settle = ({ r, onClick }: { r: SettleRow; onClick?: () => void }) => <Insight t={H.by[r.code]?.short || r.code} sub={"Opened " + full(r.opened) + ". Counts from " + full(r.from)} v={r.sales == null ? "No year ago" : chg(r.sales)} vsub={r.sales == null ? "yet" : settleSay(r)} onClick={onClick} />;
 /** The stores left out of the comps above, and how each one is doing */
 export function Settling({ from, to, label }: { from?: string | null; to?: string | null; /** the days it covers, in words */ label?: string }) {
   useS(); const L = useSettling(from, to).filter((r) => H.by[r.code] && (S.scope.type === "all" || H.by[r.code].state === S.scope.value)); if (!L.length) return null;

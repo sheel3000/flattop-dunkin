@@ -138,7 +138,7 @@ export function dailyEmail(d: D): Mail {
   // ---- what is and is not in
   const thru = (x: unknown) => (isDay(x) ? short(x) : NOT_IN);
   const src = rows([{ h: "Read for this email" }, { h: "On file through", w: 120 }], [
-    ["Sales: Crunchtime day totals", thru(C.sales_to)], ["Transactions: Crunchtime checks", thru(C.tx_to)], ["Labor: Crunchtime clock-ins", thru(C.labor_to)],
+    ["Sales: Crunchtime day totals", thru(C.sales_to)], ["Transactions: checks, from Oracle", thru(C.tx_to)], ["Labor: Crunchtime clock-ins", thru(C.labor_to)],
     ["Items rung up: Crunchtime", thru(C.items_to)], [`Donut kitchen deliveries: Supplyit, ${s_(Number(C.kitchen_stores) || 0, "store")}`, thru(C.kitchen_to)],
     ...(O ? [["The counter: Oracle's closing read", thru(day)]] : []),
   ]);
