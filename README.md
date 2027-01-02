@@ -774,3 +774,15 @@ The live donut test watches these database functions: `donut_trim`, `donut_trim_
 - **A store counts in a comp from 78 weeks after it opens** (`same_store_from()`). Until then it is shown apart as Still settling.
 - Functions were changed in place by migrations 20270103060000 to 065000. Anyone with an older copy of one of them must take the database's text first: applying an old copy brings the old numbers back.
 - Checks: `node app/test/settle.test.ts`, `app/test/visits.draw.ts`.
+## Jan 2, 2027: profit by store (branch `profit`, database applied, not merged)
+
+- **Profit > By store**, three parts: Every store (`#/profit`), Over time (`#/profit/time?store=..`), Royalty, rent and taxes (`#/profit/numbers`). Page `pages/Profit.tsx`, arithmetic `profit.ts`, and a card on each store's page (`StoreProfit`).
+- **What is left** = net sales, less food and paper on the vendors' bills dated in those days (`ct_food_day`), less labor (`ct_labor_used`). It is called "Left after food and labor", and "Left after known fees" once the rest of the vendor bills and the owner's own numbers are off. Never call it profit: `profit.draw.ts` fails on it.
+- **Who counts**: nearly every day has sales and labor, and bills are on file (`whole`, the same days-missed rule as Labor and Food cost). The others are named under the table. A comparison is always the same stores.
+- **Four weeks at the least.** A day, a week or a month just begun shows the last full month and says so, since food is bought by the truck.
+- **Look at these stores first**: each store against the ten nearest in sales in its state (Indiana and Michigan together), three months against three months, 24-hour stores left out (`store_hours`). Listed only when 2 points or more off now and in the three months before. Gaps last: one quarter's against the next correlate at 0.81 over 92 stores. Where labor is the reason it is the same money as the labor finding, so it is **not** on Find money.
+- **Slipping** (three falls in a row) comes with what luck alone gives, 1 store in 24. In December it was no more than that.
+- **The owner's numbers**: `profit_numbers` (empty) and `profit_number_changes` (every change, who and when), written only by `dunkin_profit_number_save`, owners only, all or nothing, refused when somebody else saved first. Typing saves, with Undo; rents can be pasted from a spreadsheet. Nobody's usual rates are filled in. One number is used for every month.
+- **Not in it**: delivery app fees join by themselves once a payout file is added (`delivery_statements`, by the day paid). Card fees, utilities, insurance and repairs are nowhere on file. Whether labor holds payroll taxes is a question for payroll (`profit-labor`), rent is `profit-rent`, royalty was there already.
+- **Reads**: `dunkin_profit` (one stretch, before, a year ago) about 0.05 s, `dunkin_profit_months` 0.2 to 0.3 s, both live, no timer. Keep row-by-row joins off in them: one store took 3.5 s with them on.
+- Checks: `node app/test/profit.test.ts`, `app/test/profit.draw.ts`. In the app once: `<Toaster />` in `App.tsx`, for every page that says "saved".
