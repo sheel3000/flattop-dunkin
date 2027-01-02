@@ -1,0 +1,2 @@
+Live donut test, outside copy of each fingerprint line. Never edited, only added to.
+rule 2027-01-a | made 2027-01-02 02:03:26.309232 UTC | print c74d1128091ac3261ddce5a5bc21c8c1
