@@ -13,6 +13,8 @@ import { LaborTime } from "@/dunkin/LaborTime";
 import { Held, PeriodTags, barL as barL0, barL2 as barL20, barName, byOf, countRuns, heldWhy, openBar, pctOf, per, prevName, ptsOf, scopedOf, type By, type Runs } from "@/dunkin/between";
 import { weekStart } from "@/dunkin/period";
 import { ClockTag } from "@/dunkin/clock";
+import { OvertimeCost } from "@/dunkin/OvertimeCost";
+import { Icon } from "@/components/ui/icons";
 
 const TABS = [{ k: "week", l: "Overview" }, { k: "overtime", l: "Overtime" }, { k: "hours", l: "Busy hours" }];
 const MINE: Why[] = ["Read from Crunchtime.", ["No names", "Store totals only. No names or employee numbers are kept."], ["Not judged", "No labor targets are set, so nothing here is red or green."]];
@@ -136,8 +138,13 @@ function OneDay({ x }: { x: NonNullable<DayHours> }) {
     <Columns height={phone() ? 210 : 250} latest={false} name={m} fmt={f} data={hs.map((h) => ({ l: hour(h, false), t: hour(h) + " to " + hour((h + 1) % 24), v: V[h], f: f(V[h]) }))} />
     <div className="mt-2"><Fold l="Every hour in numbers" n={hs.length}><table data-nosort className="w-full text-[15px]"><thead className="border-b border-border text-[14px] text-muted-foreground"><tr><th scope="col" className="py-2 text-left font-medium">Hour</th><th scope="col" className="px-2 py-2 text-right font-medium">Checks</th><th scope="col" className="py-2 text-right font-medium">Sales</th></tr></thead><tbody>{hs.map((h) => <tr key={h} className="border-b border-border text-foreground last:border-b-0"><td className="py-2">{hour(h)}</td><td className="px-2 py-2 text-right tabular-nums">{num(x.checks[h])}</td><td className="py-2 text-right tabular-nums">{money(x.amount[h])}</td></tr>)}</tbody></table></Fold></div></>;
 }
+/** The hours of the day, week or month picked at the top, under what overtime costs: a tap away, and read only once it is opened */
+function OtHours({ p }: { p: View }) {
+  const [open, setOpen] = React.useState(false);
+  return <><button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-left hover:bg-accent sm:px-5"><span className="min-w-0 flex-1"><span className="block text-[15px] font-medium text-foreground">Overtime hours, {p.k === "day" ? wd(p.to, "long") + ", " + mdY(p.to) : p.label}</span><span className="block text-[14px] text-muted-foreground">What is picked at the top, store by store</span></span><Icon name="chevron-down" size={18} className={"shrink-0 text-fu-faint transition-transform" + (open ? " rotate-180" : "")} /></button>{open ? <Overtime key={p.from + p.to} p={p} /> : null}</>;
+}
 export function Labor() {
   useS(); const p = usePeriod(), cur = S.sub === "overtime" || S.sub === "hours" ? S.sub : "week", key = p.from + p.to;
-  return <Page title="Labor" info={MINE} tags={cur === "hours" ? undefined : <ClockTag />} sub={(S.scope.type === "all" ? "" : scopeLabel() + ". ") + (p.k === "day" ? wd(p.to, "long") + ", " + mdY(p.to) : p.label)} tabs={<SubTabs page="labor" cur={cur} tabs={TABS} />}>{cur === "overtime" ? <Overtime key={key} p={p} /> : cur === "hours" ? <BusyHours key={key} p={p} /> : <Week p={p} />}</Page>;
+  return <Page title="Labor" info={MINE} tags={cur === "hours" ? undefined : <ClockTag />} sub={(S.scope.type === "all" ? "" : scopeLabel() + ". ") + (p.k === "day" ? wd(p.to, "long") + ", " + mdY(p.to) : p.label)} tabs={<SubTabs page="labor" cur={cur} tabs={TABS} />}>{cur === "overtime" ? <><OvertimeCost /><OtHours p={p} /></> : cur === "hours" ? <BusyHours key={key} p={p} /> : <Week p={p} />}</Page>;
 }
 
