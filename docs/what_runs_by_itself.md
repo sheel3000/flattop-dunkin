@@ -45,6 +45,8 @@ at the Chicago clock itself, or does no harm the second time.
 - In winter the other three kept answers (not `kept-streaks`, which runs once, at 7:47 all year) also run an hour earlier, at 6:40, 6:45 and 6:50; in summer an hour later. The second run replaces the first.
 - `ct-night-tick` (every 10 seconds) is not on the clock. It exists only while Crunchtime has calls waiting, in the morning or for a load by
   hand, and takes itself away when the line is empty. If it is missing in the afternoon, that is right.
+- `ct-monday-stock` runs on Mondays after the 7:00 pass (7:50 to 8:50 AM): last Saturday's book stock from Crunchtime, about 8 minutes. It does nothing if that
+  morning's read was stopped.
 - `ct-history-tick` (every 10 seconds) is the same kind of thing for a long load of history. It exists only while one is on, sends nothing from 3:55 to
   7:45 AM, waits an hour after a refusal and ends for the day at the third. `select public.ct_history_status();` says where it stands.
 - The emails, what is on each National DCP bill, and National DCP's price list have no timer. Those are sent or read only when someone does it.

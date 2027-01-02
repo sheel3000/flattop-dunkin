@@ -285,7 +285,7 @@ select public.ct_history_status();                                              
 select public.ct_history_hold('items 2026-10-25 to 2026-12-23');                     -- stops it by hand
 ```
 
-`ct_history_go` says no after the third "Not accepting requests" of a day, or after one 429 or other error that day (`20270102140000_history_go_on.sql`).
+A day runs from 7:45 AM to 7:45 AM Central here, so a night is one day (`20270102201000_history_night_day.sql`). `ct_history_go` says no after the third "Not accepting requests" of a day, or after one 429 or other error that day (`20270102140000_history_go_on.sql`).
 A load also ends by itself when the database reaches 2,500 MB, and at the first add-on or donut-hour write that fails.
 
 How far it is: "got" store-days, "next" the day it is on, "waits" why it is waiting. Days read before donut hours were kept are asked once more with
@@ -332,6 +332,29 @@ check or one person.
 - **Off in the morning read.** `20270102112000_night_addons.sql` turns it on. It is written and tried in a rolled-back transaction, NOT applied.
 - Two sample weeks for every open store would be about 5,800 requests, near 3 hours, one call at a time. Days whose items are already on file have to be
   asked again for this, because single checks are never kept.
+
+## What is planned for every store, and its size (Jan 2, 2027)
+
+All of it is made and "ready" (`20270102200000_history_rest.sql`). Start one at a time with `ct_history_go`, in this order. About 480 store-days an hour when
+nothing else calls out of the database; add an hour for each refusal (about one in 1,400 to 11,000 requests so far).
+
+| Load | Store-days | Requests | Hours | Size |
+|---|---|---|---|---|
+| `items other stores 2026-12-01 to 2026-12-25`: items, add-on totals, donut lines, the stores without a donut kitchen | 1,369 | about 5,600 | about 3 | about 85 MB |
+| `hours week of ...`, nine weeks: sales by hour, add-on totals, donut lines, every open store. No item lines | 6,419 | about 27,500 | about 13.5 | about 85 MB |
+
+**Where it stands (Jan 2, 2:52 AM Central).** Stopped for the night by the third refusal, at 2:17 AM. Of the December items Dec 10 to 25 are in for every store that
+was open, and Dec 9 in part. Left: 495 store-days, Dec 9 back to Dec 1, about 2,000 requests, near an hour. None of the nine weeks has been started.
+Order from here: this load, then the weeks of Feb 23, Apr 13, Jul 13 and Sep 14; the other five wait for a decision. Not planned: add-on totals for Dec 24 and Dec 26 to 30
+at the stores without a donut kitchen (their items are on file, without them).
+
+The nine weeks, Monday to Sunday, chosen without a holiday in them: Jan 5, Feb 23, Mar 9, Apr 13, May 11, Jun 8, Jul 13, Aug 10 and Sep 14, 2026 (the first day
+of each; the February week ends on Mar 1). Newest first. Of the September week the donut-kitchen stores are on file already, without add-on totals.
+A store that had not opened yet answers 404, one request a day.
+
+**Book stock every Monday.** `ct_monday_stock()`, timer `ct-monday-stock`: last Saturday's book stock at every open store, after both morning passes are over
+(7:50, 8:05, 8:25 or 8:50 AM Central, whichever comes first). About 4 requests a store, near 400 in all, 8 minutes, 2 to 3 MB a week. It goes through `ct_load`, so the
+morning's own stop rules hold, and a long load waits for it. First time: Monday, Jan 4, 2027. Book quantities, not shelf counts.
 
 ## Known gaps in the items on file (checked Jan 1, 2027)
 
