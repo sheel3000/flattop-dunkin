@@ -824,3 +824,10 @@ The live donut test watches these database functions: `donut_trim`, `donut_trim_
 - Database, additive (`20270103040000_schedule_draft.sql`): `sched_person` takes three more optional fields (`under16`, `usual_hours`, `over40`); table `schedule_rules` with `dunkin_schedule_rules_get / _save` for a store's own rules. `dunkin_roster_save` is untouched.
 - **The law** was read on official pages on Jan 2, 2027; read it again each year and when a state is added. Nothing is checked for a state that isn't there except the federal hours for under 16. Chicago's Fair Workweek rules for franchises start at four restaurants in the city; one store on file has Chicago as its city, so nothing is checked for it. Look again if that changes.
 - Checks: `node app/test/draft.test.ts` (`MANY=600 START=600` for other made-up stores), `app/test/schedule.draw.ts` (flows "draft" and "jobs"; `HAND=1` and flow "byhand" counts the taps of doing it by hand).
+
+## Jan 2, 2027: what followed when stores changed something (branch `levers`, database file applied, no screen)
+
+- **`docs/levers.md`**: one page for the owner, then how each test was done. Plan written first, 14 tests, each change held against up to 8 stores like it, with made-up dates, the same weeks a year earlier, and each half of the stores as checks.
+- **What held**: cutting staff hours kept money ($33 a day a store after lost sales, $13 to $54), adding hours lost it ($45 a day), cutting overtime lowered the labor bill. Short on hours with high overtime is not a reason to add hours. Food bought for each visit that fell never stayed down. Prices, stars, kitchen screen, opening hours and donut orders: can't tell.
+- **Never use the whole labor gap as what a store would keep.** 17 to 42 cents of each labor dollar stayed after lost sales.
+- **Database** (`20270103210000_levers.sql`): `lever_results`, `lever_room`, and `dunkin_levers()` for members. Worked out once by hand, no timer. The rows of `lever_room` are data and aren't in the file.
