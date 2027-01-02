@@ -5,7 +5,7 @@
 // Topics come from plain word rules (reviews/topics.ts). Nothing is posted from here: a reply is copied and pasted on Google by a person.
 import * as React from "react";
 import { Columns, Trend } from "@/components/charts";
-import { Big, Card, CardHead, Chips, Fold, Insight, Legend, Page, See, Seg, SubTabs, Tag, Tile, Tiles, Two, Wide, type Why } from "@/components/kit";
+import { Big, Card, CardHead, Chips, Fold, Insight, Legend, Page, Pager, See, Seg, SubTabs, Tag, Tile, Tiles, Two, Wide, type Why } from "@/components/kit";
 import { Dumbbell } from "@/components/look";
 import { clear, lead, moved, past } from "@/components/takeaway";
 import { Tips, standing } from "@/components/hover";
@@ -13,7 +13,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BLUE } from "@/lib/palette";
 import { H, S, count, fmtD, go, ids, md, num, scopeLabel, scoped, useAsk, usePeriod, useS, wd, where } from "@/dunkin/core";
-import { Meter, Move, None, Oops, Ranked, SortTable, Wait, type RankRow, type TC } from "@/dunkin/parts";
+import { Meter, Move, None, Oops, Ranked, SortTable, Turn, Wait, type RankRow, type TC } from "@/dunkin/parts";
 import { Dots, Stack } from "@/dunkin/money/charts";
 import { ENOUGH, byMonth, byWeek, linkLine, needs, rating, replySums, rowsFor, spread, together, topicSums, yearApart, type Over, type Row } from "@/dunkin/reviews/model";
 import { SidePick, inOn } from "@/dunkin/spans";
@@ -70,10 +70,10 @@ function Months({ o, on }: { o: Over; on: Set<string> }) {
 }
 const Weeks = ({ o, on }: { o: Over; on: Set<string> }) => { const W = byWeek(o, on); return <Card title="New reviews each week" sub="Last 26 weeks, this week so far on the right" info={["Counted by the day Google shows on the review, weeks starting Monday. The newest days fill in as each store's turn to be read comes round."]}><div className="mb-2"><Keys /></div><Stack h={220} note={"New reviews each week: " + W.map((x) => x.w + " " + x.s.n).join(", ")} parts={PARTS} fmt={(v) => String(Math.round(v))} data={W.map((x) => ({ l: md(x.w), t: "Week of " + md(x.w) + (x.now ? ", so far" : ""), v: { high: x.s.high, three: x.s.three, low: x.s.low }, more: [["Average", x.s.n >= ENOUGH ? r1(x.s.avg) : "too few"]] }))} /></Card>; };
 function Look({ R, first = 6 }: { R: Row[]; first?: number }) {
-  const L = needs(R, lowName), [all, setAll] = React.useState(false);
-  return <Card title="Stores to look at first" sub={L.length + " of " + R.length + " stores"} info={["A store is here for one of three reasons: three or more reviews of 1 or 2 stars in 30 days, the same complaint three or more times in 90 days, or new reviews clearly lower than the half-year before.", "Clearly lower means 10 or more reviews in both halves and a drop two and a half times what luck alone gives.", "Busy stores get more reviews, so they show up here more easily."]}>
-    {L.length ? <ol>{(all ? L : L.slice(0, first)).map((x) => <li key={x.row.code} className="border-t border-border first:border-t-0"><Insight t={nm(x.row.code)} sub={x.why.slice(0, 2).join(". ")} v={r1(x.row.rating)} vsub="on Google" onClick={() => go("reviews", x.row.code)} /></li>)}</ol> : <None icon="check" t="No store stands out" />}
-    {L.length > first ? <button type="button" onClick={() => setAll(!all)} className="h-11 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : "Show all " + L.length}</button> : null}</Card>;
+  const L = needs(R, lowName), [pg, setPg] = React.useState(0), at = Math.min(pg, Math.max(0, Math.ceil(L.length / first) - 1));
+  return <Card title="Stores to look at first" sub={L.length + " of " + R.length + " stores. Low reviews in 30 days, complaints in 90"} info={["A store is here for one of three reasons: three or more reviews of 1 or 2 stars in 30 days, the same complaint three or more times in 90 days, or new reviews clearly lower than the half-year before.", "Clearly lower means 10 or more reviews in both halves and a drop two and a half times what luck alone gives.", "Busy stores get more reviews, so they show up here more easily."]}>
+    {L.length ? <ol>{L.slice(at * first, (at + 1) * first).map((x) => <li key={x.row.code} className="border-t border-border first:border-t-0"><Insight t={nm(x.row.code)} sub={<>{x.why.slice(0, 2).map((w) => <span key={w} className="block">{w.replace(/ in (30|90) days$/, "")}</span>)}</>} v={r1(x.row.rating)} vsub="on Google" onClick={() => go("reviews", x.row.code)} /></li>)}</ol> : <None icon="check" t="No store stands out" />}
+    {L.length > first ? <Turn className="mt-auto pt-3" at={at} per={first} n={L.length} on={setPg} /> : null}</Card>;
 }
 function Said({ s }: { s: RS }) {
   const d = s.d; if (!d) return null; const lo = topicsIn(d, s.on, "low", s.side, s.short).filter((t) => t.n), hi = topicsIn(d, s.on, "high", s.side, s.short).filter((t) => t.n && highName(t.k)), M = Math.max(1, ...lo.map((t) => t.n), ...hi.map((t) => t.n));
@@ -91,14 +91,20 @@ function Replies({ o, on }: { o: Over; on: Set<string> }) {
 
 // ---- to answer
 function Pick({ label, v, on, o, all }: { label: string; v: string; on: (v: string) => void; o: [string, string][]; all?: string }) { return <Select value={v || "all"} onValueChange={(x) => on(x === "all" && all ? "" : x)}><SelectTrigger aria-label={label} className="min-w-0 max-w-full [&>span]:truncate"><SelectValue /></SelectTrigger><SelectContent align="start" className="max-h-[60vh]">{all ? <SelectItem value="all">{all}</SelectItem> : null}{o.map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent></Select>; }
+/** Chips a thumb can hit on a phone, and the small heading over a row of them */
+const THUMB = " [&_button]:h-11 sm:[&_button]:h-9", HEAD = "mb-1.5 text-[14px] text-muted-foreground";
 const START: Want = { state: "waiting", stars: "1 or 2", topic: "", store: "", days: "90 days" };
 function Answering({ o, on, store }: { o: Over; on: Set<string>; /** only this store */ store?: string }) {
   const p = usePeriod(), at = p.from + "_" + p.to, was = React.useRef(at), /* one day holds too few to work from, so a day on its own starts on the last 90 days; a longer pick, or picking other days here, shows those days */ [w0, setW] = React.useState<Want>(() => { const x = { ...START, ...(store ? { store, stars: "Any", state: "all", days: "1 year" } : {}), ...(p.days > 1 ? { days: PICKED } : {}), ...(store ? {} : OPEN.want || {}) }; if (!store) OPEN.want = null; return x; }), w: Want = { ...w0, span: w0.days === PICKED ? { from: p.from, to: p.to } : null }, put = (p: Partial<Want>) => setW((q) => ({ ...q, ...p })), places = React.useMemo(() => Object.fromEntries(o.stores.map((s) => [s.code, s.place])), [o]);
   React.useEffect(() => { if (was.current !== at) { was.current = at; setW((q) => ({ ...q, days: PICKED })); } }, [at]);
   const topics: [string, string][] = TOPICS.map((t): [string, string] => [t.k, w.stars === "4 or 5" && t.high ? t.high : t.low]).concat([["other", "Something else"]]), L = scoped().filter((s) => on.has(s.code)).map((s): [string, string] => [s.code, s.short + (s.city ? ", " + s.city : "")]).sort((a, b) => a[1].localeCompare(b[1]));
+  const topicL = (k: string) => topics.find((t) => t[0] === k)?.[1] || (k ? k : "Any topic"), daysL = (k: string) => (k === PICKED ? p.label : /^\d/.test(k) ? "Last " + k.replace(/^1 /, "") : k);
   return <Card title={store ? "Its reviews" : "Reviews to answer"} sub={"Newest first, " + (w.days === PICKED ? p.label : w.days === "All on file" ? "all on file" : "last " + w.days.replace(/^1 /, ""))} info={[["How answering works", "Open a review, change the draft, then Copy and open on Google. Sign in there as the store's owner or manager and paste it. Nothing is posted from here."], ["The drafts", "Written from the stars and the topic by fixed rules. They never promise money back, name anyone or say what happened at the store. Add that yourself if you know it."], ["Posting straight to Google", "Needs Google's approval and the owner's Google sign-in connected. It isn't connected."], "What you mark here is seen by everyone with a sign-in."]}>
-    <div className="mb-3 flex flex-wrap items-center gap-2"><span className="text-[14px] text-muted-foreground">Stars</span><Chips label="Stars" o={STARS} v={w.stars} on={(x) => put({ stars: x })} /></div>
-    <div className="mb-3"><Fold l={"Filter: " + [store ? "" : w.store ? nm(w.store) : "every store", w.topic ? topics.find((t) => t[0] === w.topic)?.[1] || w.topic : "any topic", w.days === PICKED ? p.label : w.days === "All on file" ? "all on file" : "last " + w.days.replace(/^1 /, "")].filter(Boolean).join(", ")}><div className="grid grid-cols-2 gap-2 max-sm:[&>*:first-child:nth-last-child(3)]:col-span-2 sm:flex sm:flex-wrap">{store ? null : <Pick label="Store" all="Every store" v={w.store} o={L} on={(x) => put({ store: x })} />}<Pick label="Topic" all="Any topic" v={w.topic} o={topics} on={(x) => put({ topic: x })} /><Pick label="How far back" v={w.days} o={[[PICKED, p.label] as [string, string]].concat(DAYS.map((d): [string, string] => [d[0], /^\d/.test(d[0]) ? "Last " + d[0].replace(/^1 /, "") : d[0]]))} on={(x) => put({ days: x })} /></div></Fold></div>
+    <div className={"mb-3 flex flex-wrap items-center gap-2" + THUMB}><span className="text-[14px] text-muted-foreground">Stars</span><Chips label="Stars" o={STARS} v={w.stars} on={(x) => put({ stars: x })} /></div>
+    {/* one list to open, the store, since there are about a hundred. Topics and dates are few, so they stand in sight */}
+    <div className="mb-3"><Fold l={"Filter: " + [store ? "" : w.store ? nm(w.store) : "every store", w.topic ? topicL(w.topic) : "any topic", daysL(w.days).replace(/^(Last|All) /, (x) => x.toLowerCase())].filter(Boolean).join(", ")}><div className={"flex flex-col gap-4 pb-3" + THUMB}>{store ? null : <div><p className={HEAD}>Store</p><Pick label="Store" all="Every store" v={w.store} o={L} on={(x) => put({ store: x })} /></div>}
+      <div><p className={HEAD}>What it is about</p><Chips label="Topic" o={["Any topic", ...topics.map((t) => t[1])]} v={topicL(w.topic)} on={(x) => put({ topic: topics.find((t) => t[1] === x)?.[0] || "" })} /></div>
+      <div><p className={HEAD}>How far back</p><Chips label="How far back" o={[PICKED, ...DAYS.map((d) => d[0])].map(daysL)} v={daysL(w.days)} on={(x) => put({ days: [PICKED, ...DAYS.map((d) => d[0])].find((k) => daysL(k) === x) || PICKED })} /></div></div></Fold></div>
     <ReviewList first={store ? 5 : 10} want={w} codes={S.scope.type === "all" ? null : ids()} on={put} store={!store} places={places} /></Card>;
 }
 
@@ -141,11 +147,14 @@ function TopicsTab({ s }: { s: RS }) {
 }
 
 // ---- one store
+/** Every store read, the ones to look at first, then the lowest rated: what the arrows on a store's reviews step through */
+function inTurn(o: Over): string[] { const R = rowsFor(o, new Set(ids())).filter((r) => r.read), first = needs(R, lowName).map((x) => x.row.code), rest = R.filter((r) => !first.includes(r.code)).sort((a, b) => (a.rating ?? 9) - (b.rating ?? 9) || nm(a.code).localeCompare(nm(b.code))).map((r) => r.code); return first.concat(rest); }
 function OneStore({ o, code }: { o: Over; code: string }) {
+  const T = React.useMemo(() => inTurn(o), [o, S.scope]), here = T.indexOf(code);
   const on = new Set([code]), r = rowsFor(o, on)[0], s = H.by[code], lo = topicSums(o, on, "low").sort((a, b) => b.year - a.year).slice(0, 5), hi = topicSums(o, on, "high").filter((t) => highName(t.k)).sort((a, b) => b.year - a.year).slice(0, 5), q = byMonth(o, on), why = needs([r], lowName)[0], sp = useReviewSpan(code);
   // months are too thin for one store: quarters carry enough reviews to say something
   const Q = quarters(q);
-  return <Page title={nm(code)} sub={s ? where(s) : undefined} right={<IconButton icon="arrow-left" label="Back to all reviews" onClick={() => go("reviews")} />} tags={why ? <Tag icon="alert">To look at first</Tag> : undefined} info={aboutReads(o)}>
+  return <Page title={nm(code)} sub={s ? where(s) : undefined} right={<span className="flex items-center gap-1"><IconButton icon="arrow-left" label="Back to all reviews" onClick={() => go("reviews")} />{here >= 0 && T.length > 1 ? <Pager at={here} of={T.length} what="store" on={(n) => go("reviews", T[(here + n + T.length) % T.length])} /> : null}</span>} tags={why ? <Tag icon="alert">To look at first</Tag> : undefined} info={aboutReads(o)}>
     <Today />
     <Card title="Google reviews" sub={r.read ? "Read " + clock(r.read) : undefined} right={<See onClick={() => go("store", code)} label="Open the store page">Store page</See>} info={["New reviews are the last half-year, 182 days. The half before is the 182 days before that.", r.chg != null && !r.clear ? "The change is small enough that luck alone could do it." : ""]}>
       <Tiles n={4}><Tile l="Google rating" v={r1(r.rating)} d={num(r.count) + " reviews"} /><Tile l="New reviews" v={r.n >= 5 ? r1(r.avg) : r.n ? "Too few" : "None"} d={r.n + " in half a year"} /><Tile l="On the half before" v={r.chg == null ? "Too few" : up(r.chg)} d={r.chg == null ? "needs 10 on both" : r.clear ? "a clear change" : "could be luck"} /><Tile l="Low, 30 days" v={num(r.low30)} d={"of " + num(r.n30)} bad={r.low30 >= 3} /></Tiles>

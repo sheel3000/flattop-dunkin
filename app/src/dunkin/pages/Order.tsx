@@ -3,12 +3,15 @@
 // says so; a closed day from Dec 31, 2026 on is shown on its own.
 // Nothing is judged: a share is a share, and every color is the one blue.
 import * as React from "react";
-import { Heat } from "@/components/charts";
 import { Dumbbell } from "@/components/look";
 import { clear, lead } from "@/components/takeaway";
-import { Card, Fold, Seg, Tag } from "@/components/kit";
-import { H, S, cents, fmtD, ids, money, num, set, useAsk, usePeriod, useS, where } from "@/dunkin/core";
+import { soft } from "@/components/ui/chart-kit";
+import { host } from "@/lib/host";
+import { BLUE } from "@/lib/palette";
+import { Card, Chips, Fold, Seg, Tag } from "@/components/kit";
+import { H, S, cents, count, fmtD, ids, money, num, set, useAsk, usePeriod, useS, where } from "@/dunkin/core";
 import { Meter, None, Ranked, Shade, SortTable, shade, type TC } from "@/dunkin/parts";
+import { TableCard } from "@/dunkin/parts2";
 import { ByMonth, monthsName, touched } from "@/dunkin/spans";
 import { orcAbout, orcMonths, orcNew, orcSome, orcVs, orcWhen, orcWhy, useOrc, type Orc } from "@/dunkin/orc";
 import { GroupMonths, before, type GM } from "@/dunkin/pages/OrderMonths";
@@ -29,8 +32,10 @@ export function byStore(d: OrcMonth | null): Row[] {
 }
 /** The middle store for each group: [group, share_net, share_checks, avg_check] */
 export const middleOf = (d: OrcMonth | null) => Object.fromEntries((d?.middle || []).map((r) => [String(r[0]), { sn: r[1] == null ? null : Number(r[1]), sc: r[2] == null ? null : Number(r[2]), avg: r[3] == null ? null : Number(r[3]) }])) as Record<string, { sn: number | null; sc: number | null; avg: number | null }>;
-/** Stores in the grid before the rest are asked for */
-const SHOWN = 10;
+/** Under this many checks a share or an average says nothing about a store */
+const FEW = 100;
+/** What a store's numbers are, and the same said shorter on a phone */
+const OF: [string, string][] = [["Share of sales", "Of sales"], ["Share of checks", "Of checks"], ["Average check", "Avg check"]];
 const NotIn = ({ what }: { what: string }) => <None icon="clock" t="Not in yet" s={what} />;
 
 /** Sales > How people order. Three reads, one after another */
@@ -72,26 +77,27 @@ function Ways({ p, q }: { p: P; q: ReturnType<typeof useOrc>["q"] }) {
 /** The months picked that have no store-by-store numbers, in words */
 const touchedMissing = (p: P, ms: string[]) => { const L = touched(p).filter((x) => !ms.includes(x)); return L.length ? monthsName(L) : ""; };
 function ByStoreOrder({ p, q }: { p: P; q: { d: OrcMonth | null; err: string } }) {
-  useS(); const d = q.d, [m, setM] = React.useState("Share of sales"), [every, setEvery] = React.useState(false), on = new Set(ids());
+  useS(); const d = q.d, [m, setM] = React.useState("Share of sales"), [way, setWay] = React.useState(""), on = new Set(ids()), small = innerWidth < 640;
   if (!d) return <Card title="Store by store">{q.err ? <NotIn what="Oracle's order types by store couldn't be read just now." /> : <div role="status" aria-label="Loading" className="h-[320px] animate-pulse rounded-lg bg-fu-track-soft" />}</Card>;
   const all = byStore(d), rows = all.filter((r) => on.has(r.code) || (S.scope.type === "all" && !H.by[r.code])), mid = middleOf(d), ms = d.months || [], period = ms.join("_"), name = monthsName(ms), miss = touchedMissing(p, ms), have = (d.periods || []).slice().sort();
   if (!period || !all.length) return <Card title="Store by store"><None icon="calendar" t={"Not on file by store for " + p.label} s={have.length ? "By store from " + mY(have[0]) + " on." : undefined} /></Card>;
   const groups = GROUPS.filter((g) => rows.some((r) => r.g[g] && (r.g[g].net || r.g[g].checks)) || (mid[g] && mid[g].sn)), val = (r: Row, g: string) => { const x = r.g[g]; return !x ? (m === "Average check" ? null : 0) : m === "Share of sales" ? x.sn : m === "Share of checks" ? x.sc : x.avg; }, fmt = (v: number) => (m === "Average check" ? cents(v) : pc(v));
-  const cols: TC<Row>[] = groups.map((g, i) => ({ k: g, l: g, s: SHORT[g] || g, get: (r: Row) => val(r, g), fmt: (v: number) => fmt(v), phone: i < 2, bar: m !== "Average check", top: 1 }));
+  // a number that rests on a handful of checks is still written, but it is never ranked, shaded or named as the most
+  const rung = (r: Row, g: string) => (m === "Average check" ? r.g[g]?.checks || 0 : Object.values(r.g).reduce((t, x) => t + x.checks, 0)), thin = (r: Row, g: string) => val(r, g) != null && rung(r, g) > 0 && rung(r, g) < FEW;
+  // a laptop has room for one table of every store: a shaded box for each way of ordering, each way shaded from the store that has least of it to the one that has most, so a column shows who leans on it
+  const box = (g: string) => { const V = rows.filter((r) => !thin(r, g)).map((r) => val(r, g)).filter((v): v is number => v != null && v > 0), lo = Math.min(...V), hi = Math.max(...V); return (v: number, r: Row) => { if (!r.code) return fmt(v); const few = thin(r, g), a = v > 0 && !few ? -shade(v, lo, hi) : 0; return <span className="flex h-9 min-w-[64px] items-center justify-center rounded-[7px] px-1 text-[14px] font-medium" style={{ color: a > (host.dark() ? 0.86 : 0.5) ? "#17110f" : a || few ? "var(--fu-ink)" : "var(--fu-axis)", background: a ? soft(BLUE, 1 - a * 0.9) : "transparent" }}>{a || few ? fmt(v) : "\u2013"}</span>; }; };
+  const cols: TC<Row>[] = groups.map((g) => ({ k: g, l: g, s: SHORT[g] || g, get: (r: Row) => val(r, g), fmt: box(g), text: fmt, phone: true }));
   const middle: Row = { code: "", name: "Middle store", sub: "", net: 0, g: Object.fromEntries(groups.map((g) => [g, { net: 0, checks: 0, avg: mid[g]?.avg ?? null, sn: mid[g]?.sn ?? 0, sc: mid[g]?.sc ?? 0 }])) };
-  const sorted = rows.slice().sort((a, b) => (b.g["Drive-thru"]?.sn || 0) - (a.g["Drive-thru"]?.sn || 0)), hm = groups.filter((g) => g !== "Other"), vals = sorted.flatMap((r) => hm.map((g) => (m === "Average check" ? r.g[g]?.avg ?? null : val(r, g)))).filter((v): v is number => v != null), hi = Math.max(1e-9, ...vals), lo = m === "Average check" ? Math.min(hi, ...vals) : 0, shown = every ? sorted : sorted.slice(0, SHOWN), wide = innerWidth >= 640;
-  return <>
-    {!rows.length ? <Card title="Store by store"><None icon="clock" t="Not in yet" s={"None of the stores in view are on file for " + name + "."} /></Card> : <Card title="Store by store" say={lead(sorted.map((r) => ({ k: r.name, v: 100 * (r.g["Drive-thru"]?.sn || 0) })), (x) => x.k + " leans on drive-thru the most", { pct: true })}
-      sub={m + ", " + name + ". Most drive-thru first"} tags={<><ByMonth m={ms} p={p} />{all.length < 0.95 * H.stores.length ? <Tag>{num(all.length)} of {num(H.stores.length)} stores</Tag> : null}</>}
-      info={[name + ", from Oracle's order types: how each check was rung (drive-thru, mobile, eat in or carry out, a delivery app, a kiosk). Store by store it is on file by month from " + mY(have[0]) + "."
-        + (d.fell_back ? " Nothing is on file by store for the days picked, so this is the month before them." : miss ? " Not on file by store: " + miss + "." : ""), m === "Average check" ? "Net sales for each check, by the way it was ordered." : m === "Share of sales" ? "Each way of ordering as a share of the store's net sales." : "Each way of ordering as a share of the store's checks.", ["Stores", num(all.length) + " of " + num(H.stores.length) + " stores are on file for " + (ms.length > 1 ? "every one of these months." : "this month.")], ["The middle store", "The one with half the stores above it and half below, worked out for each way of ordering on its own, so the five don't add up to 100%."], "A darker box is a bigger number. A dash means the store rang nothing that way. Tap a box to open that store. Nothing is judged."]} right={<Seg className="max-sm:[&_button]:px-1 max-sm:[&_button]:text-[13px]" o={["Share of sales", "Share of checks", "Average check"]} v={m} on={setM} />}>
-      <div className="mb-1"><Shade /></div>
-      {/* a store's name may take two lines, so it is never cut short */}
-      <div className="[&_.truncate]:line-clamp-2 [&_.truncate]:whitespace-normal [&_.truncate]:leading-tight max-sm:[&_.truncate]:text-[13px]"><Heat top h={wide ? 32 : 44} head={wide ? 178 : 104} rows={[{ k: "middle", l: "Middle store" }, ...shown.map((r) => ({ k: r.code, l: r.name }))]} cols={hm.map((g) => (wide ? g : SHORT[g] || g).replace(" / ", "\n").replace("Drive-thru", wide ? "Drive-thru" : "Drive\nthru"))} sel={null} onPick={(i) => { const r = shown[i - 1]; if (r && H.by[r.code]) set({ peek: r.code }); }}
-          cell={(i, c) => { const at = i ? shown[i - 1] : middle, x = at.g[hm[c]], v = !x ? null : m === "Average check" ? x.avg : m === "Share of sales" ? x.sn : x.sc; return v == null || (i && !x!.net && !x!.checks) ? { t: 0, plain: true, dim: true, flat: !i, s: "–", tip: at.name + ": nothing rung as " + hm[c] } : { t: i ? shade(v, lo, hi) : 0, plain: !i, flat: !i, s: m === "Average check" ? "$" + v.toFixed(v >= 100 ? 0 : 1) : Math.round(v * 100) + "%", tip: at.name + ", " + hm[c] + ": " + pc(x!.sn) + " of sales, " + pc(x!.sc) + " of checks, " + (x!.avg != null ? cents(x!.avg) + " average check" : "") }; }} /></div>
-      {sorted.length > SHOWN ? <button type="button" onClick={() => setEvery(!every)} className="h-11 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">{every ? "Show fewer" : "Show all " + sorted.length + " stores"}</button> : null}
-      <Fold l="Sort the stores, with towns and sales" n={rows.length}><div className="-mx-4 overflow-hidden sm:-mx-5"><SortTable key={m + period} rows={rows} cols={cols} id={(r) => r.code} name={(r) => r.name} sub={(r) => [r.sub, r.net ? money(r.net) + " in sales" : ""].filter(Boolean).join(", ")} nameL="Store" first={groups[0]} show={10} word="stores" total={middle} onPick={(r) => { if (H.by[r.code]) set({ peek: r.code }); }} /></div></Fold></Card>}
-  </>;
+  // a phone ranks the stores by one way at a time: most on top, the middle store as a line, the other end on a tap
+  const W = groups.filter((g) => g !== "Other"), cur = small && W.includes(way) ? way : W[0], word = cur.replace(" / ", " or ").toLowerCase(), avgs = m === "Average check", by = rows.map((r) => ({ r, few: thin(r, cur), v: thin(r, cur) ? null : val(r, cur) })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1)), midV = m === "Share of sales" ? mid[cur]?.sn : avgs ? mid[cur]?.avg : mid[cur]?.sc;
+  const say = lead(by.slice(0, 2).map((x) => ({ k: x.r.name, v: x.v == null ? null : avgs ? x.v : 100 * x.v })), (x) => x.k + (avgs ? " has the biggest " + word.replace(/s$/, "") + " check" : m === "Share of sales" ? " leans on " + word + " the most" : " has the most checks by " + word), avgs ? {} : { pct: true });
+  return !rows.length ? <Card title="Store by store"><None icon="clock" t="Not in yet" s={"None of the stores in view are on file for " + name + "."} /></Card> : <TableCard title="Store by store" say={say}
+    sub={m + ", " + name + (small ? (midV == null ? "" : ". Middle store " + fmt(midV)) : ". Tap a heading to rank by it")} tags={<><ByMonth m={ms} p={p} />{all.length < 0.95 * H.stores.length ? <Tag>{num(all.length)} of {num(H.stores.length)} stores</Tag> : null}</>}
+    info={[name + ", from Oracle's order types: how each check was rung (drive-thru, mobile, eat in or carry out, a delivery app, a kiosk). Store by store it is on file by month from " + mY(have[0]) + "."
+      + (d.fell_back ? " Nothing is on file by store for the days picked, so this is the month before them." : miss ? " Not on file by store: " + miss + "." : ""), m === "Average check" ? "Net sales for each check, by the way it was ordered." : m === "Share of sales" ? "Each way of ordering as a share of the store's net sales." : "Each way of ordering as a share of the store's checks.", !small && ["Darker boxes", "Each way of ordering has its own shades: its darkest box is the store with the most of it. So a dark box under Mobile is a store that leans on mobile, whatever its drive-thru does."], "The dollars beside the town are the store's net sales in " + (ms.length > 1 ? "these months." : "the month."), ["Stores", num(all.length) + " of " + num(H.stores.length) + " stores are on file for " + (ms.length > 1 ? "every one of these months." : "this month.")], ["The middle store", "The one with half the stores above it and half below, worked out for each way of ordering on its own, so the five don't add up to 100%."], ["Too few to judge", "Under " + FEW + " checks. The number is shown but not ranked against the others."], "A dash means the store rang nothing that way. Tap a store to open it. Nothing is judged."]}
+    tools={<><Seg o={small ? OF.map((x) => x[1]) : OF.map((x) => x[0])} v={small ? OF.find((x) => x[0] === m)![1] : m} on={(x) => setM(OF.find((y) => y.includes(x))![0])} />{small ? <div className="[&_button]:h-11"><Chips label="Way of ordering" o={W.map((g) => SHORT[g] || g)} v={SHORT[cur] || cur} on={(x) => setWay(W.find((g) => (SHORT[g] || g) === x) || "")} /></div> : <Shade lo="Least of the stores" hi="Most" />}</>}>
+    {small ? <div className="flex flex-col px-4 pb-4"><Ranked key={cur + m} word="stores" lines={midV == null ? undefined : [{ at: midV, t: "Middle store " + fmt(midV) }]} rows={by.map(({ r, v, few }) => ({ k: r.code, name: r.name, sub: [r.sub, few ? "only " + count(rung(r, cur), "check") + ", not ranked" : r.net ? money(r.net) + " in sales" : ""].filter(Boolean).join(", "), t: few ? fmt(val(r, cur)!) : v ? fmt(v) : "None", v, run: H.by[r.code] ? () => set({ peek: r.code }) : undefined }))} /></div>
+      : <SortTable key={period} rows={rows} cols={cols} id={(r) => r.code} name={(r) => r.name} sub={(r) => [r.sub, r.net ? money(r.net) : ""].filter(Boolean).join(", ")} note={(r) => { const t = groups.filter((g) => g !== "Other" && thin(r, g)); return !t.length ? "" : avgs ? "Too few checks to judge: " + t.map((g) => g.replace(" / ", " or ").toLowerCase()).join(", ") : "Only " + count(rung(r, t[0]), "check"); }} nameL="Store" first={groups[0]} show={10} word="stores" total={middle} onPick={(r) => { if (H.by[r.code]) set({ peek: r.code }); }} />}</TableCard>;
 }
 /** One store's split for the latest month on file, next to the middle store. Asks only when told it may (go), so a page can keep its reads one at a time */
 export function StoreOrder({ id, ok = true }: { id: string; ok?: boolean }) {
