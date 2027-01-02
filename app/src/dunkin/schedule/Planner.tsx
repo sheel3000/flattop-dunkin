@@ -13,7 +13,7 @@ import { Note } from "@/dunkin/parts";
 import { DAY3, DAYS, addDays, addUp, forSave, h1, hw, readCell, readPaste, sundayFor, weekOf, type Row } from "@/dunkin/schedule";
 import { NotSetUp, RedoButton, Toast, UndoButton, roleColor } from "./bits";
 import { DayView } from "./DayView";
-import { demandDay, findPerson, laborOf, onForecast, people as peopleOf, plannedWorked, rolesOf, shiftsIn, usualShifts, warnLines, warnings, type Labor } from "./model";
+import { demandDay, findPerson, laborOf, leastOf, onForecast, people as peopleOf, plannedWorked, rolesOf, shiftsIn, usualShifts, warnLines, warnings, type Labor } from "./model";
 import { RosterDrawer } from "./Roster";
 import { AddPeople, PersonSheet, ShiftSheet } from "./Sheets";
 import { HOW, PrintOut, PrintView, SheetView } from "./SheetView";
@@ -134,14 +134,17 @@ export function Planner({ store, week, got, before: before0 }: { store: Store; w
   const [perLocal, setPerLocal] = React.useState<number | null>(null), [perNote, setPerNote] = React.useState(""), perTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const usualPer = demand && demand.usual && demand.usual.checks_per_labor_hour > 0 ? Math.round(demand.usual.checks_per_labor_hour * 10) / 10 : null, own = perLocal ?? (roster ? roster.settings.checks_per_person_hour : null), per = own ?? usualPer;
   const setPer = (v: number) => { setPerLocal(v); if (perTimer.current) clearTimeout(perTimer.current); if (!roster) { setPerNote(part(rG) === "wait" ? "" : "Kept for this visit only: the roster isn't set up, so it can't be saved yet."); return; } setPerNote("Saving"); perTimer.current = setTimeout(async () => { const r = rosters.get(code); if (!have(r)) return; const why = await saveRoster(code, r.people, { ...r.settings, checks_per_person_hour: v }); setPerNote(why ? "Not saved: " + why : "Saved for this store."); }, 700); };
-  React.useEffect(() => () => { if (perTimer.current) clearTimeout(perTimer.current); }, []);
+  // the fewest people he wants on, kept with the roster the same way
+  const [leastLocal, setLeastLocal] = React.useState<{ least_on?: number; least_night?: number }>({}), leastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), least = React.useMemo(() => leastOf({ checks_per_person_hour: null, ...(roster?.settings || {}), ...leastLocal }), [roster, leastLocal]);
+  const setLeast = (k: "least_on" | "least_night", v: number) => { const next = { ...leastLocal, [k]: v }; setLeastLocal(next); if (leastTimer.current) clearTimeout(leastTimer.current); if (!roster) { setPerNote("Kept for this visit only: the roster isn't set up, so it can't be saved yet."); return; } setPerNote("Saving"); leastTimer.current = setTimeout(async () => { const r = rosters.get(code); if (!have(r)) return; const why = await saveRoster(code, r.people, { ...r.settings, ...next }); setPerNote(why ? "Not saved: " + why : "Saved for this store."); }, 700); };
+  React.useEffect(() => () => { if (perTimer.current) clearTimeout(perTimer.current); if (leastTimer.current) clearTimeout(leastTimer.current); }, []);
 
   const rows = w.rows, live = preview || rows, W = React.useMemo(() => addUp(live, before), [live, before]), ppl = roster ? roster.people : [], roles = React.useMemo(() => rolesOf(roster), [roster]);
   const cells = React.useMemo<CellRead[][]>(() => rows.map((r) => r.c.map((t) => { const k = readCell(t).kind; return { kind: k, shifts: k === "work" ? shiftsIn(t) : [], text: t }; })), [rows]);
   const warns = React.useMemo(() => warnings(live, W, ppl, before), [live, W, ppl, before]), whoAll = React.useMemo(() => peopleOf(live, W), [live, W]), L = React.useMemo(() => laborOf(W, warns, demand, ds), [W, warns, demand, ds]);
   const usualWeek = roster?.settings.usual_week || [], last = before.length ? before : null;
   const c: Ctx = {
-    store, code, week, ds, today: now, rows, cells, W, warns, who: whoAll, labor: L, before, roster, rosterPart: part(rG), roles, demand, demandPart: part(dG), per, perOwn: own != null, setPer, perNote,
+    store, code, week, ds, today: now, rows, cells, W, warns, who: whoAll, labor: L, before, roster, rosterPart: part(rG), roles, demand, demandPart: part(dG), per, perOwn: own != null, setPer, perNote, least, setLeast,
     act: w.act, preview: setPreview, edit: (s) => { setPersonAt(null); setSel(s); }, person: setPersonAt, toDay: (d) => { setDay(d); setView("Day"); document.getElementById("main")?.scrollTo({ top: 0 }); }, toSheet: (i, d) => { setSel(null); setSheetAt(i != null ? [i, d ?? -1] : null); setView("Sheet"); }, addPeople: () => setAdding(true), openRoster: () => setRosterOpen(true),
     name: (i) => (rows[i] && rows[i].n.trim()) || "Line " + (i + 1), member: (i) => (rows[i] ? findPerson(ppl, rows[i].n) : null), color: (i) => roleColor(rows[i] ? findPerson(ppl, rows[i].n)?.role : "", roles),
     usual: (i, d) => (rows[i] ? usualShifts(rows[i].n, d, [rows, before, usualWeek]) : []),
