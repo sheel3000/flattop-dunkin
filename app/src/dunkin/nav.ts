@@ -25,7 +25,7 @@ export const GROUPS: Group[] = [
     { l: "Delivery apps", parts: [{ l: "App sales", at: ["delivery", ""], words: "delivery doordash uber eats grubhub" }, { l: "What you keep", at: ["delivery", "keeps"], words: "delivery commission payouts chargebacks fees" }] }] },
   { k: "labor", l: "Labor", i: "clock", was: ["Labor", "Schedule"], tabs: [one("Overview", "labor", "", "hours clock-ins labor over time this week"), one("Overtime", "labor", "overtime"), one("Busy hours", "labor", "hours"), one("Schedule", "schedule", "", "shifts staff roster")] },
   { k: "buying", l: "Buying", i: "truck", was: ["Orders", "Prices", "National DCP", "Stock", "Home", "Should have used"], tabs: [
-    one("Orders", "orders", "", "deliveries vendors"),
+    { l: "Orders", parts: [{ l: "What came", at: ["orders", ""], words: "deliveries vendors" }, { l: "What to order", at: ["orders", "guide"], words: "order guide suggested national dcp next truck" }] },
     { l: "Prices", parts: [{ l: "Price changes", at: ["prices", ""], words: "vendor prices went up" }, { l: "Price list", at: ["dcp", "prices"], words: "national dcp ndcp catalog" }] },
     { l: "National DCP", parts: [{ l: "Invoices", at: ["dcp", ""], words: "dcp ndcp credits distributor" }, { l: "Still open", at: ["dcp", "open"], words: "dcp ndcp unpaid past due" }, { l: "One store", at: ["dcp", "bought"], words: "dcp ndcp what a store bought spend item history" }] },
     { l: "Stock", parts: [{ l: "Book stock", at: ["stock", ""], words: "counts inventory" }, { l: "Running stock", at: ["stock", "running"], also: ["products", "stores"], words: "inventory on hand products by store" }] },
