@@ -10,6 +10,7 @@ at the Chicago clock itself, or does no harm the second time.
 
 | When | Job (`cron.job.jobname`) | What it does | Needs |
 |---|---|---|---|
+| 4:00 | `dcp-daily`, every minute | National DCP: every store's bill list (paid or not, amounts, due dates, credits). 11 requests, one at a time, about 20 minutes. Not what is on each bill, and not the price list. A lost sign-in stops it for the day, the site says so, and the next morning tries again. `select public.dcp_daily_start('hand');` starts one by hand (moved on by the timer until 6:59, or by `select public.dcp_daily_tick();`). Keeps about 0.8 MB a day in `raw_pulls` (`dcp_bills_day`) | The saved National DCP sign-in at Kernel. We can't renew it: Sheel signs in |
 | 4:30 | `weather-night`, every minute to 4:59 | Weather: the last 12 days of NOAA's record, yesterday's Weather Service report, the week's forecast. About 32 small requests, four a minute at most, done in about ten minutes. It sends only weather station numbers and places | Nothing |
 | 5:05 | `reviews-read` | Google reviews for a third of the stores, so each store every third day. About 16 cents a month | The function secret `MONID_API_KEY` |
 | 5:08 | `supplyit-daily`, every minute to 5:59 | Supplyit: donut orders not invoiced yet, today's and the three days ahead, new invoices, and a few stores' standing orders. About 25 minutes. See "Supplyit" below | The saved Supplyit sign-in at Kernel |
@@ -40,7 +41,7 @@ at the Chicago clock itself, or does no harm the second time.
   hand, and takes itself away when the line is empty. If it is missing in the afternoon, that is right.
 - `ct-history-tick` (every 10 seconds) is the same kind of thing for a long load of history. It exists only while one is on, sends nothing from 3:55 to
   7:45 AM, waits an hour after a refusal and ends for the day at the third. `select public.ct_history_status();` says where it stands.
-- National DCP and the emails have no timer. Those are read or sent only when someone does it.
+- The emails, what is on each National DCP bill, and National DCP's price list have no timer. Those are sent or read only when someone does it.
 
 ## Supplyit, every morning from Sunday, January 3, 2027
 
