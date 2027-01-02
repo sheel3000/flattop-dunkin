@@ -11,7 +11,7 @@ sell (dollars a store and day), states, and the rules' own functions, word for w
 """
 import argparse, collections, datetime as dt, json, math, os, subprocess, sys, tempfile
 import numpy as np
-MD5 = dict(donut_expect="7f1dbd2b", donut_order_rows="3196b1ec", donut_kinds="1b137832", donut_mix="c9529e54", donut_split="67fb01f9", donut_short="fc8ca557", donut_special="cfe3ad1a", donut_trim="57fe5e0c", donut_trim_off="373fd195")
+MD5 = dict(donut_expect="7f1dbd2b", donut_order_rows="3196b1ec", donut_kinds="1b137832", donut_mix="c9529e54", donut_split="67fb01f9", donut_short="fc8ca557", donut_special="cfe3ad1a", donut_trim="4f37acf6", donut_trim_off="373fd195")
 SEED, UNREAD, GS, ASKED = 20270101, {"Chocolate Frosted", "Strawberry Frosted", "Choc Frosted Cake", "Da Donut", "Bud's Special"}, ("Munchkins", "Donuts"), 2
 P = argparse.ArgumentParser(); S = P.add_subparsers(dest="cmd", required=True)
 a = S.add_parser("orders"); a.add_argument("--db", default="exam"); a.add_argument("--host", default="/tmp/sgpg"); a.add_argument("--port", default="5877"); a.add_argument("--from", dest="a", required=True); a.add_argument("--to", dest="b", required=True); a.add_argument("--only3", action="store_true")

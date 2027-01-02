@@ -65,7 +65,7 @@ On December's 9 days the totals score of the old orders had a 95% range of about
 - "Whole packs, never past a fifth": a fifth of 720 is 144, so one pack comes off, not two.
 - It also trims on days the store raised itself.
 - The 5% was picked once, on December 3 to 17. No spare and 10% give the same orders.
-- In the database: `donut_trim_off` (print 373fd195) and `donut_trim` (print 57fe5e0c). Every number stands in the functions. They read no setting and no kept answer, only the kitchen's orders, the register, `donut_special()`, `donut_group()` and Supplyit's template as read on January 1.
+- In the database: `donut_trim_off` (print 373fd195) and `donut_trim` (print 4f37acf6). Every number stands in the functions. They read no setting and no kept answer, only the kitchen's orders, the register, `donut_special()`, `donut_group()` and Supplyit's template as read on January 1.
 
 **Donuts have no main rule and no general cut.** Nobody can tell which flavors run out. Two small things are scored for reading: a tenth off at stores that never rang up 70% of an order on any day (14 days or more on file), and a dozen more where at least 2 of the last 4 same weekdays rang up 95% or more.
 
@@ -110,7 +110,7 @@ Shown for each rule: order, left, short, share of days short, dollars paid, doll
 
 ## The headline
 
-The money rule against the order as it came, totals, donuts and Munchkins each on their own: **dollars a store and day, with the low and high end of a 95% range, and the number of stores better and worse.** The low end is said first. No yearly figure unless it passes.
+The main rule against the order as it came, totals, donuts and Munchkins each on their own: **dollars a store and day, with the low and high end of a 95% range, and the number of stores better and worse.** The low end is said first. No yearly figure unless it passes.
 
 **The headline says in so many words: "if everybody whose flavor is gone takes another."** A score of totals can't avoid that: it lets a smaller order lose only the donuts past the total. That is the kindest case. Right beside it, same size, the same figure if half do and if nobody does. Those two are estimates, because nobody knows what was wanted by flavor.
 
@@ -159,7 +159,7 @@ Changed on January 1 after seeing December: the first version of this page asked
 
 ## Is it solid? Shown every time
 
-None of these can rescue a result. Each is the gain a store and day for the money rule:
+None of these can rescue a result. Each is the gain a store and day for the main rule:
 
 - by weekday, by store size (three groups by what they take), by state
 - leaving out each week in turn, and the three biggest stores one at a time and together
@@ -212,3 +212,4 @@ Kept for the checker: one line for each store, day and rule with order, came, ru
 | Jan 1, 8:00 to 9:00 PM | **Everything else tried on December, then the rule frozen.** Version 3, first draft (top of the last 4 same weekdays plus a tenth): +$4.11; without the tenth +$4.30; the 79th in a hundred of those weeks +$4.33. Version 3 by share of its order: +$4.46. All under limits and only for kinds that came in twos most weeks. Last 8 plus 0, 5, 20 and 40% on the same sheet: $4.46, $4.46, $4.37, $4.06. **The main rule as frozen, on the order that comes: +$6.24 ($3.84 to $8.95), half take another +$4.66, nobody +$3.08.** The share rule, every pack allowed and random packs: the same $6.24, because on December the limits decide. Donut trims: +$5.29 if everybody takes another flavor, about +$1.50 if half do, -$2.10 if nobody does; dropped. Version 2 on donuts: +$3.06, -$10.64, -$24.34 |
 | Jan 1, 9:00 PM | Changed in the scoring after seeing December: the shuffle runs over all stores and days; the rivals in claim B work under the same limits; too little history is no change for every rule |
 | Jan 1, 9:00 PM | Leak test on December: version 2 changed 34 of 414 donut orders when the future was left in, so its December figures had a small leak. The main rule: see the exam |
+| Jan 1, 9:45 PM | One repair to the frozen function before the exam, found with the live save: stores that raise every one of some weekday got no line at all. Now their latest order is the sheet. The rule as written doesn't change. `donut_trim` was 57fe5e0c, is 4f37acf6. Item days loading; no result looked at |
