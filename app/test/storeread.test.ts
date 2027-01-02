@@ -1,28 +1,28 @@
-// The words and sums behind "What we'd do here", on made-up stores. Run, from the repo: node app/test/storeread.test.ts
-import { K, checkOn, driver, groups, nothing, first, rank, task, title, words, worth, type Act, type Ans, type Kind, type SRead } from "../src/dunkin/storeread.ts";
-const bad: string[] = []; let n = 0; const ok = (is: boolean, t: string) => { n++; if (!is) bad.push(t); }, same = (a: unknown, b: unknown) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a) + " is not " + JSON.stringify(b));
-const past: Ans["past"] = { cut: { n: 30, stores: 20, usd: 33, lo: 13, hi: 54 }, over: { n: 15, usd: 39, lo: 3, hi: 73 }, added: { n: 40, usd: -45 }, short: { n: 8, labor: 11, usd: -44 }, ot: { n: 9, labor: -7.1, same_n: 5, same: -2.1 }, shifts: { n: 20, stores: 9, ot: -10.9, held: -2, hours: 2.9 }, keep: [0.17, 0.42] };
-const S = (o: Partial<SRead>): SRead => ({ cards: [], g: "IL", visits: 500, hours: 300, usual: 350, gap: -14.3, lab: 17, ot: 52, otk: 12, peak: 24, rate: 15, people: 6, len: 7.8, ...o });
-const D = (stores: Record<string, SRead> = {}): Ans => ({ allowed: true, made_at: "", upto: "2031-01-01", weeks: ["2030-10-01", "2030-12-20"], quarter: "2030-10-01", read: 3, not_read: [], rules: { part: 25, move: 0.4, keep: [0.17, 0.42] }, mid: { len: 6.8, lab: 18, donut: 68, donut_low: 60 }, past, stores });
-const A = (kind: Kind, o: Partial<Act> = {}): Act => ({ kind, sure: "do", ...o });
-// dollars, people and the day it is checked
-same([K(950), K(23400), worth(A("hire", { usd: 28000, usd_high: 84100 })), worth(A("hire", { usd: 28000, usd_high: 28500 })), worth(A("copy"))], ["$950", "$23K", "$28K to $84K", "$28K", ""]);
-same([first(S({ usual: 200 })), first(S({ usual: 280 }))], [30, 10]); // a tenth of the hours, never past half of what is spare
-ok(new Date(checkOn("2031-01-01") + "T12:00:00Z").getUTCDay() === 6, "checked on a Saturday");
-// what moved: longer shifts, long shifts, or extra days
-const ly = { people: 6, len: 6.5, ot: 20, hours: 273 };
-ok(driver(S({ ly }), 6.8).startsWith("The same number of people a day, on longer shifts: 7.8 hours on average, 6.5 a year ago"), "same people"); ok(driver(S({ ly: { ...ly, people: 7 } }), 6.8).startsWith("Fewer people"), "fewer people");
-ok(driver(S({ ly: { ...ly, people: 5 } }), 6.8).startsWith("Long shifts"), "more people than a year ago is not the same people"); ok(driver(S({ len: 6.7 }), 6.8).startsWith("Shifts are about as long"), "extra days");
-ok(driver(S({ ly, best: { ...ly, len: 7, from: "2030-05-04", to: "2030-07-26" } }), 6.8).includes("7 from May 4 to Jul 26, 2030"), "its own best weeks come first");
-// every kind says all of it, with no dash, no "NaN", no undefined, and what to do fits two lines on a phone
-const cases: [Kind, Partial<SRead>][] = [["hire", {}], ["hire", { peak: 7, ly }], ["spread", { gap: 2, ly }], ["spread", { gap: 9, usual: 275, ly }], ["spread", { all24: true, usual: undefined, gap: undefined, ly }], ["trim_ot", { gap: 22, usual: 250, days: [[5, 9], [6, 8], [1, 7]] }], ["spread", { gap: 9, young: true }], ["trim_ot", { clock: true }], ["hire", { clock: true }], ["trim", { g: "Other", gap: 30, usual: 230, vy: -12.5, ot: 0, ly, days: [[0, 9], [2, 8]] }], ["trim", { gap: 30, usual: 230, vy: -12.5, ot: 0 }], ["trim", { gap: 30, usual: 230, vy: 1, ot: 0, ly }], ["food", { food: 26, food_usual: 22, food_over: 2.2, donut: 50, vy: 1 }], ["food", { food: 26, food_usual: 22, food_over: 2.2, donut: 70 }], ["food", { food: 26, food_usual: 22, food_over: 2.2, vy: -12 }], ["copy", { gap: -6, ny: 9, food: 20, food_usual: 22, stars: 3.9 }]];
-for (const [k, o] of cases) { const w = words(A(k, { usd: 9000, usd_high: 20000 }), S(o), D()), all = JSON.stringify(w); ok(!/NaN|undefined|null|—|–|Infinity/.test(all), k + " has a hole: " + all); ok(w.see.length === 3 && w.see.every((x) => x[0] && x[1]), k + " shows three numbers"); ok(w.act.length <= 170, k + " act is " + w.act.length); ok(!!w.ask && !!w.proof && !!w.past && w.out.length > 0, k + " leaves something out"); const t = task(w); ok(t.title.length <= 160 && t.why.length <= 600, k + " fits a task"); }
-// short and on overtime never says hire or add hours as if it pays; a trim never claims the whole gap; no dollars while the clock is open
-const h = words(A("hire", { usd: 9000 }), S({}), D()); ok(h.past.startsWith("Adding hours hasn't paid") && h.act.includes("Same total hours") && !/hire/i.test(h.title), "short of people: same total hours"); ok(h.worthS.includes("isn't on file"), "hiring cost isn't known, and said");
-ok(words(A("trim"), S({ gap: 30, usual: 230, vy: -9, over: 90 }), D()).worthS.includes("17 to 42 cents"), "what a trim keeps"); ok(words(A("trim_ot"), S({ clock: true }), D()).worth === "", "no dollars while the clock is open");
-ok(words(A("trim", { sure: "ask" }), S({ gap: 30, usual: 230, vy: 1 }), D()).act.startsWith("Ask the manager"), "no fall in visits: ask first"); ok(/Only the second counts/.test(words(A("food"), S({ food: 26, food_usual: 22, food_over: 2.2 }), D()).proof), "food is read twice");
-ok(words(A("food"), S({ food: 26, food_usual: 22, food_over: 2.2, donut: 50 }), D()).act.includes("February 5"), "donut orders wait for the live test");
-// groups in order, dollars first; every store ranked; a store with nothing is said so
-const d = D({ a: S({ cards: [A("hire", { usd: 100 })], usd: 100, other: 50 }), b: S({ cards: [A("hire", { usd: 300 }), A("food", { usd: 10 })], usd: 300, stake: 10 }), c: S({ other: 900 }), e: S({}), f: S({ broke: true }) });
-same(groups(d).map((g) => [g.kind, g.stores.map((x) => x.code).join(""), g.usd]), [["hire", "ba", 400], ["food", "b", 10]]); same(rank(d).slice(0, 3).map((r) => [r.code, r.all]), [["c", 900], ["b", 310], ["a", 150]]); same(nothing(d), ["c", "e"]);
-console.log(n + " checks"); console.log(bad.length ? bad.length + " problems:\n" + bad.join("\n") : "no problems"); process.exit(bad.length ? 1 : 0);
+// The words and sums of "What we'd do here", on made-up stores.
+import { K, amounts, hours, line, nothing, people, rows, task, title, words, worth, type Act, type Ans, type SRead } from "../src/dunkin/storeread";
+let bad = 0; const is = (a: unknown, b: unknown, t: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { bad++; console.error("FAIL " + t + "\n  got  " + JSON.stringify(a) + "\n  want " + JSON.stringify(b)); } }, ok = (v: boolean, t: string) => is(v, true, t);
+const o = (x: Partial<Act>): Act => ({ kind: "order", sure: "measured", usd: 1000, name: "Bacon", now: 5.231, target: 3.446, used: 2.877, mid: 20, alike: 43, ...x });
+is(line(o({})), "About 5.2 cases a week now, try 3.4", "bacon, a week");
+is(line(o({ name: "Lemonade", now: 1.846, target: 0.945, used: 0.829 })), "About 7 cases in 4 weeks now, try 4", "under two a week goes to four weeks");
+is(line(o({ now: 0.615, target: 0.485, used: 0.3 })), "About 8 cases in 13 weeks now, try 6", "no whole case in four weeks goes to thirteen");
+is(amounts(o({ now: 2.3, target: 2.01, used: 2.04 })).next, "2.1", "never rounds to less than it used");
+is(line(o({ name: "Croissants", now: 196.6, target: 175.8, used: 162, unit: "croissants" })), "About 197 croissants a week now, try 176", "billed one at a time");
+is(line(o({ now: undefined, target: undefined, now_usd: 525, target_usd: 397 })), "About $525 a week now, try $397", "no stock count: dollars");
+const mix = o({ name: "2% milk bottles", now: 1.5, used: 0, target: undefined, mix: true, sure: "check" });
+is([title(mix), line(mix)], ["Find out how 2% milk bottles are rung up", "Buys about 6 cases in 4 weeks, rings up almost none"], "hardly rung up: find out, no target");
+is([hours(7, 10), hours(11, 14), hours(21, 24)], ["7 to 10 AM", "11 AM to 2 PM", "9 PM to 12 AM"], "hours");
+is([K(42), K(880), K(4700), K(9960), K(11991)], ["$40", "$880", "$4,700", "$10K", "$12K"], "dollars");
+const ask: Act = { kind: "ask", sure: "estimated", usd: 3798, usd_high: 12595, from: 4, to: 7, what: "food", rate: 26.4, like: 32.8, more: 4, days: 28 }, trim: Act = { kind: "trim", sure: "estimated", usd: 4700, usd_high: 11800, hours_week: 34, hours: 451, ot: 65 }, spread: Act = { kind: "spread", sure: "estimated", usd: 880, usd_high: 6157, hours: 361, ot: 76, weeks: 14, half: 7.04 };
+is([title(o({})), title(o({ name: "Plain bagels" }))], ["Order less bacon", "Order fewer plain bagels"], "less and fewer"); is(line(ask), "4 to 7 AM: 26 of 100 drinks go with food. Stores like it: 33", "ask"); is(worth(ask), ["$3,800 to $13K", "a year"], "a range"); is(worth(o({})), ["$1,000", "a year"], "one number");
+const s = (x: Partial<SRead>): SRead => ({ acts: [], why: "fine", counted: true, rated: true, ...x }), did = (usd: number) => ({ usd, lo: 1, hi: 2, n: 9, stores: 5 });
+const d: Ans = { allowed: true, made_at: "2030-01-02", food: { from: "2029-10-01", to: "2029-12-30" }, labor: { from: "2029-10-01", to: "2029-12-30" }, asks: { from: "2029-12-04", to: "2029-12-31", days: 28 }, past: { hours_cut: did(33), hours_added: did(-45) },
+  stores: { "100001": s({ acts: [trim, o({})], why: "trim" }), "100002": s({ acts: [ask, spread], why: "spread" }), "100003": s({ why: "clock" }), "100004": s({}) } };
+is(rows(d, "Everything").map((r) => [r.code, r.usd, r.n]), [["100001", 5700, 2], ["100002", 4678, 2]], "low ends added, most first"); is(rows(d, "People").map((r) => [r.code, r.usd]), [["100001", 4700], ["100002", 880]], "one view"); is(nothing(d), ["100003", "100004"], "nothing clear");
+is([people(d.stores["100001"], d), people(d.stores["100003"], d)?.wait], [null, true], "a store with a labor move says no more; a clock store waits");
+const every: Act[] = [o({}), mix, o({ sure: "check", mid: 78 }), o({ now: undefined, now_usd: 525, target_usd: 397, sure: "check" }), ask, { ...ask, sure: "check", what: "donut" }, trim, spread];
+ok(/check portions/.test(words(every[0], d).steps[0]) && /cut the next order/.test(words(every[0], d).steps[1]), "portions and throwaways first, then the order");
+ok(every.filter((a) => a.kind === "order").every((a) => /see the shelf/.test(words(a, d).dont)), "says nobody can see the shelf");
+const all = every.flatMap((a) => { const w = words(a, d); return [title(a), line(a), ...w.steps, w.dont, w.dollars, w.sure, task(a, d).why]; }).concat((["clock", "broke", "all24", "new", "none", "overtime", "over", "fine"] as const).flatMap((why) => { const p = people(s({ why, ot: 59 }), d)!; return [p.t, p.s]; }));
+ok(all.every((t) => t.length > 5 && !/undefined|NaN|null|—/.test(t)), "no holes in any sentence"); ok(!all.some((t) => /\bhire (someone|a)|add hours to|saves? you|you will save/i.test(t)), "never says to hire or add hours, never promises a saving");
+ok(every.every((a) => !/\d/.test(title(a).replace("2%", "").replace("40", ""))), "a title has no number that moves, so a task is never added twice");
+if (bad) process.exit(1); console.log("storeread: ok");
