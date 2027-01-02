@@ -37,7 +37,7 @@ export function sub(r: IRow, a: Assume): string {
     case "prices": return "At most. The 30 items that ring the most";
     case "munchkins": return x.weeks + " weeks of the last year had two";
     case "orders": return x.never + " of them never changed a day's order in 90 days. No dollars until the live test is read, February 5";
-    case "use": return x.luck ? "Mostly coffee, espresso and cold brew. " + k(x.luck) + " that chance alone would show is taken off" : "Recipes times the register, against the bills. Bacon aside";
+    case "use": return x.luck ? "Bacon is listed separately. Mostly coffee, espresso and cold brew, with " + k(x.luck) + " of luck taken off" : "Bacon is listed separately. Recipes times the register, against the bills";
     case "cash": return "Days keyed, and keyed against expected";
   }
 }
