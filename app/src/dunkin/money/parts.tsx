@@ -7,6 +7,8 @@ import type { IconName } from "@/components/ui/icons";
 import { k } from "@/lib/format";
 import { H, go, set, useAsk } from "@/dunkin/core";
 import { None, Wait } from "@/dunkin/parts";
+import { Icon } from "@/components/ui/icons";
+import { sureOf } from "@/dunkin/money/sure";
 
 export type Kind = "visits" | "broke" | "labor" | "opened" | "hour" | "fees" | "bacon" | "prices" | "munchkins" | "orders" | "cash" | "use";
 export type Assume = { keep: number; crew: [number, number]; wage_floor: number; labor_gap: number; low_hour: number; visit_drop: number; visit_usd: number; near_miles: number; far_miles: number; broke: number; bacon_over: number; price_under: number; odd_price: number; keyed_days: number; keyed_share: number; /** the spare on top of a weekday's busiest day, and the yearly dollars a store has to reach. Absent on the older answer */ order_spare?: number; order_usd?: number; /** points past the middle store, and the yearly dollars a store has to reach */ use_over?: number; use_usd?: number };
@@ -39,7 +41,12 @@ export function sub(r: IRow, a: Assume): string {
     case "cash": return "Days keyed, and keyed against expected";
   }
 }
-const Row = ({ r, s }: { r: IRow; s?: string }) => { const [v, vs] = dollars(r); return <Insight icon={ICON[r.kind]} t={r.claim} sub={s} tag={TAG[r.tag]} v={v || undefined} vsub={vs || undefined} onClick={() => go("money", r.kind)} />; };
+/** How sure the finding is, as a small word. asks: on the finding's own page, where a tap says why */
+export function SureTag({ kind, asks }: { kind: string; asks?: boolean }) {
+  const s = sureOf(kind); if (!s) return null; const two = s.w === "Checked two ways", c = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card px-2.5 py-0.5 text-[13px] font-medium leading-tight text-fu-body ", mark = <Icon name={two ? "check" : s.w === "Early" ? "clock" : "info"} size={13} className={two ? "shrink-0 text-fu-positive-text" : "shrink-0 text-muted-foreground"} />;
+  return asks ? <button type="button" data-sure={s.w} onClick={() => set({ info: { t: s.w, b: [s.t, ["The three words", "Checked two ways: worked out again from other records or other weeks, and it held. One source: the sum is right, and only one system says so. Early: too few weeks, or an assumption nobody has confirmed."]] } })} className={c + "min-h-7 hover:bg-accent"}>{mark}{s.w}<Icon name="chevron-right" size={14} className="-mr-1 shrink-0 text-muted-foreground" /></button> : <span data-sure={s.w} className={c + "min-h-6"}>{mark}{s.w}</span>;
+}
+const Row = ({ r, s }: { r: IRow; s?: string }) => { const [v, vs] = dollars(r); return <Insight icon={ICON[r.kind]} t={r.claim} sub={s} tag={<><Tag>{TAG[r.tag]}</Tag><SureTag kind={r.kind} /></>} v={v || undefined} vsub={vs || undefined} onClick={() => go("money", r.kind)} />; };
 export { Row as FindingRow };
 
 /** One store's findings and its nearest sister stores. For the store page: <StoreInsights code={code} /> */
