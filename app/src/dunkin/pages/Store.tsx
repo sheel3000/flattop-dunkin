@@ -26,6 +26,7 @@ import { LaborTime } from "@/dunkin/LaborTime";
 import { HireLine } from "@/dunkin/OvertimeCost";
 import { ClockTag } from "@/dunkin/clock";
 import { StoreReviews } from "@/dunkin/reviews/parts";
+import { StoreReviewActs } from "@/dunkin/reviews/actparts";
 import { fact, useWeather } from "@/dunkin/weatherparts";
 import { StoreAhead, SurpriseLine, useAhead } from "@/dunkin/forecastparts";
 import { StoreSlip, StoreStreak } from "@/dunkin/streakparts";
@@ -112,6 +113,7 @@ export function Store() {
       {L.length || (ps && ps.totals.rises_month_cost > 0) ? <><SurpriseLine code={id} wait={!worthIn} /><StoreSlip code={id} /><ol>{L.map((r) => <LookRow key={r.id} r={r} showStore={false} />)}{ps && ps.totals.rises_month_cost > 0 ? <li className="border-t border-border first:border-t-0"><Insight icon="trending-up" t={num(ps.totals.rises) + " vendor " + (ps.totals.rises === 1 ? "price" : "prices") + " stepped up"} sub="The list is in Food and buying, below" v={money(ps.totals.rises_month_cost)} vsub="a month" tag="Estimate" /></li> : null}</ol></> : <StoreSlip code={id} none={<None icon="check" t="Nothing stands out" s="Against this store's own last four weeks." />} />}</Part>}
     {settled ? <StoreInsights key={"in" + id} code={id} tag={long} /> : null}
     {settled ? <StoreQuestions key={"q" + id} code={id} /> : null}
+    {settled ? <StoreReviewActs key={"ra" + id} code={id} /> : null}
 
     <Head t="The detail" s="Tap a row to open it" />
     <div className="flex flex-col gap-4">

@@ -42,7 +42,7 @@ export function Move({ code, a, d }: { code: string; a: Act; d: Ans }) {
       <dl className="flex flex-col gap-2.5"><Say l="What we don't know">{w.dont}</Say><Say l="The dollars">{w.dollars}</Say><Say l={SURE[a.sure]}>{w.sure}</Say></dl>
       <div><AddTask code={code} a={a} d={d} /></div></div></Insight></div>;
 }
-const Quiet = ({ icon, t, s }: { icon: IconName; t: string; s: string }) => <div className="flex items-start gap-3 border-t border-border py-3 first:border-t-0"><span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fu-track text-fu-body"><Icon name={icon} size={18} /></span><div className="min-w-0"><p className="text-[15px] font-medium leading-snug text-foreground">{t}</p><p className="text-[14px] leading-snug text-muted-foreground">{s}</p></div></div>;
+export const Quiet = ({ icon, t, s }: { icon: IconName; t: string; s: string }) => <div className="flex items-start gap-3 border-t border-border py-3 first:border-t-0"><span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fu-track text-fu-body"><Icon name={icon} size={18} /></span><div className="min-w-0"><p className="text-[15px] font-medium leading-snug text-foreground">{t}</p><p className="text-[14px] leading-snug text-muted-foreground">{s}</p></div></div>;
 /** The top of a store's page */
 export function StoreDo({ code }: { code: string }) {
   const q = useAsk<Ans>("dunkin_store_read", { p_store: code }), d = q.d, s0 = d?.stores?.[code], [all, setAll] = React.useState(false);

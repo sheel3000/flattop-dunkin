@@ -7,7 +7,7 @@ export type Role = "manager" | "scheduler" | "district" | "owner";
 export type Log = [string, string, string, string | null, string | null, string | null];
 type Look = { on: string; v: "there" | "moved" | "still" | "none"; /** the number in words */ say?: string };
 export type Action = { id: number; code: string; area: Area; kind: string; title: string; line?: string; why?: string; how: string[]; dont?: string; dollars?: string; sure?: "measured" | "estimated" | "check"; sure_why?: string; /** a year */ usd?: number; usd_high?: number; role: Role; /** it counts against the area. Left out: worth checking */ counts: boolean;
-  state: "open" | "on" | "done" | "cant" | "over"; reason?: string; due: string; made: string; given?: string; given_to?: Role; seen?: string; answered?: string; done?: string; again?: number; question?: string; /** the number when it began, and where it should get to */ was?: string; goal?: string; two?: Look; four?: Look; /** the two days the number is looked at */ looks?: [string, string]; ended?: string; ended_why?: string; log?: Log[] };
+  state: "open" | "on" | "done" | "cant" | "over"; reason?: string; due: string; made: string; given?: string; given_to?: Role; seen?: string; answered?: string; done?: string; again?: number; question?: string; /** the number when it began, and where it should get to */ was?: string; goal?: string; /** the look at the number after "done": four weeks on, three months for reviews */ four?: Look; /** the day of that look */ looks?: string; ended?: string; ended_why?: string; log?: Log[] };
 export type Plan = { allowed: boolean; none?: boolean; why?: string; role: string; code: string; name: string; tz: string; ok: number; cant: number; areas: Record<Area, { s: State; n: number; say: string; num?: number; unit?: string }>; actions: Action[]; text: string; day: string; days: Record<string, unknown>; marks: Marks; made_at: string; /** [week, areas in shape] */ weeks: [string, number][] };
 export type Marks = { stars: number; donuts: number; munchkins: number; food: number; on: string };
 export type Row = { ok: number; cant?: number; star?: true; areas: Record<Area, [State, string]>; /** the first thing to do in an area */ top?: Partial<Record<Area, [string, string | null, number | null, number | null]>> };
@@ -27,7 +27,7 @@ export const SURE = { measured: "Measured", estimated: "Estimated", check: "Wort
 export const RULES = (m: Marks): [string, string][] => [
   ["Labor", "Not on the trim list, and no steady overtime: under 20 hours a week, or not six weeks running."],
   ["Sales", "Level with a year ago or up, over the last four whole weeks. And about as many drinks leave with food or a donut as at the 12 stores nearest in visits."],
-  ["Reviews", m.stars + " stars or more over six months, and no pile of complaints about one thing. Half the stores reach " + m.stars + "."],
+  ["Reviews", m.stars + " stars or more over six months, and no pile of complaints: under six about one thing in four months. Half the stores reach " + m.stars + "."],
   ["Ordering", "Food bought at 28% of sales or less, and no coffee, syrup, cups or bottles bought well past what the register used."],
   ["Waste", "Of 100 that came, " + m.donuts + " donuts and " + m.munchkins + " Munchkins rung up, as half the stores do. And no milk, bread or hot food bought well past what was used. Nobody counts waste, so this is the most it could be."],
   ["One or two", "One clear thing open is \"one thing to fix\". Two or more is \"needs work\". Something only worth checking never counts."],
@@ -45,23 +45,24 @@ export function worth(a: Pick<Action, "usd" | "usd_high" | "kind">): [string, st
 const RANK: Record<State, number> = { work: 0, one: 1, cant: 2, ok: 3 };
 /** An action somebody still has to do something about */
 export const live = (a: Action) => !a.ended;
+const up = (a: Action) => a.counts || a.kind === "apps" || a.state !== "open" || !!a.given; // the app check is free and quick, so it shows even where the area is in shape
 /** The five areas, worst first. In each: what counts, biggest first, then what is only worth checking */
-export const order = (p: Plan): { k: Area; s: State; say: string; acts: Action[]; maybe: Action[] }[] => AREAS.map((k) => ({ k, s: p.areas[k].s, say: p.areas[k].say, acts: p.actions.filter((a) => a.area === k && live(a) && (a.counts || a.state !== "open" || !!a.given)), maybe: p.actions.filter((a) => a.area === k && live(a) && !a.counts && a.state === "open" && !a.given) })).sort((a, b) => RANK[a.s] - RANK[b.s]);
+export const order = (p: Plan): { k: Area; s: State; say: string; acts: Action[]; maybe: Action[] }[] => AREAS.map((k) => ({ k, s: p.areas[k].s, say: p.areas[k].say, acts: p.actions.filter((a) => a.area === k && live(a) && up(a)), maybe: p.actions.filter((a) => a.area === k && live(a) && !up(a)) })).sort((a, b) => RANK[a.s] - RANK[b.s]);
 /** "1 of 5 in shape", and what the rest is */
 export const head = (p: { ok: number }) => (p.ok === 5 ? "All five in shape" : p.ok + " of 5 in shape");
 /** Where a thing stands, in two or three words, and how it is colored. null: nobody was told and nothing was said */
 export function stand(a: Action, today: string): { t: string; tone: "info" | "success" | "warning" | "neutral" } | null {
   if (a.question) return { t: "A question", tone: "warning" }; if (a.state === "cant") return { t: "Can't", tone: "warning" };
   if (a.four && a.ended) return a.four.v === "none" ? { t: "Can't tell", tone: "neutral" } : { t: "It moved", tone: "success" };
-  if (a.state === "done") return a.two?.v === "there" || a.two?.v === "moved" ? { t: "It moved", tone: "success" } : a.two?.v === "still" ? { t: "Done, hasn't moved", tone: "warning" } : { t: "Done, too early", tone: "neutral" };
+  if (a.state === "done") return { t: "Done, too early", tone: "neutral" };
   if (a.state === "on") return { t: "On it", tone: "info" }; if (a.again && a.four?.v === "still") return { t: "Said done, hasn't moved", tone: "warning" };
   if (a.given) { const n = Math.round((Date.parse(today) - Date.parse(a.given.slice(0, 10))) / 864e5); return { t: n < 1 ? "Told today" : "Told " + n + (n === 1 ? " day ago" : " days ago"), tone: "neutral" }; }
   return null;
 }
 /** One sentence on what the number did */
 export function moved(a: Action): string | null {
-  const L = a.four || a.two; if (L && L.v !== "none") return (L.v === "still" ? "Said done, and the number hasn't moved: " : L.v === "there" ? "It got there: " : "It moved: ") + (a.was ? a.was + " then, " : "") + (L.say || "") + " now.";
-  if (L && a.four) return "Too little is on file to tell."; if (a.looks) return "Too early to tell. We look at the number on " + md(a.looks[0]) + " and again on " + md(a.looks[1]) + "."; return null;
+  const L = a.four; if (L && L.v !== "none") return (L.v === "still" ? "Said done, and the number hasn't moved: " : L.v === "there" ? "It got there: " : "It moved: ") + (a.was ? a.was + " then, " : "") + (L.say || "") + " now.";
+  if (L) return "Too little is on file to tell."; if (a.looks) return "Too early to tell. We look at the number on " + md(a.looks) + "."; return null;
 }
 /** When nobody answers: who hears next, and the day. Told is when the wait began */
 export function ladder(from: string, s: Settings): { who: string; what: string; on: string }[] { const at = (n: number) => day(new Date(Date.parse(from) + n * 864e5).toISOString()); return [{ who: "The same person", what: "One reminder", on: at(s.remind_days) }, { who: "District or operations person", what: "Asked to follow up", on: at(s.up_days) }, { who: "You", what: "On your weekly list", on: at(s.owner_days) }]; }
