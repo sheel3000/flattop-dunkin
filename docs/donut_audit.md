@@ -211,6 +211,16 @@ The only donut cut that stayed above zero with half taking another: a tenth off 
 
 Checked January 1, 2027, evening. **Nothing that saves it was in the database yet.** `donut_suggestions` can't be used for it: it is written again when the morning job runs twice, its scores are written again for 14 days, the service role can change or delete its rows, nothing stops that, and it holds no rivals. What it needs was sent to the helper: insert only, blocked from change or deletion, a chained fingerprint, the database's own clock, every rival saved that morning, settings and function fingerprints with each row, scores in a table of their own, and a stopping day written down first.
 
+At 6:54 PM Central the plan (commit `d716797`) described a table for it, `donut_live_test`, but neither the table nor its file existed. **So that it can't be rewritten is not confirmed.**
+
+Five points sent on that version of the plan:
+
+1. A new main rule, `donut_trim`, was written after the checker's December results were seen. The plan still freezes the old one. Name one main rule, with its fingerprint, before the exam.
+2. `donut_trim` says all its numbers are fixed inside it. They aren't: it reads `half_life` from the settings table through `donut_mix`, and packs from a kept answer.
+3. It needs 3 normal same weekdays, which the first exam week only just has. Print how many store-days got no change.
+4. "Proven" after 28 live days is too strong for donuts. 28 days shows about $4 to $5 a store and day, on totals only.
+5. The plan's 30 days for $3 and 70 for $2 are a coin toss. For 4 chances in 5 it is about 50 and 115.
+
 Rows already saved for January 2 knew the register only to December 30, a day less than the plan allows for. The live exam should print that.
 
 ## Still open
