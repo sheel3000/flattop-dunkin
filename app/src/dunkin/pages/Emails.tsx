@@ -18,7 +18,7 @@ type State = { configured: boolean; sending_on: boolean; me: { reports: boolean;
 type Preview = { kind: Kind; report_date: string | null; ready: boolean; why: string; subject: string; html: string };
 type Plan = { kind: Kind; report_date: string; subject: string; opted_in: number; already: number; would_send: number };
 
-const NO_KEY = "Email isn't connected yet. Add RESEND_API_KEY under Edge Functions > Secrets in Supabase.";
+const NO_KEY = "Email isn't connected yet. Whoever set up this dashboard has to add the key.", HOW = "For them: add RESEND_API_KEY under Edge Functions > Secrets in Supabase.";
 const wrap = "[overflow-wrap:anywhere]";
 const day = (d: string | null | undefined, long = false) => (d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: long ? "long" : "short", month: long ? "long" : "short", day: "numeric", timeZone: "UTC" }) : "");
 const stamp = (t: string) => { const x = new Date(t); return Number.isNaN(x.getTime()) ? "" : x.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
@@ -43,8 +43,10 @@ async function api<T = any>(action: string, body?: Record<string, unknown>): Pro
   throw new Said("That didn't go through. Check your connection and try again.");
 }
 
+/** A small button is a thumb tall on a phone */
+const SM = innerWidth < 640 ? ("default" as const) : ("sm" as const);
 /** On or off. The words beside it say what it does */
-const Switch = ({ on, set, label, off }: { on: boolean; set: (v: boolean) => void; label: string; off?: boolean }) => <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={off} onClick={() => set(!on)} className={cn("relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none", on ? "bg-foreground" : "bg-input")}><i className={cn("pointer-events-none block size-[22px] rounded-full bg-card shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-transform duration-200 ease-out motion-reduce:transition-none", on ? "translate-x-[23px]" : "translate-x-[3px]")} /></button>;
+const Switch = ({ on, set, label, off }: { on: boolean; set: (v: boolean) => void; label: string; off?: boolean }) => <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={off} onClick={() => set(!on)} className="-my-2 inline-flex h-11 w-12 shrink-0 items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-45"><span className={cn("flex h-7 w-12 items-center rounded-full transition-colors duration-200 motion-reduce:transition-none", on ? "bg-foreground" : "bg-input")}><i className={cn("pointer-events-none block size-[22px] rounded-full bg-card shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-transform duration-200 ease-out motion-reduce:transition-none", on ? "translate-x-[23px]" : "translate-x-[3px]")} /></span></button>;
 const Line = ({ t, s, children }: { t: React.ReactNode; s?: React.ReactNode; children?: React.ReactNode }) => <div className="flex items-center gap-4"><span className="min-w-0 flex-1"><b className="block text-[15px] font-medium leading-snug text-foreground">{t}</b>{s ? <span className="mt-0.5 block text-[14px] leading-snug text-muted-foreground">{s}</span> : null}</span>{children}</div>;
 const Words = ({ t, s, alert, children }: { t: string; s?: string; alert?: boolean; children?: React.ReactNode }) => <Card><div className="flex flex-col items-center gap-2 py-9 text-center"><p className="text-[17px] font-medium text-foreground">{t}</p>{s ? <p role={alert ? "alert" : undefined} className="max-w-[460px] text-[15px] leading-snug text-muted-foreground">{s}</p> : null}{children}</div></Card>;
 const Told = ({ m }: { m: { ok: boolean; t: string } | null }) => (m ? <p role={m.ok ? "status" : "alert"} className={cn("text-[14px] leading-snug", m.ok ? "text-fu-body" : "text-fu-negative-text")}>{m.t}</p> : null);
@@ -74,7 +76,7 @@ export function Emails() {
   const [tab, setTab] = React.useState("Daily"), kind: Kind = tab === "Weekly" ? "weekly" : "daily";
   const [pv, setPv] = React.useState<Partial<Record<Kind, Preview | { error: string }>>>({});
   const [busy, setBusy] = React.useState(""), [mine, setMine] = React.useState<{ ok: boolean; t: string } | null>(null), [boss, setBoss] = React.useState<{ ok: boolean; t: string } | null>(null);
-  const [askOn, setAskOn] = React.useState(false), [plan, setPlan] = React.useState<Plan | null>(null);
+  const [see, setSee] = React.useState(innerWidth >= 1024), /* on a phone the email is long, so it opens on a tap */ [askOn, setAskOn] = React.useState(false), [plan, setPlan] = React.useState<Plan | null>(null);
   const who = (R.user && R.user.email) || "";
 
   const load = React.useCallback(() => api<State>("state").then((d) => { if (!d || typeof d !== "object" || !d.me) { setErr({ t: "The email settings couldn't be read just now. Try again in a minute.", setup: false }); return; } setSt(d); setErr(null); }, (e: Said) => setErr({ t: e.message, setup: e.setup })), []);
@@ -97,13 +99,13 @@ export function Emails() {
   const name = (id: string | null) => { const x = list.find((y) => y.user_id === id); return x ? (x.me ? "you" : x.email || "a member") : "someone no longer on the list"; };
 
   return <Page title="Emails" sub="The daily and weekly reports, as they land in an inbox" info={["Drawn from what is on file right now.", ["When they go out", "There is no morning timer yet. With sending on, they go when an owner presses Send now."]]} right={<Seg o={["Daily", "Weekly"]} v={tab} on={setTab} />}>
-    {!st.configured ? <Note>{owner ? NO_KEY : "Email isn't connected yet, so nothing can be sent until an owner connects it."}</Note> : null}
+    {!st.configured ? <Note more={owner ? [HOW] : undefined} about="connecting email">{owner ? NO_KEY : "Email isn't connected yet, so nothing can be sent until an owner connects it."}</Note> : null}
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
       <div className="flex min-w-0 flex-col gap-4 lg:order-2">
         <Card title="Your emails" sub={who ? <span className={wrap}>Go to {who}</span> : undefined}>
           <div className="flex flex-col gap-4">
             <Line t="Email me the daily report (and the weekly one on Mondays)" s={st.sending_on ? "An owner sends them: there is no morning timer yet." : "Nothing goes out while sending is off."}><Switch on={st.me.reports} set={setMy} label="Email me the daily report (and the weekly one on Mondays)" off={busy === "mine"} /></Line>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4"><Button variant="outline" size="sm" disabled={!st.configured || !shown || !shown.ready || busy === "test"} onClick={test}>{busy === "test" ? "Sending" : "Send me a test"}</Button><span className="min-w-0 flex-1 basis-[180px] text-[14px] leading-snug text-muted-foreground">{!st.configured ? "A test needs email to be connected." : shown && !shown.ready ? "There is nothing to send yet." : "The " + kind + " report on this page, to your own address only."}</span></div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4"><Button variant="outline" size={SM} disabled={!st.configured || !shown || !shown.ready || busy === "test"} onClick={test}>{busy === "test" ? "Sending" : "Send me a test"}</Button><span className="min-w-0 flex-1 basis-[180px] text-[14px] leading-snug text-muted-foreground">{!st.configured ? "A test needs email to be connected." : shown && !shown.ready ? "There is nothing to send yet." : "The " + kind + " report on this page, to your own address only."}</span></div>
             <Told m={mine} />
           </div>
         </Card>
@@ -111,7 +113,7 @@ export function Emails() {
           <Card>
             <div className="flex flex-col gap-4">
               <div className="flex items-center gap-4"><span className="min-w-0 flex-1"><h2 className="text-[17px] font-medium tracking-[-0.015em] text-foreground">{st.sending_on ? "Sending is on" : "Sending is off"}</h2><span className="block text-[14px] leading-snug text-muted-foreground">{st.sending_on ? people(on) + " switched on. Reports go when an owner presses Send now" : "Nothing is emailed to anyone." + (st.configured ? " A test to your own address still works" : "")}</span></span><Switch on={st.sending_on} set={(v) => (v ? setAskOn(true) : setSending(false))} label="Sending" off={busy === "sending" || (!st.configured && !st.sending_on)} /></div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><Button size="sm" disabled={!canSend || !shown || !shown.ready || busy === "plan" || busy === "send"} onClick={ask}>{busy === "send" ? "Sending" : busy === "plan" ? "Checking" : "Send the " + kind + " report now"}</Button><span className="min-w-0 flex-1 basis-[160px] text-[14px] leading-snug text-muted-foreground">{whyNot || (shown && !shown.ready ? "There is nothing to send yet." : "To everyone switched on who doesn't have it yet.")}</span></div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><Button size={SM} disabled={!canSend || !shown || !shown.ready || busy === "plan" || busy === "send"} onClick={ask}>{busy === "send" ? "Sending" : busy === "plan" ? "Checking" : "Send the " + kind + " report now"}</Button><span className="min-w-0 flex-1 basis-[160px] text-[14px] leading-snug text-muted-foreground">{whyNot || (shown && !shown.ready ? "There is nothing to send yet." : "To everyone switched on who doesn't have it yet.")}</span></div>
               <Told m={boss} />
               {st.from ? <p className={cn("text-[14px] leading-snug text-muted-foreground", wrap)}>From {st.from}{st.reply_to ? ". Replies go to " + st.reply_to : ""}</p> : null}
             </div>
@@ -126,8 +128,8 @@ export function Emails() {
       </div>
       <Card className="lg:order-1" title="Preview" sub={shown ? <span className={wrap}>Subject: {shown.subject}</span> : "The email as it would be sent"}>
         {p === undefined ? <p role="status" className="animate-pulse py-16 text-center text-[15px] text-muted-foreground">Drawing the {kind} report</p>
-          : "error" in p ? <div className="flex flex-col items-center gap-3 py-12 text-center"><p role="alert" className="max-w-[420px] text-[15px] leading-snug text-muted-foreground">{p.error}</p><Button variant="outline" size="sm" onClick={() => draw(kind)}>Try again</Button></div>
-          : <div className="flex flex-col gap-3">{!p.ready ? <Note>Not ready to send. {p.why}</Note> : null}<div className="mx-auto w-full max-w-[680px]"><Frame html={p.html} title={"Preview of " + named(kind, p.report_date)} /></div></div>}
+          : "error" in p ? <div className="flex flex-col items-center gap-3 py-12 text-center"><p role="alert" className="max-w-[420px] text-[15px] leading-snug text-muted-foreground">{p.error}</p><Button variant="outline" size={SM} onClick={() => draw(kind)}>Try again</Button></div>
+          : <div className="flex flex-col gap-3">{!p.ready ? <Note>Not ready to send. {p.why}</Note> : null}{see ? <div className="mx-auto w-full max-w-[680px]"><Frame html={p.html} title={"Preview of " + named(kind, p.report_date)} /></div> : <Button variant="outline" className="self-start" onClick={() => setSee(true)}>Show the email</Button>}</div>}
       </Card>
     </div>
     <Drawer open={askOn} onClose={() => setAskOn(false)} title="Turn sending on?" sub={people(on) + " switched on right now"} foot={<><Button variant="outline" onClick={() => setAskOn(false)}>Cancel</Button><Button onClick={() => { setAskOn(false); setSending(true); }}>Turn sending on</Button></>}>
