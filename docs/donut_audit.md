@@ -392,6 +392,20 @@ Read at `a5e62c5`: scored March 8 to 28 and July 26 to August 15, 2026, after 21
 5. Using November's price is fine. A price 20% up moves exam 1 by 2 cents.
 6. 42 days are two stretches, not 42 separate seasons. Say so beside the range.
 
+## Exam 2: cleared, run once
+
+Read January 2, 2027, at `e9a9be5`, once Oracle's load has finished. Only learning weeks and orders were looked at, never what sold on the scored days.
+
+**Would missing register lines be caught?** That was the main worry, because they make a false gain.
+
+- A store-week counts only if Oracle's own total for donuts and for fancies, its lines and what was filed are the same. Oracle keeps Munchkins in its Donuts family, so a missing Munchkin line would show.
+- That can't see lines Oracle never had. So the checker looked at items per check on the 1,806 store-days of the six learning weeks: none fell under 0.82 of the store's middle. Six days were far over it, doubled in Oracle, and the program leaves those out.
+- Oracle against Crunchtime, redone by the checker for December 26 to 30, all stores: Munchkins equal on four days and 5 pieces apart on the fifth, donuts within 7.
+
+The rule, the limits and the conditions are exam 1's. Spring and summer must each be above zero. The helper saw the words of the verdicts for two learning weeks, logged it and changed nothing.
+
+**Settled before the run**: nothing is read again after it. If a Munchkin button without a number turns up on a scored day, the result is also given without those store-days. If that or a price 20% up or down changes the verdict, it is "not shown".
+
 ## Still open
 
 Exam 2 and the live test. The checker redoes each from raw rows and adds the result here.
