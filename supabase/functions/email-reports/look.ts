@@ -83,13 +83,13 @@ export function rows(cols: Col[], body: string[][], cls = "") {
   const line = (r: string[], n: number) => `<tr>${r.map((x, i) => td(x, `padding:7px 0 7px ${i ? 8 : 0}px;${n ? `border-top:1px solid ${LINE};` : ""}${i ? "text-align:right;white-space:nowrap;" : ""}vertical-align:top`)).join("")}</tr>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${cls ? ` class="${cls}"` : ""}>${head}${body.map(line).join("")}</table>`;
 }
-/** a store's street, with its city under it in gray */
 /** What to say when a manager clock that never stops was taken out of labor (labor.clock from the database). Nothing when none was */
 // deno-lint-ignore no-explicit-any
 export const clockNote = (c: any, when: string): string => { const S = (c?.stores ?? []) as { name: string }[]; if (!S.length) return ""; const one = S.length === 1;
   return `Adjusted: ${one ? "a manager clock that never stops is" : "manager clocks that never stop are"} left out of labor at ${list(S.map((s) => esc(store(s.name))))}${Number(c.cost) > 0 ? ` (${usd(c.cost)} ${when})` : ""}. ${c.confirmed ? "Payroll said those hours are not paid." : "This is our reading, not confirmed by payroll."}`; };
 /** The line under a store's name, with the clock said when it was taken out there */
 export const withClock = (city: unknown, clock: unknown) => [city, clock === true ? "manager clock left out" : ""].filter(Boolean).join(", ");
+/** a store's street, with its city under it in gray */
 export const place = (name: unknown, city: unknown) => `<b style="font-weight:600">${esc(store(name))}</b>${city ? `<div style="color:${MUTE};font-size:13px;line-height:18px">${esc(city)}</div>` : ""}`;
 export const small = (h: string) => `<div style="color:${MUTE};font-size:13px;line-height:18px">${h}</div>`;
 
