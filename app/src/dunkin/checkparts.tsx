@@ -19,9 +19,10 @@ export function ChecksCard() {
   const q = useChecks(), d = q.d;
   if (!d) return q.err ? null : <Wait h={220} />;
   if (d.allowed === false || !(d.lines || []).length) return null;
-  const v = verdict(d), L = inOrder(d.lines!), old = (d.mornings || []).filter((m) => m.day !== d.morning && m.off.length);
+  const v = verdict(d), L = inOrder(d.lines!), right = L.filter((x) => x.state === "ok"), rest = L.filter((x) => x.state !== "ok"), old = (d.mornings || []).filter((m) => m.day !== d.morning && m.off.length);
   return <Card title="Checked this morning" data-checks sub={wd(d.morning!, "long") + ", " + md(d.morning!) + (d.made_at ? " at " + at(d.made_at) : "")} right={<Badge variant={v.bad ? "destructive" : "success"}>{v.t}</Badge>} info={["Every morning at 8:27 Central, after the reads and before most people look, the numbers are held against each other.", ["Red", "Something is off. The pages that lean on it show \"Being checked\" until it is right. It is asked again each hour until 11:27."], ["Gray", "Small, or not in yet. Nothing to do."], ["Two systems", "Sales, labor, food and items come from Crunchtime. Visits and the average check come from Oracle, the registers. Each is held against the other."]]}>
-    <ul className="lg:columns-2 lg:gap-x-10">{L.map((x) => <Row key={x.k} x={x} morning={d.morning} />)}</ul>
+    {/* what needs a look stays open; what is right is counted, and read on a tap */}{rest.length ? <ul className="lg:columns-2 lg:gap-x-10">{rest.map((x) => <Row key={x.k} x={x} morning={d.morning} />)}</ul> : null}
+    {right.length ? <Fold l="Checked and right" n={right.length}><ul className="lg:columns-2 lg:gap-x-10">{right.map((x) => <Row key={x.k} x={x} morning={d.morning} />)}</ul></Fold> : null}
     {old.length ? <div className="mt-3"><Fold l="Mornings with something off" n={old.length}>{old.map((m) => <div key={m.day} className="border-b border-border py-2.5 last:border-b-0"><b className="block text-[15px] font-medium text-foreground">{wd(m.day)}, {md(m.day)}</b>{m.off.map(([k, t]) => <span key={k} className="block text-[14px] leading-snug text-muted-foreground">{spaced(t)}</span>)}</div>)}</Fold></div> : null}</Card>;
 }
 

@@ -101,7 +101,7 @@ export function QuestionsTab() {
   const of = (x: string) => d.rows.filter((q) => (x === "Put away" ? q.away : !q.away && STATES[q.state] === x)), show = of(s), kinds = Object.keys(KIND).filter((c) => show.some((q) => q.kind === c)), cards = kinds.map((c) => ({ c, L: show.filter((q) => q.kind === c) })), half = show.length / 2, left: typeof cards = [], right: typeof cards = [];
   let n = 0; for (const c of cards) { (n < half ? left : right).push(c); n += c.L.length; }
   const copyAll = () => { const t = plain(d.rows, (c) => full(c) + " (" + c + ")", new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })), ok = () => { setSaid("Copied"); setText(""); setTimeout(() => setSaid(""), 2500); }, no = () => setText(t); try { navigator.clipboard.writeText(t).then(ok, no); } catch { no(); } };
-  const col = (L: typeof cards) => <div className="flex min-w-0 flex-col gap-4">{L.map(({ c, L: Q0 }) => <Card key={c} title={KIND[c]} right={<Tag>{String(Q0.length)}</Tag>}>{groups(Q0).map((g) => <Ask key={g[0].id} qs={g} open={(q) => open({ q })} />)}</Card>)}</div>;
+  /* a topic is one line until it is tapped, so every topic fits on one screen. The first is open, and all of them are when there are only a few questions */ const few = show.length < 9, col = (L: typeof cards) => <Card className="py-1 sm:py-2"><div className="[&>*:first-child]:border-t-0">{L.map(({ c, L: Q0 }) => <div key={s + c} data-topic={c} className="border-t border-border [&>div]:border-t-0"><Fold l={KIND[c]} n={Q0.length} start={few || c === cards[0].c}>{groups(Q0).map((g) => <Ask key={g[0].id} qs={g} open={(q) => open({ q })} />)}</Fold></div>)}</div></Card>;
   return <><div className="flex flex-wrap items-center justify-between gap-3"><div role="group" aria-label="Which questions" className="flex flex-wrap gap-1.5">{["Open", "Asked", "Answered", "Put away"].map((x) => <Chip key={x} on={s === x} n={of(x).length} onClick={() => setS(x)}>{x}</Chip>)}</div>
       <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={!of("Open").length} onClick={copyAll}>{said || "Copy the open questions"}</Button><Button size="sm" onClick={() => open({})}>Ask a question</Button></div></div>
     {text ? <Card title="Copy this" sub="Copying was blocked here, so select it by hand"><textarea readOnly rows={12} value={text} aria-label="The open questions as text" onFocus={(e) => e.target.select()} className={cn(box, "py-2 leading-snug")} /></Card> : null}
@@ -111,10 +111,10 @@ export const QUESTIONS_ABOUT = ABOUT;
 
 /** Under a finding: its questions, or what the page said before when there are none */
 export function FindingQuestions({ kind, children }: { kind: string; children: React.ReactNode }) {
-  const r = useQuestions(), d = r.d, [open, panel] = usePanel(d), L = d ? d.rows.filter((q) => q.kind === kind && !q.away) : [];
+  const r = useQuestions(), d = r.d, [open, panel] = usePanel(d), [all, setAll] = React.useState(false), L = d ? d.rows.filter((q) => q.kind === kind && !q.away) : [], G = groups(L), list = all || G.length < 6 ? G : G.slice(0, 4);
   if (!d) return r.err ? <>{children}</> : <Wait h={200} />;
   if (!L.length) return <>{children}</>;
-  return <Card title="Questions to ask" info={ABOUT} right={<Button size="sm" variant="outline" onClick={() => open({ start: { kind } })}>Ask another</Button>}>{groups(L).map((g) => <Ask key={g[0].id} qs={g} open={(q) => open({ q })} />)}{panel}</Card>;
+  return <Card title="Questions to ask" info={ABOUT} right={<Button size="sm" variant="outline" onClick={() => open({ start: { kind } })}>Ask another</Button>}>{list.map((g) => <Ask key={g[0].id} qs={g} open={(q) => open({ q })} />)}{list.length < G.length ? <button type="button" onClick={() => setAll(true)} className="h-11 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">Show all {G.length} questions</button> : null}{panel}</Card>;
 }
 
 // ---- what the numbers look like before anyone asks
@@ -128,10 +128,11 @@ function SignBody({ s }: { s: Sign }) {
 const SIGNS: Why[] = ["Read from each store's daily totals: hours, labor dollars, overtime and how many people were on. No person's hours or name is read.", ["Signs, not facts", "Each line says what a pattern looks like and shows what it rests on. The store has the answer."], ["Usual", "What stores in the same group with the same visits use, over the same days as the finding. Weekdays are held against the same weekday."], ["Pay an hour", "Before the extra half for overtime, so a store with a lot of overtime isn't taken for one with managers on the clock."], ["By time of day", "Not used: labor by the hour is on file for one day only."]];
 /** Every store over on labor, and what its own totals look like */
 export function LaborSigns() {
-  const r = useAsk<{ stores: Sign[]; from: string; to: string }>("dunkin_labor_signs", {}), L = r.d?.stores || [];
+  const r = useAsk<{ stores: Sign[]; from: string; to: string }>("dunkin_labor_signs", {}), L = r.d?.stores || [], [all, setAll] = React.useState(false);
   if (!r.d) return r.err ? null : <Wait h={260} />;
   if (!L.length) return null;
-  return <Card title="What the numbers look like" sub="Before asking, from store totals" tags={<Tag>Signs, not facts</Tag>} info={SIGNS}><div>{L.map((s) => <Insight key={s.code} t={nm(s.code)} sub={"Looks like " + LOOKS[s.looks][0]} v={s.hours - s.usual_hours >= 0.5 ? "+" + (s.hours - s.usual_hours).toFixed(0) + " hours" : "Same hours"} vsub={s.hours - s.usual_hours >= 0.5 ? "a day" : "as usual"}><SignBody s={s} /></Insight>)}</div></Card>;
+  const tally = Object.entries(L.reduce<Record<string, number>>((t, s) => ({ ...t, [s.looks]: (t[s.looks] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]), top = tally[0], clear = top[1] * 2 > L.length && L.length > 2;
+  return <Card title="What the numbers look like" say={clear ? top[1] + " of " + L.length + " look like " + LOOKS[top[0] as Sign["looks"]][0] : null} sub="Before asking, from store totals" tags={<Tag>Signs, not facts</Tag>} info={SIGNS}><div>{(all ? L : L.slice(0, 4)).map((s) => <Insight key={s.code} t={nm(s.code)} sub={"Looks like " + LOOKS[s.looks][0]} v={s.hours - s.usual_hours >= 0.5 ? "+" + (s.hours - s.usual_hours).toFixed(0) + " hours" : "Same hours"} vsub={s.hours - s.usual_hours >= 0.5 ? "a day" : "as usual"}><SignBody s={s} /></Insight>)}</div>{L.length > 4 ? <button type="button" onClick={() => setAll(!all)} className="h-11 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : "Show all " + L.length + " stores"}</button> : null}</Card>;
 }
 
 // ---- after the hours that belong elsewhere are out
