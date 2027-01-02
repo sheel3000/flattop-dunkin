@@ -3,7 +3,9 @@
 
 /** A store over a stretch, as the database sends it: [code, sales, days with sales, food, paper, every line of the vendor bills, labor, days with labor, days with a distributor bill, what the delivery apps kept] */
 export type Row = [string, number, number, number | null, number | null, number | null, number | null, number, number, number | null];
-export type Months = { allowed: boolean; first: string | null; last_day: string | null; months: [string, Row[]][] };
+export type Months = { allowed: boolean; first: string | null; last_day: string | null; months: [string, Row[]][]; /** stores whose opening day is on file: the day each joins a comparison with a year ago, 78 weeks on */ counts?: Record<string, string> };
+/** The rows that may be held against a year before the month or stretch that starts on from */
+export const settled = (rows: Row[], counts: Months["counts"], from: string): Row[] => rows.filter((r) => !counts?.[r[0]] || counts[r[0]] <= from);
 /** What the owner gave. null: not in */
 export type Numbers = { royalty: number | null; ad_fund: number | null; payroll_tax: number | null; rent: Record<string, number> };
 export const NONE: Numbers = { royalty: null, ad_fund: null, payroll_tax: null, rent: {} };
@@ -54,9 +56,9 @@ export function mostly(p: Pick<Peer, "gap" | "food" | "labor">): string { const 
 
 export type Slide = { code: string; /** share left, oldest first */ v: number[]; drop: number; /** points against the same month a year before, or null */ year: number | null; /** points of the drop that came from each */ food: number; labor: number };
 /** Stores whose share left fell three months in a row, up to and with the month given. of: how many stores have all four months */
-export function slides(M: [string, Row[]][], month: string): { of: number; keys: string[]; L: Slide[] } {
+export function slides(M: [string, Row[]][], month: string, counts?: Months["counts"]): { of: number; keys: string[]; L: Slide[] } {
   const at = M.findIndex((m) => m[0] === month); if (at < 3) return { of: 0, keys: [], L: [] }; const W = M.slice(at - 3, at + 1), keys = W.map((m) => m[0]), ly = M.find((m) => m[0] === Number(month.slice(0, 4)) - 1 + month.slice(4)); let of = 0; const L: Slide[] = [];
-  for (const r of W[3][1]) { const q = W.map((m) => m[1].find((x) => x[0] === r[0])); if (!q.every((x, i) => whole(x, daysIn(keys[i])))) continue; of++; const Q = q as Row[], v = Q.map(share); if (!(v[0] > v[1] && v[1] > v[2] && v[2] > v[3])) continue; const y = ly?.[1].find((x) => x[0] === r[0]), a = Q[0], z = Q[3], of1 = (x: Row, i: number[]) => (100 * i.reduce((t, k) => t + Number(x[k] || 0), 0)) / x[1];
+  for (const r of W[3][1]) { const q = W.map((m) => m[1].find((x) => x[0] === r[0])); if (!q.every((x, i) => whole(x, daysIn(keys[i])))) continue; of++; const Q = q as Row[], v = Q.map(share); if (!(v[0] > v[1] && v[1] > v[2] && v[2] > v[3])) continue; const y = settled(ly?.[1] || [], counts, month + "-01").find((x) => x[0] === r[0]), a = Q[0], z = Q[3], of1 = (x: Row, i: number[]) => (100 * i.reduce((t, k) => t + Number(x[k] || 0), 0)) / x[1];
     L.push({ code: r[0], v, drop: v[0] - v[3], year: whole(y, daysIn(month)) ? v[3] - share(y) : null, food: of1(z, [3, 4]) - of1(a, [3, 4]), labor: of1(z, [6]) - of1(a, [6]) }); }
   return { of, keys, L: L.sort((a, b) => b.drop - a.drop) };
 }

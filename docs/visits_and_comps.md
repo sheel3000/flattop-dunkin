@@ -39,4 +39,11 @@ A store counts from 78 weeks (546 days) after its first day of $100 or more, so 
 
 ## Not changed, on purpose
 
-`donut_expect`, `donut_money_refresh`, `dunkin_donut_pilot`, `order_guide_store`, `schedule_forecast`, `forecast_keep`, `forecast_score`, `offers_bring_make`, `addons_make`, `menu_stores_make`, `use_check`: each holds Crunchtime's count against itself on one side of the change. Order type pages show Oracle's own list, Mobile Guest in. `insight_opened` and `insight_new_stores` still use every store as a comparison, settling or not.
+`donut_expect`, `donut_money_refresh`, `dunkin_donut_pilot`, `order_guide_store`, `schedule_forecast`, `forecast_keep`, `forecast_score`, `offers_bring_make`, `addons_make`, `menu_stores_make`, `use_check`: each holds Crunchtime's count against itself on one side of the change. How people order shows Oracle's own list, Mobile Guest in. The counter leaves it out of its check count and average, and says so; its sales stay. Today so far (`dunkin_more`) still has it in.
+
+## Where the 78 weeks count
+
+- Same stores, streaks, goals, the stores table, labor, profit, food cost, orders, the Find money map and the labor finding (also as comparisons).
+- `insight_new_stores` never holds a sister against a store that opened after sales on file start, and doesn't judge a sister that was settling when the new one opened. `insight_opened` is an older version nothing calls.
+- How people order and pay, by month: Oracle's totals hold every store. A settling store is taken off both years once its own months are in `orc_store_month` for both; until then the page says they are still in. December 2025 is being read store by store.
+- Items: nothing to do yet. Item sales start September 14, 2026, so no item is held against a year ago before September 2027. They are kept by state, not by store: before then `item_days_kept` needs the settling stores apart.

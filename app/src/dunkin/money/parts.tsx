@@ -11,7 +11,7 @@ import { Icon } from "@/components/ui/icons";
 import { sureOf } from "@/dunkin/money/sure";
 
 export type Kind = "visits" | "broke" | "labor" | "opened" | "hour" | "fees" | "bacon" | "prices" | "munchkins" | "orders" | "cash" | "use";
-export type Assume = { keep: number; crew: [number, number]; wage_floor: number; labor_gap: number; low_hour: number; visit_drop: number; visit_usd: number; near_miles: number; far_miles: number; broke: number; bacon_over: number; price_under: number; odd_price: number; keyed_days: number; keyed_share: number; /** the spare on top of a weekday's busiest day, and the yearly dollars a store has to reach. Absent on the older answer */ order_spare?: number; order_usd?: number; /** points past the middle store, and the yearly dollars a store has to reach */ use_over?: number; use_usd?: number };
+export type Assume = { keep: number; crew: [number, number]; wage_floor: number; labor_gap: number; low_hour: number; visit_drop: number; /** sales lost there a day for a store to be named */ visit_day?: number; /** a sister within this share of its year before has come back */ back?: number; /** stores a state needs before one of them can be called low */ price_stores?: number; near_miles: number; far_miles: number; broke: number; bacon_over: number; price_under: number; odd_price: number; keyed_days: number; keyed_share: number; /** the spare on top of a weekday's busiest day, and the yearly dollars a store has to reach. Absent on the older answer */ order_spare?: number; order_usd?: number; /** points past the middle store, and the yearly dollars a store has to reach */ use_over?: number; use_usd?: number };
 export type IRow = { kind: Kind; tag: "cost" | "sales" | "ask"; usd: number | null; usd_high: number | null; n?: number | null; claim: string; x: any; link: string };
 export type IList = { allowed: boolean; refreshed: string | null; assume: Assume; rows: IRow[] };
 type IStore = { allowed: boolean; refreshed: string | null; near: [string, number][] | null; rows: IRow[] };
@@ -21,26 +21,28 @@ export const ICON: Record<Kind, IconName> = { visits: "user", broke: "trending-u
 /** A store by its street, or by its number when it isn't in the list of stores */
 export const nm = (c: string) => H.by[c]?.short || c;
 export const city = (c: string) => H.by[c]?.city || "";
-/** "$171K", and under it "to $358K a year". A finding with no dollars says how many stores */
-export const dollars = (r: IRow): [string, string] => (r.usd == null ? (r.n ? [String(r.n), r.n === 1 ? "store" : "stores"] : ["", ""]) : [k(r.usd), r.usd_high && r.usd_high > r.usd * 1.05 ? "to " + k(r.usd_high) + " a year" : "a year"]);
+/** "$171K", and under it "to $358K a year". A finding with no dollars says how many stores. One measured on some days only says those days, never a year */
+export const dollars = (r: IRow): [string, string] => (r.usd == null && r.x?.seen && r.x?.days ? [k(r.x.seen), "over " + r.x.days + (r.x.weekend ? " weekend days" : " weekdays")] : r.usd != null && r.kind === "broke" ? ["from " + k(r.usd), "a year"] : r.usd != null && r.kind === "hour" ? [k(r.usd), "a year"] : r.usd != null && r.kind === "prices" ? [k(r.usd), "a year at most"] : r.usd == null ? (r.n ? [String(r.n), r.n === 1 ? "store" : "stores"] : ["", ""]) : [k(r.usd), r.usd_high && r.usd_high > r.usd * 1.05 ? "to " + k(r.usd_high) + " a year" : "a year"]);
 /** The quiet line under each finding for the group */
 export function sub(r: IRow, a: Assume): string {
   const x = r.x || {};
   switch (r.kind) {
-    case "visits": return "Visits down " + Math.abs(x.pct) + "% on a year before, " + r.n + " stores";
-    case "broke": return (x.codes || []).slice(0, 2).map(nm).join(" and ") + ((x.codes || []).length > 2 ? " and more" : "");
+    case "visits": return "Visits down " + Math.abs(x.pct) + "% on a year before, " + r.n + " stores. Measured, not a year's worth";
+    case "broke": return (x.codes || []).slice(0, 2).map(nm).join(" and ") + ((x.codes || []).length > 2 ? " and more" : "") + ". The cause isn't known";
     case "labor": return x.clock && (x.clock.stores || []).some((s: any) => s.paid !== "paid") ? k(x.clock.file_usd) + " on file, before leaving out manager clocks" : "Over in all four tests, smallest gap used";
-    case "opened": return "Within " + a.near_miles + " straight-line miles. Moved, not gone";
-    case "hour": return x.start ? x.start + " of them ring under $" + a.low_hour + ". Start there" : "Sales against the cost of staying open";
-    case "fees": return "The dollars are the surcharge and the newer fuel charge together";
+    case "opened": return "Half a year on, within " + a.near_miles + " straight-line miles." + (x.back ? " " + x.back + " more fell at first and came back" : " Moved, not gone");
+    case "hour": return "If " + (x.crew ?? a.crew[0]) + " people go home an hour sooner." + (x.start ? " " + x.start + " of them ring under $" + a.low_hour : "");
+    case "fees": return x.one?.sub || "Two charges on the kitchen's weekly bills";
     case "bacon": return Math.round(a.bacon_over * 100) + "% or more, in two stretches on their own";
-    case "prices": return "The 30 items that ring the most";
+    case "prices": return "At most. The 30 items that ring the most";
     case "munchkins": return x.weeks + " weeks of the last year had two";
-    case "orders": return x.never + " of them never changed a day's order in 90 days";
-    case "use": return "Recipes times the register, against the bills. Bacon aside";
+    case "orders": return x.never + " of them never changed a day's order in 90 days. No dollars until the live test is read, February 5";
+    case "use": return x.luck ? "Mostly coffee, espresso and cold brew. " + k(x.luck) + " that chance alone would show is taken off" : "Recipes times the register, against the bills. Bacon aside";
     case "cash": return "Days keyed, and keyed against expected";
   }
 }
+/** The lines of the list, most dollars first. The kitchen's two charges are one finding with a line each */
+export const linesOf = (rows: IRow[]): IRow[] => { const v = (r: IRow) => r.usd ?? r.x?.seen ?? -1; return rows.flatMap((r) => (r.kind === "fees" && r.x?.lines?.length ? (r.x.lines as { usd: number; claim: string }[]).map((l) => ({ ...r, usd: l.usd, claim: l.claim, x: { ...r.x, one: l } })) : [r])).sort((a, b) => v(b) - v(a)); };
 /** How sure the finding is, as a small word. asks: on the finding's own page, where a tap says why */
 export function SureTag({ kind, asks }: { kind: string; asks?: boolean }) {
   const s = sureOf(kind); if (!s) return null; const two = s.w === "Checked two ways", c = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card px-2.5 py-0.5 text-[13px] font-medium leading-tight text-fu-body ", mark = <Icon name={two ? "check" : s.w === "Early" ? "clock" : "info"} size={13} className={two ? "shrink-0 text-fu-positive-text" : "shrink-0 text-muted-foreground"} />;
@@ -54,7 +56,7 @@ export function StoreInsights({ code, tag }: { code: string; /** say that it doe
   const q = useAsk<IStore>("dunkin_store_insights", { p_store: code }), d = q.d, open = useHours().all;
   if (!d) return q.err ? null : <Wait h={120} />;
   const near = (d.near || []).slice(0, 3);
-  return <Card title="Insights" tags={tag ? <Tag icon="calendar">A year, not the days picked</Tag> : undefined} sub={d.rows.length ? undefined : "Nothing stands out at this store"} info={["Findings that hold up at this store two ways or in two periods. Dollars are a year, at the low end of each range.", "Cost to cut and lost sales are different money and are never added together.", "Miles are straight-line, from address to address. A drive is longer."]} right={<See onClick={() => go("money")} label="See all findings">All findings</See>}>
+  return <Card title="Insights" tags={tag ? <Tag icon="calendar">A year, not the days picked</Tag> : undefined} sub={d.rows.length ? undefined : "Nothing stands out at this store"} info={["Findings that hold up at this store two ways or in two periods. Dollars are a year, at the low end of each range, unless the line says which days.", "Cost to cut and lost sales are different money and are never added together.", "Miles are straight-line, from address to address. A drive is longer."]} right={<See onClick={() => go("money")} label="See all findings">All findings</See>}>
     {d.rows.length ? <div>{d.rows.map((r) => <Row key={r.kind} r={r} />)}</div> : null}
     {near.length ? <div className={d.rows.length ? "mt-1 border-t border-border pt-3" : ""}><p className="text-[14px] text-muted-foreground">Nearest sister stores, straight-line miles</p><div className="mt-2 flex flex-wrap gap-1.5">{near.map(([c, mi]) => <button key={c} type="button" onClick={() => set({ peek: c })} className="flex min-h-9 items-center gap-1.5 rounded-full border border-input bg-card px-3 text-left text-[14px] font-medium text-fu-body hover:bg-accent"><span>{nm(c)}</span><span className="whitespace-nowrap tabular-nums text-muted-foreground">{mi} mi{open.has(c) ? ", 24 hours" : ""}</span></button>)}</div></div> : null}
   </Card>;
@@ -63,6 +65,6 @@ export function StoreInsights({ code, tag }: { code: string; /** say that it doe
 export function TopInsights({ n = 4, tag }: { n?: number; /** say that it doesn't follow the days picked */ tag?: boolean }) {
   const q = useAsk<IList>("dunkin_insights", { p_what: "list" }), d = q.d;
   if (!d) return q.err ? null : <Wait h={240} />;
-  return <Card title="Find money" tags={tag ? <Tag icon="calendar">A year, not the days picked</Tag> : undefined} info={["The largest findings for every store together, in dollars a year at the low end of each range.", "Cost to cut and lost sales are different money and are never added together."]} right={<See onClick={() => go("money")} label="See all findings">{"All " + d.rows.length}</See>}>{d.rows.length ? <div>{d.rows.slice(0, n).map((r) => <Row key={r.kind} r={r} s={sub(r, d.assume)} />)}</div> : <None t="Nothing worked out yet" />}</Card>;
+  return <Card title="Find money" tags={tag ? <Tag icon="calendar">A year, not the days picked</Tag> : undefined} info={["The largest findings for every store together, in dollars a year at the low end of each range. Where only some days were measured, the dollars are for those days.", "Cost to cut and lost sales are different money and are never added together."]} right={<See onClick={() => go("money")} label="See all findings">{"All " + d.rows.length}</See>}>{d.rows.length ? <div>{linesOf(d.rows).slice(0, n).map((r) => <Row key={r.claim} r={r} s={sub(r, d.assume)} />)}</div> : <None t="Nothing worked out yet" />}</Card>;
 }
 export { Tag };
