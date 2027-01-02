@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Seg, Tag } from "@/components/kit";
 import { Move, None } from "@/dunkin/parts";
-import { H, S, chg, fmtD, md, mdY, num, set, useAsk, type View } from "@/dunkin/core";
+import { H, S, chg, fmtD, md, mdY, num, set, useAsk, usePeriod, type View } from "@/dunkin/core";
 
 export type Side = "prev" | "year";
 /** Days on file on both sides have to cover at least half of what is on file here: one matching day says nothing about a year */
@@ -18,10 +18,15 @@ export function useSides<T extends { on_file?: { first?: string | null } | null 
   const [pick, setPick] = React.useState<Side>("prev"), has = { prev: !!a.d && ok(a.d), year: !!y.d && ok(y.d) }, side: Side | null = has[pick] ? pick : has.prev ? "prev" : has.year ? "year" : null;
   return { d: side === "year" ? y.d : a.d, err: a.err, again: a.again, side, with: side ? p[side] : null, both: has.prev && has.year, setPick };
 }
-/** Before or a year ago. Shown only when both can be answered */
-export const SidePick = ({ q }: { q: { side: Side | null; both: boolean; setPick: (s: Side) => void } }) => (q.both ? <Seg o={["Before", "Year ago"]} v={q.side === "year" ? "Year ago" : "Before"} on={(x) => q.setPick(x === "Year ago" ? "year" : "prev")} /> : null);
+/** What the stretch just before is called: a day and a week are held against the week before, a month against the month before */
+export const beforeWord = (k: string) => (k === "month" ? "Month before" : k === "range" ? "Days before" : "Week before");
+/** What to hold the numbers against: the stretch before, or a year ago. Shown only when both can be answered */
+export const SidePick = ({ q }: { q: { side: Side | null; both: boolean; setPick: (s: Side) => void } }) => { const was = beforeWord(usePeriod().k); return q.both ? <Seg o={[was, "Year ago"]} v={q.side === "year" ? "Year ago" : was} on={(x) => q.setPick(x === "Year ago" ? "year" : "prev")} /> : null; };
 /** "+3.2%" beside its arrow, and what it is held against */
 export const Against = ({ v, on }: { v: number | null; on: string }) => (v == null ? null : <><Move className="h-auto" v={v} t={chg(v)} /> <span>on {on}</span></>);
+
+/** "on Fri, Jan 2, 2026" for a day, "in Nov 2026" for anything longer, for the middle of a sentence */
+export const inOn = (vs: string) => (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(vs) && !/ to /.test(vs) ? "on " : "in ") + vs;
 
 /** "On file for 14 of 31 days", only when it isn't all of them */
 export const OnFile = ({ n, of }: { n: number; of: number }) => (n < of ? <Tag icon="calendar">On file for {num(n)} of {num(of)} days</Tag> : null);
