@@ -29,6 +29,7 @@ import { StoreInsights } from "@/dunkin/money/parts";
 import { StoreGoals } from "@/dunkin/goalparts";
 import { StoreHoursCard, useHours } from "@/dunkin/storehours";
 import { StoreQuestions } from "@/dunkin/money/questions";
+import { StoreDo } from "@/dunkin/storeactions";
 import { StoreMonths, type CM, type SM } from "@/dunkin/pages/Months";
 import { BOOK, LINE, checkChg, checkOf, compPct, foodAt, holIn, laborPct, laborPct7, looks, middle, monthName, otPremium, pc1, rankIn, signed, span, txChg, priceOf, useStoreWorth, voidPct, whySales, yearChg, type Look, type WStore, type Worth } from "@/dunkin/worth";
 
@@ -71,6 +72,7 @@ export function Store() {
   const cleared = kr ? READS[String(kr[ci("reading")] || "")] : undefined, trend28 = range(addD(day, -27), 28).map((q) => H.sales[q]?.[id]?.[0] ?? null), holLine = hol.length ? hol.join(" and ") + (hol.length === 1 ? " is" : " are") + " in the last 7 days" : "";
   const os = x && x.over_short && x.over_short.keyed_days ? x.over_short : null, upTo = "the 28 days to " + wd(day) + ", " + mdY(day);
   return <Page title={title} sub={where(s) + (long ? ". " + v.label : "")} right={right} tags={rYr && yr != null ? <Tag icon="store">No. {rYr.at} of {rYr.of} on growth</Tag> : undefined} info={[!long && ["Where it stands", rYr && yr != null ? "No. " + rYr.at + " of " + rYr.of + " stores on sales against a year ago: " + signed(yr) + " over 28 days" + (why ? ", " + why : "") + "." : x && x.net ? money(x.net) + " in the 28 days to " + md(day) + "." : "No sales on file for the 28 days to " + md(day) + "."], ["Source", "Read from Crunchtime, the vendors' bills and Oracle. Store totals only: nothing here is about any one person."], ["No grades", "Only food cost has a target; every other number is this store against its own history or the middle store."]]}>
+    <StoreDo key={"do" + id} code={id} settled={settled} />
     {!long ? null : !v.have.length ? <Card><Later s={"Nothing is on file for " + v.label + "."} /></Card> : !one.d ? one.err ? <Oops t={one.err} again={one.again} /> : <><Wait h={330} /><Wait h={260} /></> : <>
       <PeriodHead v={v} d={one.d} codes={[id]} place={spot ? <Tag icon="store">No. {spot.at} of {spot.of} on sales</Tag> : undefined} />
       <PeriodLine v={v} d={one.d} /></>}
