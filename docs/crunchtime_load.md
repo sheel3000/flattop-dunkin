@@ -285,7 +285,7 @@ select public.ct_history_status();                                              
 select public.ct_history_hold('items 2026-10-25 to 2026-12-23');                     -- stops it by hand
 ```
 
-`ct_history_go` says no after the third "Not accepting requests" of a day, or after one 429 or other error that day (`20270102140000_history_go_on.sql`).
+A day runs from 7:45 AM to 7:45 AM Central here, so a night is one day (`20270102201000_history_night_day.sql`). `ct_history_go` says no after the third "Not accepting requests" of a day, or after one 429 or other error that day (`20270102140000_history_go_on.sql`).
 A load also ends by itself when the database reaches 2,500 MB, and at the first add-on or donut-hour write that fails.
 
 How far it is: "got" store-days, "next" the day it is on, "waits" why it is waiting. Days read before donut hours were kept are asked once more with
