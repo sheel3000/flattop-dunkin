@@ -10,7 +10,7 @@ export type { Kind, Period, View };
 
 export const db = createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb_publishable_jfJnn7N7ROwQ2KJCtqU4ag_K7zyGvAA");
 
-export type Store = { code: string; name: string; city: string | null; state: string | null; /** the street part of the name */ short: string; /** the store number in front of it */ no: string };
+export type Store = { code: string; name: string; city: string | null; state: string | null; /** the street part of the name */ short: string; /** the store number in front of it */ no: string; /** false until it rings up its first sale */ sold?: boolean };
 export type Feed = { feed: string; works: boolean; note: string | null; fields: string[] | null };
 export type History = { allowed: boolean; stores?: { code: string; name: string; city: string | null; state: string | null }[]; in_crunchtime?: { all: number; active: number }; sales?: any[][]; labor?: any[][]; checks?: any[][]; item_days?: { day: string; stores: number }[]; feeds?: Feed[]; pulled?: string | null; /** every day on file: [day, stores with sales, stores with labor]. Absent on the older function */ days?: [string, number, number][]; /** the first day the store rows cover */ from?: string };
 export type Scope = { type: "all" | "state"; value: string | null };
@@ -92,6 +92,8 @@ function put(d: Rows) { const one = (o: Day<number[]>, rows: any[][] | undefined
 function build(d: History) {
   H.stores = (d.stores || []).map((s) => { const m = /^\s*(\d+)\s*-\s*(.+)$/.exec(s.name || ""); return { ...s, name: s.name || s.code, short: street(m ? m[2] : s.name) || s.code, no: m ? m[1] : "" }; });
   H.by = Object.fromEntries(H.stores.map((s) => [s.code, s]));
+  // a store that has never rung up a sale keeps its name here (a list of stores not open yet can say it) and stays out of every menu, list and count until it does
+  const sold = H.stores.filter((s) => s.sold !== false); if (sold.length) H.stores = sold;
   H.sales = {}; H.labor = {}; H.checks = {}; put(d);
   // the first read carries the latest weeks of store rows and, on the newer function, the list of every day on file. Older days are read when one is picked
   const listed = Array.isArray(d.days) ? d.days.filter((x) => Number(x[1]) > 0).map((x) => String(x[0])) : [];

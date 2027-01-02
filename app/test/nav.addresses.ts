@@ -22,4 +22,6 @@ export const WAS: Record<string, string> = {
   "itemprofit": "Profit > By menu item > Every item",
   "itemprofit/stores": "Profit > By menu item > By store",
   "itemprofit/prices": "Profit > By menu item > Offers and prices",
+  "delivery/on": "Sales > Delivery > Is it on",
+  "reviews/google": "Guests > Reviews > Google page",
 };

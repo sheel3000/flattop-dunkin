@@ -26,6 +26,7 @@ import { DayReasons, useWeather } from "@/dunkin/weatherparts";
 import { dayWords } from "@/dunkin/weather";
 import { HomeStreaks, SlipLine, Ups } from "@/dunkin/streakparts";
 import { AheadTab, CameBar, HomeAhead, SurpriseLine, cameSay, useCame } from "@/dunkin/forecastparts";
+import { AppsAlert } from "@/dunkin/onlineparts";
 import { BOOK, FOOD_ALL, FLOOR, KINDS, LINE, MISSING, chgOf, checkChg, checkOf, foodAt, foodRows, foodSum, headFor, holIn, laborPct, laborPct7, looks, middle, monthName, nameOf, otPremium, pc1, placeOf, signed, span, txChg, upDown, useWorth, whySales, yearChg, type Food, type FoodRow, type Head, type Look, type Side, type WStore, type Worth } from "@/dunkin/worth";
 
 const TABS = [{ k: "", l: "Overview" }, { k: "ahead", l: "Next 7 days" }, { k: "worth", l: "Worth a look" }, { k: "ranks", l: "Ranks" }, { k: "food", l: "Food cost" }];
@@ -220,7 +221,7 @@ export function Home() {
       {!P ? wait || <Card><None icon="clock" t={"Nothing on file for " + v.label} /></Card> :
         sub === "worth" ? <><WorthTab L={list} ready={ready} w={own ? null : d} missing={own ? [] : missing} busy={own ? "" : busy} v={own ? v : undefined} tags={in7 || <Part v={v} d={P} labor />} />{own ? <PeriodGaps v={v} d={P} /> : null}</> :
         sub === "ranks" ? <RanksTab w={null} L={PS} fd={null} day={S.day} by={rankBy} setBy={setRankBy} P={P} /> : <>
-          <HomeTodo />
+          <AppsAlert /><HomeTodo />
           <PeriodHead v={v} d={P} codes={codes} />
           <PeriodLine v={v} d={P} />
           <HomeAhead />
@@ -241,6 +242,7 @@ export function Home() {
       sub === "worth" ? <WorthTab L={L} ready={short} w={d} missing={missing} busy={busy} /> :
       sub === "ranks" ? <RanksTab w={d} L={St} fd={fd.d} day={S.day} by={rankBy} setBy={setRankBy} /> :
       sub === "food" ? <FoodTab fd={fd.d} err={fd.err} again={fd.again} day={S.day} on={on} all={all} /> : <>
+        <AppsAlert />
         <div className="grid gap-4 lg:grid-cols-2"><DayCard h={h} w={d} ok={short} />
           {/* on a phone what needs him comes right after the day; on a laptop the week stands beside the day */}<div className="contents lg:[&>*]:order-2 lg:[&>*]:col-span-2"><HomeTodo /><WorthCard L={L} ready={short} err="" again={w.again} rest={restLine} tags={holIn(d).length ? <Tag icon="calendar">Holiday week</Tag> : undefined} top={<><SurpriseLine wait={!short} /><SlipLine /></>} /></div>
           <WeekCard h={h} w={d} /></div>

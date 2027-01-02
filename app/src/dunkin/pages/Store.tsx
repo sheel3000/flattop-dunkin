@@ -37,6 +37,7 @@ import { StoreInsights } from "@/dunkin/money/parts";
 import { StoreGoals } from "@/dunkin/goalparts";
 import { StoreHoursCard, useHours } from "@/dunkin/storehours";
 import { StoreQuestions } from "@/dunkin/money/questions";
+import { StoreOnline } from "@/dunkin/onlineparts";
 import { StoreSellMore } from "@/dunkin/sellmoreparts";
 import { StorePlan } from "@/dunkin/superstarparts";
 import { StoreMonths, type CM, type SM } from "@/dunkin/pages/Months";
@@ -90,7 +91,7 @@ export function Store() {
   const week7 = aq.d?.weeks?.["7"], pm = pfq.d ? wholeMonths(pfq.d).map(([mo, l]) => ({ mo, r: l[0] })).filter((q) => whole(q.r, daysIn(q.mo)) && q.mo <= day.slice(0, 7)).pop() : undefined, left = pm ? addUp([pm.r]) : null, T = long && one.d ? total(one.d, [id]) : null, wait = (q: { d: unknown; err: string }, ok: boolean) => (ok && !q.d && !q.err ? undefined : null), foodWord = f ? monthName(f.m.month, false) : "";
   return <Page title={title} sub={where(s) + (long ? ". " + v.label : "")} right={right} tabs={<TabLine label="Parts of this store" items={TABS.map((l) => ({ k: l, l, n: l === "Selling" ? warn || undefined : undefined, on: l === tab, run: () => setTab(l) }))} />} info={[!long && ["Where it stands", rYr && yr != null ? "No. " + rYr.at + " of " + rYr.of + " stores on sales against a year ago: " + signed(yr) + " over 28 days" + (why ? ", " + why : "") + "." : x && x.net ? money(x.net) + " in the 28 days to " + md(day) + "." : "No sales on file for the 28 days to " + md(day) + "."], ["Source", "Read from Crunchtime, the vendors' bills and Oracle. Store totals only: nothing here is about any one person."], ["No grades", "Only food cost has a target; every other number is this store against its own history or the middle store."]]}>
     {tab === "Plan" ? <StorePlan key={"do" + id} code={id} /> : null}
-    {tab === "Selling" ? <StoreSellMore key={"sm" + id} code={id} /> : null}
+    {tab === "Selling" ? <><StoreSellMore key={"sm" + id} code={id} /><StoreOnline code={id} /></> : null}
     {tab === "Numbers" ? <>{!long ? null : !v.have.length ? <Card><Later s={"Nothing is on file for " + v.label + "."} /></Card> : !one.d ? one.err ? <Oops t={one.err} again={one.again} /> : <><Wait h={330} /><Wait h={260} /></> : <>
       <PeriodHead v={v} d={one.d} codes={[id]} />
       {all ? <StorePlaces v={v} d={all} id={id} /> : <Wait h={300} />}
