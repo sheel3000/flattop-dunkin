@@ -140,11 +140,78 @@ What was thrown out, given away, eaten or moved. Which flavor ran out, and when.
 ## What would make it better, in order
 
 1. **Start with Munchkins**: at stores that take two packs of a kind and ring up under half, try one.
-2. **Trim the store's own order** instead of replacing it with a forecast. Leave alone the stores that ring up over 80% of what comes.
-3. **Test it for real**: some stores trim, some don't, for four weeks, and compare what was paid and rung up. That needs no count of waste.
+2. **Leave donut orders as they are until flavors are counted.** No simple rule for donuts stays above zero if half the people don't take another flavor.
+3. **Test it for real, each store swapping week by week** between its own order and the trimmed one. That needs no count of waste, but it takes long: see "How many days it takes". (An earlier version of this page said half the stores for four weeks. That was wrong: it couldn't have shown $5.)
 4. **Count two kinds of thing at 5 stores for two weeks**: what is left at close, by flavor, and the time a flavor runs out. That settles the two unknowns that decide the sign.
 5. Have cashiers press a flavor on boxes.
 6. Know the free donut days and big pre-orders ahead.
+
+## Does the Munchkin finding survive?
+
+Totals, December 10 to 30, a store and day. Each line is assumed, to see what breaks it.
+
+| What if | A fifth at most | No limit, one pack of each kind |
+|---|---|---|
+| Nothing (totals) | +$7.61 | +$13.61 |
+| Kinds sell unevenly, half take another | +$5.70 | +$9.79 |
+| The same, and one kind was used up on 1 day in 10 | +$5.68 | +$9.39 |
+| The same, on 1 day in 4 | +$5.30 | +$8.54 |
+| One kind used up on 1 day in 4, nobody takes another | +$2.31 | +$1.61 |
+| A quarter of what wasn't rung up was handed out first, one kind used up 1 day in 10, half take another | +$3.24 | +$3.21 |
+| Half was handed out first, one kind used up 1 day in 4, half take another | -$0.38 | -$7.33 |
+| The same, nobody takes another | -$8.73 | -$22.76 |
+
+- **It survives a few days of running out of one kind. It survives a quarter being giveaways. It doesn't survive half being giveaways.**
+- This takes giveaways as needed before sales. Munchkins handed out at close because they were left cost nothing to lose.
+- So the limit of a fifth is right until stores count. "No limit" earns more when all goes well and loses far more when it doesn't.
+
+## How many days it takes
+
+For 4 chances in 5 that a 95% range clears zero. From the swings of normal December days; holidays swing more. It is a rough guide from 18 days.
+
+**Scoring past or live days on paper** (all 46 stores):
+
+| True gain, a store and day | Donuts, trim rule | Donuts, the helper's December orders | Munchkins, a fifth |
+|---|---|---|---|
+| $2 | 530 days | about 115 | 23 |
+| $5 | 90 | about 20 | 6 |
+| $10 | 24 | about 5 | 5 |
+
+- With 10 stores it takes about a third more days for donuts ($5: 116) and for Munchkins ($2: 30). **Days matter more than stores**, because a busy day hits every store at once.
+- These days shrink chance only. More days do nothing for the flavor question or for what wasn't rung up.
+
+**A real trial**, each store swapping week by week, all 46 stores: days in all
+
+| True gain | Donuts | Munchkins |
+|---|---|---|
+| $2 | 1,172 | 408 |
+| $5 | 188 | 66 |
+| $10 | 47 | 17 |
+
+With 10 stores, about 4.6 times as long. A store's profit swings by about $83 a day on donuts and $49 on Munchkins for reasons that have nothing to do with the order. Comparing one half of the stores with the other is worse: on donuts it couldn't show even $10, however long it ran, if stores drift apart as they did in December.
+
+**So counting beats a longer test.** It answers the flavor question that no number of days can.
+
+## The best simple rule
+
+**Munchkins**: take the share of its order the store rang up on every day known so far. Order the 79th-in-a-hundred share of them, in full packs, never more than a fifth down, never the last pack of a kind. In practice: one pack less of a kind that comes two at a time.
+
+**Donuts**: none yet. Trimming by the same rule, packs off the biggest kinds:
+
+| At most | All take another | Half do | Nobody does |
+|---|---|---|---|
+| A fifth down | +$5.82 +- 4.85 | -$10.57 to -$4.68 | -$26.95 to -$15.18 |
+| A tenth down | +$4.32 +- 2.52 | -$4.85 to -$1.42 | -$14.02 to -$7.17 |
+
+(The two ends: picks are fair, or flavors sell the way they are ordered.)
+
+The only donut cut that stayed above zero with half taking another: a tenth off where a store **never** rang up 70% of its order on any day so far. That makes $2.07 to $3.87 there, but it covers 48 of 943 store-days at 8 stores, about 11 to 20 cents a store and day over all. It was one more try on days already looked at.
+
+## The live exam
+
+Checked January 1, 2027, evening. **Nothing that saves it was in the database yet.** `donut_suggestions` can't be used for it: it is written again when the morning job runs twice, its scores are written again for 14 days, the service role can change or delete its rows, nothing stops that, and it holds no rivals. What it needs was sent to the helper: insert only, blocked from change or deletion, a chained fingerprint, the database's own clock, every rival saved that morning, settings and function fingerprints with each row, scores in a table of their own, and a stopping day written down first.
+
+Rows already saved for January 2 knew the register only to December 30, a day less than the plan allows for. The live exam should print that.
 
 ## Still open
 
