@@ -68,7 +68,7 @@ await ok("the sums", () => {
 await ok("few reviews are never read as a change", () => {
   const [a, b] = rowsFor(o, all); assert.equal(a.chg, 2 - 4.5); assert.ok(a.clear); assert.equal(b.chg, null, "nine reviews are too few"); assert.equal(a.top!.k, "people", "a tie goes to the first topic");
   assert.ok(!isClear(-0.6, 14, 14)); assert.ok(isClear(-1.7, 14, 14)); assert.ok(!isClear(-4, 9, 50));
-  const q = needs([a, b], (k) => k); assert.equal(q.length, 1); assert.deepEqual(q[0].why, ["4 low in 30 days", "people, 4 in 90 days", "New ones fell from 4.5 to 2.0"]);
+  const q = needs([a, b], (k) => k); assert.equal(q.length, 1); assert.deepEqual(q[0].why, ["4 low reviews in 30 days", "people, 4 times in 90 days", "New ones fell from 4.5 to 2.0"]);
 });
 await ok("moving together", () => { const x = Array.from({ length: 30 }, (_, i) => i); assert.equal(together(x, x), 1); assert.equal(together(x, x.map((v) => -v)), -1); assert.equal(together(x.slice(0, 19), x.slice(0, 19)), null, "too few stores"); assert.equal(together(x, x.map(() => 1)), null); assert.ok(linkLine(75) > 0.28 && linkLine(75) < 0.32); });
 console.log("reviews: " + n + " checks passed, " + TOPICS.length + " topics");
