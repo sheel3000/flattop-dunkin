@@ -1,15 +1,15 @@
 // Donuts for the day, week, month or range picked: what the kitchen billed, by store, by product, what one piece cost, and the fees (dunkin_donuts_between, read once for the four screens).
 // Orders are by day. The kitchen's invoices are by week, Sunday to Saturday and dated the Saturday, so fees and invoice totals are the invoices dated in the days picked and say "By week".
 import * as React from "react";
-import { Columns, Heat } from "@/components/charts";
+import { Columns } from "@/components/charts";
 import { Dumbbell } from "@/components/look";
 import { few, lead } from "@/components/takeaway";
-import { Card, Info, Insight, Pager, Seg, See, Tag, Tile, Tiles, type Why } from "@/components/kit";
+import { Card, Info, Insight, Seg, See, Tag, Tile, Tiles, type Why } from "@/components/kit";
 import { k } from "@/lib/format";
 import { H, chg, count, fmtD, go, md, mdY, money, num, set, useAsk, wd, where, type View } from "@/dunkin/core";
-import { Find, None, Note, Pending, Ranked, Shade, SortTable, Stats, shade, tiny, type TC } from "@/dunkin/parts";
-import { Names, Tuck, Tucked, boxH } from "@/dunkin/donutparts";
-import { Facts, TableCard, Tags } from "@/dunkin/parts2";
+import { Find, None, Note, Pending, Ranked, SortTable, Stats, tiny, type TC } from "@/dunkin/parts";
+import { Stretch, Tuck, Tucked, stretchName } from "@/dunkin/donutparts";
+import { Facts, TableCard, Tags, WeekRows } from "@/dunkin/parts2";
 import { Fixed, Held, PeriodTags, barL, barL2, barName, byOf, datesOf, heldWhy, openBar, pctOf, per, prevName, ptsOf, type By, type Runs } from "@/dunkin/between";
 import { dname, each, fee } from "@/dunkin/pages/Donuts";
 import { EarnCard } from "@/dunkin/pages/DonutMoney";
@@ -45,14 +45,14 @@ export function Billed({ p }: { p: View }) {
 
 const SC: TC<PStore>[] = [{ k: "t", l: "Billed", get: (s) => s.total, fmt: (v) => money(v), phone: true, bar: true, adds: true }, { k: "p", l: "vs before", get: (s) => (s.prev ? pctOf(s.prev[0], s.prev[1]) : null), fmt: (v) => chg(v) }, { k: "y", l: "vs a year ago", s: "vs year", get: (s) => (s.year ? pctOf(s.year[0], s.year[1]) : null), fmt: (v) => chg(v), phone: true }, { k: "u", l: "Pieces", get: (s) => s.units, fmt: (v) => num(v), phone: true }, { k: "n", l: "Days with an order", get: (s) => s.orders, fmt: (v) => num(v) }, { k: "c", l: "Changed by the store", get: (s) => s.store_changes, fmt: (v) => (v === 0 ? "None" : (v > 0 ? "+" : "−") + num(Math.abs(v))) }, { k: "i", l: "Invoiced, fees included", get: (s) => s.invoiced, fmt: (v) => money(v) }];
 export function ByStore({ p }: { p: View }) {
-  const { d, err, again } = useDonuts(p), [pg0, setPg] = React.useState(-1), [all, setAll] = React.useState(false); if (!d) return <Pending err={err} again={again} />; if (!d.total.store_days) return <Nothing p={p} d={d} />;
-  const by = byOf(p), wide = innerWidth >= 640, cols = d.bars.map((b) => b[0]), size = innerWidth >= 1180 ? 16 : wide ? 14 : by === "day" ? 7 : 5, pages = Math.max(1, Math.ceil(cols.length / size)), pg = pg0 < 0 || pg0 > pages - 1 ? pages - 1 : pg0, end = cols.length - (pages - 1 - pg) * size, C = cols.slice(Math.max(0, end - size), end), L = d.stores, cut = wide ? 15 : 10, show = all ? L : L.slice(0, cut), at = (s: PStore, b: string) => d.store_bars[s.code]?.[b], hi = Math.max(1, ...L.flatMap((s) => C.map((b) => Number(at(s, b)) || 0)));
+  const { d, err, again } = useDonuts(p), [pg0, setPg] = React.useState(-1); if (!d) return <Pending err={err} again={again} />; if (!d.total.store_days) return <Nothing p={p} d={d} />;
+  const by = byOf(p), cols = d.bars.map((b) => b[0]), size = by === "day" ? (innerWidth >= 1180 ? 14 : 7) : innerWidth >= 1180 ? 12 : 5, pages = Math.max(1, Math.ceil(cols.length / size)), pg = pg0 < 0 || pg0 > pages - 1 ? pages - 1 : pg0, end = cols.length - (pages - 1 - pg) * size, C = cols.slice(Math.max(0, end - size), end), L = d.stores, at = (s: PStore, b: string) => d.store_bars[s.code]?.[b];
   return <>
     <Top p={p} d={d} more={[WEEKLY]} />
-    {cols.length > 1 ? <Card title={"Store by " + by} sub={"Dollars, " + barName(by, C[0], p).replace(" (part)", "") + " to " + barName(by, C[C.length - 1], p).replace(" (part)", "")} right={<>{pages > 1 ? <Pager at={pg} of={pages} what={"stretch of " + by + "s"} on={(n) => setPg(Math.max(0, Math.min(pages - 1, pg + n)))} /> : null}<Shade lo="Less" hi="More" /></>} info={["Each box is one store in one " + by + ": the donut dollars the kitchen billed it, before fees. A darker box is more. Biggest stores first. One color on purpose: nothing is judged.", "A dash means nothing was billed to that store then.", "Tap a box to open that store."]}>
-      <Names><Heat name="Billed" top h={boxH()} head={wide ? 170 : 104} rows={show.map((s) => ({ k: s.code, l: dname(s) }))} cols={C.map((b) => (by === "day" ? wd(b).slice(0, 2) + " " + Number(b.slice(8)) : barL(by, b, p)))} onPick={(r) => { if (show[r] && H.by[show[r].code]) set({ peek: show[r].code }); }} cell={(r, c) => { const v = at(show[r], C[c]), n = dname(show[r]) + ", " + barName(by, C[c], p); return v == null ? { t: 0, plain: true, dim: true, s: "–", tip: n + ": nothing billed" } : { t: shade(Number(v), 0, hi), s: tiny(Number(v)), tip: n + ": " + money(Number(v)) }; }} /></Names>
-      {L.length > cut ? <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="h-11 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : "Show all " + L.length + " stores"}</button> : null}</Card> : null}
     <TableCard title="By store" say={lead(L.map((x) => ({ k: dname(x), v: x.total })), (x) => x.k + " was billed the most")} sub={count(L.length, "store") + ", " + when(p)} tags={d.weeks.length ? undefined : <Tag icon="invoice">No invoice dated in these days</Tag>} info={["Tap a heading to sort, a store to open it.", ["Billed", "Donut dollars on the orders, before fees."], WEEKLY]}><SortTable key={p.from + p.to} rows={L} cols={SC} id={(s) => s.code} name={dname} sub={(s) => (H.by[s.code] ? where(H.by[s.code]) : "#" + s.code + ", not in Crunchtime")} nameL="Store" first="t" show={15} word="stores" onPick={(s) => { if (H.by[s.code]) set({ peek: s.code }); }} /></TableCard>
+    {cols.length > 1 ? <Card title={"Each store, " + by + " by " + by} sub={"Dollars billed. Darker is a bigger " + by + " for that store"} info={["Each box is the donut dollars the kitchen billed that store in one " + by + ", before fees. Biggest stores first.", ["The color", "Each store is shaded against its own biggest " + by + " in view, so a small store's busy days show too. It isn't for comparing one store with another: the numbers are. Nothing is judged."], "A dash means nothing was billed to that store then. Tap a store to open it."]}>
+      <Stretch className="mb-3" at={pg} of={pages} what={by + "s"} t={stretchName(by, C[0], C[C.length - 1])} on={setPg} />
+      <WeekRows own totalL={p.label} fmt={tiny} say={(v) => money(v)} cols={C.map((b) => (by === "day" ? wd(b).slice(0, 2) + "\n" + Number(b.slice(8)) : barL(by, b, p)))} colL={C.map((b) => barName(by, b, p))} rows={L.map((s) => ({ k: s.code, name: dname(s), t: money(s.total), v: C.map((b) => (at(s, b) == null ? null : Number(at(s, b)))), run: H.by[s.code] ? () => set({ peek: s.code }) : undefined }))} /></Card> : null}
   </>;
 }
 

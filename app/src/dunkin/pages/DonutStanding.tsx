@@ -5,15 +5,15 @@ import { Card, Fold, Info, See, SortTh, Tag, copy, type Sort } from "@/component
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
 import { H, S, count, go, md, mdY, money, num, street, useAsk, useS, wd, where } from "@/dunkin/core";
-import { None, NotLoaded, SortTable, Stats, Wait, type TC } from "@/dunkin/parts";
-import { Tuck, Tucked, sorted } from "@/dunkin/donutparts";
+import { LONG, None, NotLoaded, SortTable, Stats, Turn, Wait, type TC } from "@/dunkin/parts";
+import { Arrow, Tuck, Tucked, sorted } from "@/dunkin/donutparts";
 import { Tags } from "@/dunkin/parts2";
 import { AllDay, useHours } from "@/dunkin/storehours";
 import { asking, byStore, changes, dayName, dayWords, listText, off, packsOff, proof, risk, startSet, subLine, type Row, type SRow, type Standing } from "@/dunkin/donutstanding";
 
 const store = () => new URLSearchParams(location.hash.split("?")[1] || "").get("store"), open = (c: string | null) => { location.hash = "#/donuts/suggest" + (c ? "?store=" + c : ""); };
 const inView = (c: string) => S.scope.type === "all" || (H.by[c]?.state || "No state") === S.scope.value, pct = (v: number) => Math.round(v) + "%";
-const Head = () => <Tags><Tag icon="info">Suggestion. Nothing is sent.</Tag><Tag icon="clock">Early: being tested</Tag></Tags>;
+const Head = ({ children }: { children?: React.ReactNode }) => <Tags><Tag icon="info">Suggestion. Nothing is sent.</Tag><Tag icon="clock">Early: being tested</Tag>{children}</Tags>;
 const HOW = "For each weekday: the middle of what was rung up the last 8 times, plus 5%. Packs come off down to that. Whole packs, a fifth of the order at most, and one pack of each kind stays.";
 const COST: [string, string] = ["Kitchen cost off", "What those packs cost at the kitchen's price. It is money not spent, not a saving: what it does to sales is being tested. The kitchen's weekly fees don't change with the order."];
 const RANG: [string, string] = ["Rang up", "Pieces on the register, against pieces that came. The rest isn't all thrown out: some is given away, eaten, moved, or sold and not rung up. Nobody counts it."];
@@ -47,16 +47,16 @@ function Donuts({ d, name }: { d: Standing; name: (c: string) => string }) {
 }
 /** One store reads like an order: which days, what to change, and what comes off in a week */
 function Changes({ T, M, name, start, night }: { T: SRow[]; M: Row[]; name: (c: string) => string; start: Set<string>; night: Set<string> }) {
-  const [all, setAll] = React.useState(false), show = all ? T : T.slice(0, 5);
+  const [all, setAll] = React.useState(false), [page, setPage] = React.useState(0), long = T.length > LONG, show = long ? T.slice(page * 5, page * 5 + 5) : all ? T : T.slice(0, 5);
   return <><ul>{show.map((r) => { const C = changes(M.filter((x) => x[0] === r.code)).change; return <li key={r.code} className="border-t border-border first:border-t-0"><button type="button" onClick={() => open(r.code)} className="-mx-2 flex w-[calc(100%+16px)] items-start gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-accent"><span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-3"><b className="min-w-0 text-[15px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{name(r.code)}</b>{r.usd ? <span className="shrink-0 text-[15px] tabular-nums text-foreground"><b className="font-medium">{money(r.usd)}</b><span className="text-muted-foreground"> a week</span></span> : null}</span>
       {C.length ? C.slice(0, 2).map((c) => <span key={c.days.join()} className="mt-0.5 block text-[15px] leading-snug text-foreground">{dayWords(c.days) + ": " + c.lines.join(", ")}</span>) : <span className="mt-0.5 block text-[15px] leading-snug text-fu-body">No change</span>}{C.length > 2 ? <span className="block text-[14px] text-muted-foreground">And more on other days</span> : null}
       <span className="mt-1 block text-[14px] leading-snug text-muted-foreground">{[r.packs ? "−" + num(r.packs) + (r.packs === 1 ? " pack" : " packs") + " a week" : "", r.share == null ? "" : pct(r.share) + " rung up"].filter(Boolean).join(", ")}</span>{start.has(r.code) || night.has(r.code) ? <span className="mt-1.5 flex flex-wrap gap-1.5">{start.has(r.code) ? <Tag icon="star">Start here</Tag> : null}{night.has(r.code) ? <Tag icon="moon">Open 24 hours</Tag> : null}</span> : null}</span><Icon name="chevron-right" size={18} className="mt-0.5 shrink-0 text-fu-faint" /></button></li>; })}</ul>
-    {T.length > 5 ? <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="h-11 self-start pt-1 text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : "Show all " + T.length + " stores"}</button> : null}</>;
+    {long ? <Turn className="border-t border-border pt-3" at={page} per={5} n={T.length} on={setPage} /> : T.length > 5 ? <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="h-11 self-start pt-1 text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : "Show all " + T.length + " stores"}</button> : null}</>;
 }
 function Every({ d }: { d: Standing }) {
   const name = (c: string) => H.by[c]?.short || street(d.names[c] || c), T = byStore(d, inView), M = d.rows.filter((r) => r[2] === "Munchkins" && inView(r[0])), ch = T.filter((r) => r.packs > 0), came = T.reduce((t, r) => t + r.came, 0), rang = T.reduce((t, r) => t + r.rang, 0), N = d.named || [], night = useHours().all, tested = useStart(), start = startSet(tested, T);
   return <><Head />
-    <Stats items={[["Munchkin packs, a week", packsOff(M) ? "−" + num(packsOff(M)) : "0", "off the standing orders"], ["Kitchen cost off, a week", money(off(M)), "not bought"], ["Stores with a change", ch.length + " of " + T.length, "tap one for its list"], ["Munchkins rung up", came ? pct((100 * rang) / came) : "-", "of what came, 4 weeks"]]} />
+    <Stats items={[["Munchkin packs, a week", packsOff(M) ? "−" + num(packsOff(M)) : "0", "off the standing orders"], ["Kitchen cost off, a week", money(off(M)), "not bought"], ["Stores with a change", ch.length + " of " + T.length, "tap one for its list"], ["Munchkins rung up", came ? pct((100 * rang) / came) : "-", "of what came, last 4 weeks"]]} />
     <Card title="Munchkins: what to change" sub="Nearly any second pack of the same kind isn’t rung up" info={[["How a change is chosen", HOW], ["Is this the best way?", "Any simple way of trimming does as well. The limits decide, not the formula."], COST, RANG, ["Start here", "The stores that brought most of the result in the two tests on past days. Only those with a change now are marked."], ["Open 24 hours", "What sells from midnight until the delivery comes is from the day before's order, so read those stores with care."], ["What it knows", "The register to " + (d.register_to ? md(d.register_to) : "the last load") + ", orders to " + (d.orders_to ? md(d.orders_to) : "the last load") + ". Named days are left out."]]}>
       <Changes T={T} M={M} name={name} start={start} night={night} /></Card>
     <Donuts d={d} name={name} />
@@ -87,7 +87,9 @@ function Group({ R, t }: { R: Row[]; t: "Munchkins" | "Donuts" }) {
 }
 function Store({ d, code }: { d: Standing; code: string }) {
   const [done, setDone] = React.useState(false), first = useStart().includes(code), night = useHours().all.has(code), name = H.by[code]?.short || street(d.names[code] || code), M = d.rows.filter((r) => r[0] === code && r[2] === "Munchkins"), D = d.rows.filter((r) => r[0] === code && r[2] === "Donuts"), own = (d.stores || []).filter((s) => s[0] === code).reduce((t, s) => Math.max(t, s[6] || 0), 0);
-  return <><div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" onClick={() => open(null)}><Icon name="chevron-right" size={16} className="rotate-180" />Every store</Button><Head />{first && M.some((r) => r[6] > 0) ? <Tag icon="star">Start here</Tag> : null}<AllDay code={code} /></div>
+  const list = byStore(d, inView).map((r) => r.code), ix = list.indexOf(code);
+  return <><div className="flex items-center justify-between gap-2"><Button size="sm" variant="outline" className="h-11" onClick={() => open(null)}><Icon name="chevron-right" size={16} className="rotate-180" />Every store</Button>{ix < 0 ? null : <span className="flex items-center gap-2"><span className="text-[14px] tabular-nums text-muted-foreground">{num(ix + 1)} of {num(list.length)}</span><Arrow d={-1} l="The store before" off={ix < 1} on={() => open(list[ix - 1])} /><Arrow d={1} l="The next store" off={ix >= list.length - 1} on={() => open(list[ix + 1])} /></span>}</div>
+    <Head>{first && M.some((r) => r[6] > 0) ? <Tag icon="star">Start here</Tag> : null}<AllDay code={code} /></Head>
     <div><h2 className="text-[22px] font-medium leading-tight text-foreground">{name}</h2><p className="text-[15px] text-muted-foreground">What to change on the standing order{H.by[code] ? ". " + where(H.by[code]) : ""}</p></div>
     {M.length || D.length ? <><div className="grid items-start gap-4 lg:grid-cols-2"><Group R={M} t="Munchkins" /><Group R={D} t="Donuts" /></div>
       {night ? <p className="text-[15px] text-fu-body">Open 24 hours. What sells from midnight until the delivery comes is from the day before's order, so check a change here with the manager.</p> : null}
