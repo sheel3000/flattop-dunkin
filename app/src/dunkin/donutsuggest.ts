@@ -10,11 +10,13 @@ export type SRow = [string, Grp, number, number, number, number, number | null, 
 export type TRule = { g: Grp; lead: number; times: number; rule: Rule | "shown"; n: number; order: number; left: number; short: number; /** percent of days */ short_days: number; /** dollars a store and day */ cost: number; stores: number; /** stores where what is shown cost less than this */ better: number; worse: number };
 /** group, store, days, cost a day as shown, as standing, as the middle of the last 8 and 20%, pieces short a day, days short */
 export type TStore = [Grp, string, number, number, number, number, number, number];
-export type Test = { from: string; to: string; days: number; clean: boolean; history_from: string; history_days: number; out: Record<string, number>; rules: TRule[]; stores: TStore[]; /** the same score with the days that rang up as much as came */ big?: { g: Grp; times: number; n: number; shown: number; standing: number; short_days: number; short_days_standing: number; stores: number; better: number }[] | null; special: { g: Grp; day: string; name: string; n: number; sold: number; came: number; expect: number; suggested: number; short_days: number }[] | null; made_at?: string };
+export type Test = { from: string; to: string; days: number; clean: boolean; history_from: string; history_days: number; out: Record<string, number>; rules: TRule[]; stores: TStore[]; /** the same score with the days that rang up as much as came */ big?: { g: Grp; times: number; n: number; shown: number; standing: number; short_days: number; short_days_standing: number; stores: number; better: number }[] | null; special: { g: Grp; day: string; name: string; n: number; sold: number; came: number; expect: number; suggested: number; short_days: number }[] | null; made_at?: string; /** donuts are scored with flavors counted */ by_type?: boolean; /** by cost: the saving over the order as it came, and how far a day can move it */ range?: Record<string, [number, number]>; /** how near the flavor split comes to the flavors picked, in percent on the wrong flavor */ mix?: { stores: number; picks: number; today: number; ours: number; chance: number; better: number } };
+/** flavor, takes now, likely to sell, suggested, left now, short now, stores taking fewer, stores taking more, stores where the register can be read for it */
+export type Kind = [string, number, number, number, number, number, number, number, number];
 export type Score = { from: string | null; to: string | null; rows: { day: string; g: Grp; stores: number; out: number; ours: number | null; theirs: number | null; sold: number | null; cost_ours: number | null; cost_theirs: number | null; short: number }[] };
 export type Day = { day: string; name: string | null };
-export type Sug = { allowed: boolean; day: string | null; today: string; times: number; holiday: string | null; days: Day[] | null; made_at: string | null; known_to: string | null; orders_to: string | null; rows: SRow[]; names: Record<string, string>; set: Record<string, number>; test: Test | null; score: Score; question: { id: number; state: string; answer: string | null } | null };
-export type Line = { code: string; product: string; category: string; pack: number; price: number | null; standing: number; now: number; suggested: number; picked?: number | null; share: "picked" | "counted" | "today"; /** its last day, when it is over by then */ over?: string; /** it starts by then and wasn't there last time */ new?: boolean };
+export type Sug = { allowed: boolean; day: string | null; today: string; times: number; holiday: string | null; days: Day[] | null; made_at: string | null; known_to: string | null; orders_to: string | null; rows: SRow[]; kinds?: Kind[]; names: Record<string, string>; set: Record<string, number>; test: Test | null; score: Score; question: { id: number; state: string; answer: string | null } | null };
+export type Line = { code: string; product: string; category: string; pack: number; price: number | null; standing: number; now: number; suggested: number; picked?: number | null; share: "picked" | "counted" | "today"; /** its last day, when it is over by then */ over?: string; /** it starts by then and wasn't there last time */ new?: boolean; /** pieces it is likely to sell. Donuts only, with the four after it */ want?: number; left?: number; short?: number; left_now?: number; short_now?: number };
 /** day, came, sold, left, counted by a person, may have sold out */
 export type LeftDay = [string, number, number, number, boolean, boolean];
 export type Group = { grp: Grp; day: string; lead: number; known_to: string; days_known: number; same_days: number; expect: number; low: number | null; high: number | null; visits: number | null; per100: number | null; move: number | null; move_why: string | null; sold_low: number | null; sold_high: number | null; lefts: LeftDay[] | null; usual: number; standing: number | null; kinds: number | null; smallest: number | null; price: number | null; suggested: number; rule: Rule; held: Held; sure: Sure; lines: Line[]; came: number | null; sold: number | null };
@@ -80,10 +82,27 @@ export const GAPS: { gap: string; now: string; who: string }[] = [
   { gap: "What running short costs", now: "We count $1.60, the donut alone, and show two and three times that", who: "Bud" },
   { gap: "Cut-off time and days ahead", now: "We work out one to six days ahead. One or two days ahead tests the same", who: "Tarek" },
   { gap: "What is left at close", now: "Delivered minus rung up, the most it could be. No order drops more than a fifth", who: "Store managers, by counting" },
-  { gap: "Which flavor sold", now: "Flavors picked at the register. About one donut in three has one", who: "Counts at open and close" },
+  { gap: "Which flavor sold", now: "Flavors picked at the register: about one donut in three, and five kinds not at all", who: "Counts at open and close" },
+  { gap: "If people take another flavor", now: "We count half of them. Nobody has measured it", who: "Store managers" },
   { gap: "Flavors a store must carry", now: "Every kind it takes today keeps one pack", who: "Bud or Dunkin'" },
   { gap: "The least on the shelf at close", now: "None is set. Stores that sell out are never given less", who: "Bud" },
   { gap: "Free donut days and big pre-orders", now: "They look like any busy day, so the next order comes out too high", who: "Tarek or the office" },
   { gap: "Who changes an order", now: "The page only shows. Nobody is told and nothing is sent", who: "Bud or Tarek" },
   { gap: "Orders read by hand", now: "Supplyit has no morning read, so the newest orders can be days old", who: "Us" },
 ];
+
+// ---- by type
+export type Verdict = { l: Line; /** share of what it is likely to sell, and of what it takes now, in percent */ sells: number; takes: number; /** pieces over (or, under zero, short) with what it takes now */ over: number; say: "more" | "fewer" | "ask" | "keep" | "unknown"; sure: Sure };
+/** One row a flavor, the biggest move first. Estimates: nobody counts what is left of a flavor */
+export function byType(g: Group): Verdict[] {
+  const L = g.lines.filter((l) => !l.over && l.want != null), w = L.reduce((t, l) => t + l.want!, 0) || 1, n = L.reduce((t, l) => t + l.now, 0) || 1;
+  return L.map((l): Verdict => {
+    const d = l.suggested - l.now, say = l.share === "today" ? "unknown" : d >= l.pack / 2 ? "more" : d <= -l.pack / 2 ? "fewer" : l.now <= l.pack && l.want! < 0.4 * l.pack ? "ask" : "keep";
+    return { l, sells: (100 * l.want!) / w, takes: (100 * l.now) / n, over: l.now - l.want!, say, sure: l.share === "counted" ? "good" : (l.picked || 0) >= 60 ? "good" : (l.picked || 0) >= 25 ? "fair" : "thin" };
+  }).sort((a, b) => RANK[a.say] - RANK[b.say] || Math.abs(b.over) - Math.abs(a.over));
+}
+const RANK = { more: 0, fewer: 1, ask: 2, keep: 3, unknown: 4 };
+export const SAY: Record<Verdict["say"], string> = { more: "More", fewer: "Fewer", ask: "Ask", keep: "Keep", unknown: "Can't tell" };
+export const typeWhy = (v: Verdict) => (v.say === "unknown" ? (v.l.new ? "New, so it keeps its standing order" : "The register doesn't name it") : "Likely sells " + n0(v.l.want!) + ", takes " + n0(v.l.now) + (v.say === "ask" ? ": a whole pack for that few" : ""));
+/** All stores: the flavors with the most too many, and those nearest to running out */
+export function overUnder(K: Kind[]) { const R = K.filter((k) => k[8] > 0); return { over: R.filter((k) => k[3] < k[1]).sort((a, b) => b[1] - b[3] - (a[1] - a[3])).slice(0, 6), under: R.filter((k) => k[3] > k[1]).sort((a, b) => b[3] - b[1] - (a[3] - a[1])).slice(0, 6) }; }

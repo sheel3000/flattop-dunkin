@@ -638,6 +638,7 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Donuts > Orders** now opens on **Suggested** (`#/donuts/suggest`, `?day=`, `?store=`, `?cost=1..3`); the page that was there is the pill "What came" (`#/donuts/orders`, same address). Files: `pages/DonutSuggest.tsx`, `donutsuggest.ts`.
 - **It only shows.** No button orders, sends or saves.
 - **Database**: `20270102120000` to `20270102122500`. Morning job `kept-suggest`, 7:52 Central. The test is one command: `select public.donut_test();`.
+- **By type** (branch `suggest2`, database applied): donuts are ordered kind by kind, and the score counts a flavor running out. Migrations `20270102160000` to `20270102163500`, `docs/donut_types.md`. "Glazed 2" and "Chocolate" are Munchkin buttons, never donuts.
 - **How it works, the test, what was tried and the gaps**: `docs/donut_suggestions.md`. No yearly dollar figure goes on the page until the test on days it never saw is in.
 - **Checks**: `node app/test/donutsuggest.test.ts`, and `app/test/donutsuggest.draw.ts`.
 
