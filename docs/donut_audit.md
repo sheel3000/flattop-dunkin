@@ -175,7 +175,7 @@ For 4 chances in 5 that a 95% range clears zero. From the swings of normal Decem
 |---|---|---|---|
 | $2 | 530 days | about 115 | 23 |
 | $5 | 90 | about 20 | 6 |
-| $10 | 24 | about 5 | 5 |
+| $10 | 24 | about 7 | 5 |
 
 - With 10 stores it takes about a third more days for donuts ($5: 116) and for Munchkins ($2: 30). **Days matter more than stores**, because a busy day hits every store at once.
 - These days shrink chance only. More days do nothing for the flavor question or for what wasn't rung up.
