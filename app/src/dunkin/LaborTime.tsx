@@ -1,17 +1,16 @@
 // Labor over days, weeks and months for one store, or for the stores in view. Ends on the day picked at the top of the page.
 // One read for each view (dunkin_labor_time): the stretch, the same stretch a year earlier, the stretch before it, and the group's middle store.
-// Mounted with one line: <LaborTime store={id} /> on a store's page, <LaborTime store={null} pick /> on the Labor page (pick adds a store picker).
+// Mounted with one line: <LaborTime store={id} /> on a store's page, <LaborTime store={null} /> on the Labor page. One store's own is on its page, so there is no picker here.
 // Nothing is judged, because no labor target is set: blue and gray only. A number that isn't on file is said to be missing, never drawn as zero.
 import * as React from "react";
 import { BLUE, Columns, GRAY, Trend, useWidth, type Col, type Series } from "@/components/charts";
-import { Card, Chips, Fold, Key, Seg, SortTh, Stat, Tag, Tile, Tiles, type Sort } from "@/components/kit";
+import { Big, Card, Chips, Fold, Key, Seg, SortTh, Stat, Tag, Tile, Tiles, type Sort } from "@/components/kit";
 import { clear } from "@/components/takeaway";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { k as short } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { H, S, STATE, addD, cents, chg, fmtD, md, monday, money, num, p1, scopeLabel, scoped, states, stretch, useAsk, useS, wd } from "@/dunkin/core";
+import { H, S, STATE, addD, cents, chg, fmtD, md, monday, money, num, p1, scopeLabel, states, stretch, useAsk, useS, wd } from "@/dunkin/core";
 import { Move, None, PerTag } from "@/dunkin/parts";
 import { ClockTag } from "@/dunkin/clock";
 
@@ -24,7 +23,8 @@ type Row = Nums & { k: string; z: string; gap: boolean; /** the same stores on m
 type Pair = { from: string; to: string; cover: number; h: number; h0: number; cost: number; cost0: number; ot: number | null; ot0: number | null; pct: number | null; pct0: number | null; hb: number | null; hb0: number | null; ck: number | null; ck0: number | null };
 type Ans = { error?: string; first: string | null; last: string | null; from: string; to: string; states?: string[]; ot_states?: string[]; rows: Row[]; now?: Nums; before?: Pair | null; year?: Pair | null; /** months of the year before with sales but no labor on file yet */ no_labor?: string[] };
 
-const GRAIN: [string, Grain][] = [["Days", "day"], ["Weeks", "week"], ["Months", "month"]], SPANS: Record<Grain, number[]> = { day: [30, 60, 90], week: [13, 26, 52], month: [] };
+/** How far back, and how finely it is cut: one choice, in plain sight. The heading says the dates */
+const BACK: { l: string; g: Grain; n: number }[] = [{ l: "Month", g: "day", n: 30 }, { l: "3 months", g: "week", n: 13 }, { l: "Year", g: "week", n: 52 }, { l: "All", g: "month", n: 0 }];
 const hours = (v: number) => (Math.abs(v) >= 100 ? num(v) : (Math.round(v * 10) / 10).toLocaleString("en-US")), dollars = (v: number) => (Math.abs(v) >= 99500 ? short(v) : money(v));
 const MS: Record<M, { l: string; name: string; /** over the bars and on the axis */ f: (v: number) => string; /** in full */ x: (v: number) => string; /** can be held against one middle store even when all stores are added up */ rate?: boolean }> = {
   pct: { l: "Labor %", name: "Labor, share of sales", f: (v) => p1(v), x: (v) => p1(v), rate: true },
@@ -53,9 +53,9 @@ function partOf(g: Grain, r: Row, first: string | null): string {
   return r.gap ? "Partial, some labor isn't in" : "";
 }
 
-/** store: a store code, or null for the stores in view at the top of the page (every store, or one state). pick: with null, a picker for one of them */
-export function LaborTime({ store, pick, start, onSettled }: { store: string | null; pick?: boolean; /** days, weeks or months first */ start?: Grain; /** called once its read has answered or failed, so a page can keep to one read at a time */ onSettled?: () => void }) {
-  useS(); const [one, setOne] = React.useState(""), L = scoped(), id = store || (pick && L.some((s) => s.code === one) ? one : null), state = !id && S.scope.type === "state" ? S.scope.value : null, day = S.day;
+/** store: a store code, or null for the stores in view at the top of the page (every store, or one state) */
+export function LaborTime({ store, start, onSettled }: { store: string | null; /** days, weeks or months first */ start?: Grain; /** called once its read has answered or failed, so a page can keep to one read at a time */ onSettled?: () => void }) {
+  useS(); const id = store, state = !id && S.scope.type === "state" ? S.scope.value : null, day = S.day;
   const [g, setG] = React.useState<Grain>(start || "day"), [n, setN] = React.useState<Record<Grain, number>>({ day: 30, week: 13, month: 0 }), [m, setM] = React.useState<M>("pct"), [at, setAt] = React.useState(""), [open0, setOpen] = React.useState<{ k: string; of: "week" | "month" } | null>(null);
   // a month or a week that was opened, until the day picked moves to before it
   const open = open0 && open0.k <= day ? open0 : null, end = open ? (open.of === "week" ? addD(open.k, 6) : lastOf(open.k)) : day, z0 = open && g === "week" ? addD(monday(end), 6) : end, to = z0 < day ? z0 : day;
@@ -65,16 +65,13 @@ export function LaborTime({ store, pick, start, onSettled }: { store: string | n
   // while the next answer is on its way the last one stays, dimmed, so nothing jumps. Never another store's
   const who = (id || "") + "|" + (state || ""), kept = React.useRef<{ who: string; g: Grain; d: Ans } | null>(null); if (q.d && !q.d.error) kept.current = { who, g, d: q.d };
   const hold = q.d ? { g, d: q.d } : kept.current && kept.current.who === who && !q.err ? kept.current : null, d = hold?.d || null, gg = hold?.g || g, old = !q.d;
-  const pickG = (x: string) => { const to_ = GRAIN.find((y) => y[0] === x)![1]; setG(to_); setAt(""); if (open && (to_ === "month" || (open.of === "week" && to_ === "week"))) setOpen(null); };
+  const pickB = (x: string) => { const b = BACK.find((y) => y.l === x)!; setOpen(null); setG(b.g); setN({ ...n, [b.g]: b.n }); setAt(""); };
   const into = (r: Row, to_: Grain) => { setOpen({ k: r.k, of: gg === "month" ? "month" : "week" }); setG(to_); setAt(""); }, back = () => { const was = open!.of; setOpen(null); setG(was); setAt(open!.k); };
 
   const rows = d?.rows || [], any = rows.some(worked), wide = innerWidth >= 640, per = !id && rows.some((r) => !!r.sd), sel = Math.max(0, rows.findIndex((r) => r.k === at) >= 0 ? rows.findIndex((r) => r.k === at) : rows.length - 1), cur = rows[sel];
   const otIn = (d?.states || []).filter((s) => (d?.ot_states || []).includes(s)), noOt = !!d && !otIn.length, someOt = !!d && otIn.length > 0 && otIn.length < (d.states || []).length, named = (a: string[]) => a.map((s) => STATE[s] || s).join(" and ");
-  const unit = g === "day" ? " days" : " weeks", whose = id ? H.by[id]?.short || "This store" : scopeLabel(), span = open ? (open.of === "month" ? month(open.k) : "Week of " + md(open.k)) : g === "month" ? "Every month on file" : n[g] + unit + " to " + md(day);
-  const back_ = (v: string) => { setN({ ...n, [g]: parseInt(v) }); setAt(""); };
-  const head = <div className="mb-4 flex flex-wrap items-center gap-1.5 sm:gap-2"><Seg o={GRAIN.map((x) => x[0])} v={GRAIN.find((x) => x[1] === g)![0]} on={pickG} />
-    {open ? <Button variant="outline" size="sm" onClick={back} aria-label={"Close " + span}>{span}<Icon name="x" size={15} /></Button> : SPANS[g].length ? <><span className="max-sm:hidden"><Seg o={SPANS[g].map((x) => x + unit)} v={n[g] + unit} on={back_} /></span><span className="sm:hidden"><Select value={n[g] + unit} onValueChange={back_}><SelectTrigger aria-label="How far back" className="h-10 gap-0.5 px-2"><SelectValue /></SelectTrigger><SelectContent align="end">{SPANS[g].map((x) => <SelectItem key={x} value={x + unit}>{x + unit}</SelectItem>)}</SelectContent></Select></span></> : null}</div>;
-  const picker = pick && !store && L.length > 1 ? <Select value={id || "all"} onValueChange={(v) => { setOne(v === "all" ? "" : v); setAt(""); }}><SelectTrigger aria-label="Store" className="max-w-[220px] [&>span]:truncate"><SelectValue /></SelectTrigger><SelectContent align="end" className="max-h-[60vh]"><SelectItem value="all">{scopeLabel()}</SelectItem>{L.slice().sort((a, b) => a.short.localeCompare(b.short)).map((s) => <SelectItem key={s.code} value={s.code}>{s.short}</SelectItem>)}</SelectContent></Select> : null;
+  const unit = g === "day" ? " days" : " weeks", whose = id ? H.by[id]?.short || "This store" : scopeLabel(), first = d?.first || from, span = (open ? (open.of === "month" ? month(open.k) : "Week of " + md(open.k)) : from || first ? stretch(from || first!, to) : "Every month on file") + ", by " + g;
+  const head = <div className="mb-4 flex flex-wrap items-center gap-1.5 sm:gap-2">{open ? <Button variant="outline" size="sm" className="h-11 sm:h-9" onClick={back}><Icon name="arrow-left" size={15} />{open.of === "month" ? "Back to the months" : "Back to the weeks"}</Button> : <Seg className="max-sm:w-full max-sm:[&>div]:w-full max-sm:[&>div]:min-w-0 max-sm:[&_button]:px-0 max-[23.4rem]:[&_button]:px-0" o={BACK.map((x) => x.l)} v={BACK.find((x) => x.g === g && x.n === n[g])?.l || ""} on={pickB} />}</div>;
   const otHas = named(d?.ot_states || []), why = ["Read from Crunchtime. Store totals only: no names are kept.", "Nothing is judged, because no labor target is set.",
     ["Labor %", "Labor cost over net sales, on days with both hours and sales on file. A closed day like Christmas is left out, so it can't tilt a week or a month. Sales per labor hour works the same way."],
     ["The arrows", "They compare the same stores on matching days somebody worked, so a holiday or a new store doesn't tip them. They can differ a little from the totals."],
@@ -86,7 +83,7 @@ export function LaborTime({ store, pick, start, onSettled }: { store: string | n
     ["Pay per hour", "Labor cost over hours worked. On some days a few Indiana stores read under $11. Hours clocked with no pay on them, such as a salaried manager's, would do that and would also make labor % read low. That isn't confirmed."],
     ["Partial", "A day, week or month that isn't over, or isn't all on file, is striped on the bars and a loose dot on a line."]].filter(Boolean) as (string | [string, string])[];
   const miss = d?.no_labor || [], hasLy = rows.some((r) => r.ly), tags = d && any ? <>{per && ADDS(m) ? <PerTag /> : null}{someOt && m === "ot" ? <Tag>{named(otIn)} only</Tag> : null}{miss.length ? <Tag icon="clock">Last year isn't on file for {monthsText(miss)}</Tag> : !hasLy ? <Tag icon="clock">No last year: on file from {d.first ? md(d.first) + ", " + d.first.slice(0, 4) : "later"}</Tag> : null}</> : undefined;
-  const card = (body: React.ReactNode, say?: string | null) => <Card title="Labor over time" say={say} data-labor-time sub={(store || picker ? "" : whose + ". ") + span} tags={<>{tags}<ClockTag code={id} wait={!q.d && !q.err} /></>} info={why} right={picker}>{head}{body}</Card>;
+  const card = (body: React.ReactNode, say?: string | null) => <Card title="Labor over time" say={say} data-labor-time sub={(store ? "" : whose + ". ") + span} tags={<>{tags}{/* the Labor page says it at the top */ store ? <ClockTag code={id} wait={!q.d && !q.err} /> : null}</>} info={why}>{head}{body}</Card>;
   if (!d) return card(q.err ? <><None t={q.err} /><Button variant="outline" size="sm" className="self-center" onClick={q.again}>Try again</Button></> : <div role="status" aria-label="Loading" className="flex animate-pulse flex-col gap-4"><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <i key={i} className="h-[112px] rounded-[12px] bg-fu-track-soft" />)}</div><i className="h-[300px] rounded-lg bg-fu-track-soft" /></div>);
   if (!any) return card(<None t="No labor on file for this stretch" s={d.first ? "It starts on " + dayLong(d.first) : undefined} />);
 
@@ -96,13 +93,14 @@ export function LaborTime({ store, pick, start, onSettled }: { store: string | n
   // the sentence on top: this stretch against the same one a year ago, once nearly all of it is on file there
   const yy: [string, number | null, number | null] | null = !yr || yr.cover < 0.9 ? null : m === "pct" ? ["Labor's share of sales is", yr.pct, yr.pct0] : m === "h" ? ["Hours worked are", yr.h, yr.h0] : m === "cost" ? ["Labor cost is", yr.cost, yr.cost0] : m === "ot" ? ["Overtime is", yr.ot, yr.ot0] : null, say = yy && !(m === "ot" && noOt) && clear(yy[1], yy[2], { pct: m === "pct" }) ? yy[0] + " " + (yy[1]! > yy[2]! ? "up" : "down") + " on last year" : null;
   const line = (v: [number, string] | null, t: React.ReactNode) => (v ? <span className="flex flex-wrap items-center gap-x-1.5"><Move v={v[0]} t={v[1]} />{t}</span> : null), since = yr && yr.cover < 0.9 ? "vs last year, since " + md(yr.from) : "vs last year";
-  const tile = (x: M, v: string) => <Tile key={x} l={x === "ot" && someOt ? "Overtime, " + named(otIn) : MS[x].name} v={v} on={m === x} onClick={() => setM(x)} d={x === "ot" && noOt ? "Not reported in " + named(d.states || []) : <span className="flex flex-col">{line(diff(bef, x), <span>vs <span className="max-sm:hidden">{len}</span><span className="sm:hidden">before</span></span>)}{line(diff(yr, x), since)}</span>} />;
+  const both = (x: M) => <span className="flex flex-col">{line(diff(bef, x), "vs the " + len)}{line(diff(yr, x), since)}</span>;
+  const tile = (x: M, v: string) => <Tile key={x} l={x === "ot" && someOt ? "Overtime, " + named(otIn) : MS[x].name} v={v} on={m === x} onClick={() => setM(x)} d={x === "ot" && noOt ? "Not reported in " + named(d.states || []) : both(x)} />;
   const tiles = <Tiles n={4}>{[tile("pct", N.pct == null ? "Not in" : p1(N.pct)), tile("h", N.h == null ? "Not in" : hours(N.h)), tile("cost", N.cost == null ? "Not in" : dollars(N.cost)), tile("ot", noOt ? "None on file" : N.ot == null ? "Not in" : hours(N.ot) + " h")]}</Tiles>;
 
   return <>
-    {card(<div className={cn("flex flex-col transition-opacity", old && "opacity-50")} aria-busy={old}>{tiles}
-      <div className="mb-3 mt-5 max-sm:hidden"><Chips label="What to chart" o={ORDER.map((x) => MS[x].l)} v={MS[m].l} on={(v) => setM(ORDER.find((x) => MS[x].l === v)!)} /></div>
-      <div className="mb-3 mt-4 sm:hidden"><Select value={m} onValueChange={(v) => setM(v as M)}><SelectTrigger aria-label="What to chart"><SelectValue /></SelectTrigger><SelectContent>{ORDER.map((x) => <SelectItem key={x} value={x}>{MS[x].name}</SelectItem>)}</SelectContent></Select></div>
+    {card(<div className={cn("flex flex-col transition-opacity", old && "opacity-50")} aria-busy={old}><div className="max-sm:hidden">{tiles}</div>
+      <div className="mb-3 sm:mt-5 max-sm:[&_button]:h-11"><Chips label="What to chart" o={ORDER.map((x) => MS[x].l)} v={MS[m].l} on={(v) => setM(ORDER.find((x) => MS[x].l === v)!)} /></div>
+      {m === "ot" && noOt ? null : <Big className="mb-3 sm:hidden" l={m === "ot" && someOt ? "Overtime, " + named(otIn) : MS[m].name} v={N[m] == null ? "Not in" : m === "cost" ? dollars(N[m]!) : MS[m].x(N[m]!) + (m === "ot" ? " h" : "")} d={m === "pay" || m === "splh" ? undefined : both(m)} />}
       {m === "ot" && noOt ? <div className="flex min-h-[260px] flex-col"><None t={"Overtime is not on file for " + (id ? "this store" : named(d.states || []))} s={"Crunchtime carries it for " + (named(d.ot_states || []) || "no state") + " stores only"} /></div> : <Main per={per} rows={rows} g={gg} m={m} first={d.first} mid={!!id || !!MS[m].rate} sel={sel} on={(i) => setAt(rows[i].k)} />}
       {!cur ? null : at || wide ? <Point per={per} r={cur} g={gg} m={m} first={d.first} mid={!!id || !!MS[m].rate} noOt={noOt} otOnly={someOt ? named(otIn) : ""} most={Math.max(...rows.map((r) => r.stores || 0))} into={into} /> : <div className="mt-4"><Fold l={nameOf(gg, cur) + " in numbers"}><Point per={per} r={cur} g={gg} m={m} first={d.first} mid={!!id || !!MS[m].rate} noOt={noOt} otOnly={someOt ? named(otIn) : ""} most={Math.max(...rows.map((r) => r.stores || 0))} into={into} /></Fold></div>}
       <Fold l={"Every " + gg + " in numbers"} n={rows.length}><Table rows={rows} g={gg} first={d.first} noOt={noOt} now={N} /></Fold></div>, say)}
@@ -155,5 +153,5 @@ function Demand({ rows, g, first, old, p, vs, now }: { rows: Row[]; g: Grain; fi
   // what the two moves add up to, in words, once they are a point or more apart
   const say = hm == null || cm == null || Math.abs(hm - cm) < 1 ? null : hm > cm ? (cm >= 0 ? "Hours grew more than checks" : hm < 0 ? "Checks fell more than hours" : "Checks fell, hours did not") : hm >= 0 ? "Checks grew more than hours" : cm < 0 ? "Hours fell more than checks" : "Hours fell, checks did not";
   return <Card title="Do hours follow checks?" say={say} data-labor-demand sub={hm != null && cm != null ? "Checks " + chg(cm) + ", hours " + chg(hm) + " vs " + vs : "Hours worked next to checks rung up"} info={["Each line is measured against its own average for the stretch shown, so hours and checks fit on one scale. When the lines move together, staffing follows demand. When checks drop and hours don't, there was more labor for each check.", "Tap a point for the real numbers.", most > 1 && "Both lines are per store, so a store that opens along the way lifts neither.", now.cplh ? ["Checks per labor hour", now.cplh.toFixed(1) + " over this stretch, on days with both on file."] : "", "Partial periods, closed days and days when most stores were closed are left out.", "Checks are Crunchtime's own daily count. Shown, not judged."].filter(Boolean) as (string | [string, string])[]}>
-    {ok.filter(Boolean).length > 2 ? <div className={cn("transition-opacity", old && "opacity-50")}><Trend named usual={{ v: 0, n: "Own average" }} height={innerWidth < 640 ? 210 : 230} labels={rows.map((r) => (g === "month" ? fmtD(r.k, { month: "short" }) : md(r.k)))} titles={rows.map((r, i) => nameOf(g, r) + (ok[i] ? ": " + hours(r.h || 0) + " hours, " + num(r.ck) + " checks" : ": left out"))} fmt={sg} exact={(v) => chg(v)} series={[{ n: "Hours", v: rows.map((r, i) => (ok[i] ? (one(r, r.h) / H0 - 1) * 100 : null)), color: BLUE }, { n: "Checks", v: rows.map((r, i) => (ok[i] ? (one(r, r.ck) / C0 - 1) * 100 : null)), color: "var(--fu-axis)", dash: true }]} /></div> : <None t="Too few whole periods to draw yet" />}</Card>;
+    {ok.filter(Boolean).length > 2 ? <div className={cn("transition-opacity", old && "opacity-50")}><Trend named usual={{ v: 0, n: "Average" }} height={innerWidth < 640 ? 210 : 230} labels={rows.map((r) => (g === "month" ? fmtD(r.k, { month: "short" }) : md(r.k)))} titles={rows.map((r, i) => nameOf(g, r) + (ok[i] ? ": " + hours(r.h || 0) + " hours, " + num(r.ck) + " checks" : ": left out"))} fmt={sg} exact={(v) => chg(v)} series={[{ n: "Hours", v: rows.map((r, i) => (ok[i] ? (one(r, r.h) / H0 - 1) * 100 : null)), color: BLUE }, { n: "Checks", v: rows.map((r, i) => (ok[i] ? (one(r, r.ck) / C0 - 1) * 100 : null)), color: "var(--fu-axis)", dash: true }]} /></div> : <None t="Too few whole periods to draw yet" />}</Card>;
 }

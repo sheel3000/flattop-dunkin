@@ -8,7 +8,7 @@ import { soft } from "@/components/ui/chart-kit";
 import { BLUE } from "@/lib/palette";
 import { host } from "@/lib/host";
 import { cn } from "@/lib/utils";
-import { None, shade } from "@/dunkin/parts";
+import { LONG, None, Turn, shade } from "@/dunkin/parts";
 
 /** The second blue, and the gray for what is left over */
 export const SOFT = soft(BLUE, 0.55), REST = "var(--fu-allowed)";
@@ -69,10 +69,10 @@ export function Strip({ pts, mid, band, fmt, label, onPick }: { pts: { id: strin
 export type WeekRow = { k: string; name: string; sub?: string; t: string; /** one a column, null where there is nothing on file */ v: (number | null)[]; run?: () => void };
 /** A week of small numbers by store: a shaded box a day and the week's total. On a phone the boxes go under the name */
 export function WeekRows({ cols, rows, fmt, first = 10, word = "stores" }: { cols: string[]; rows: WeekRow[]; fmt: (v: number) => string; first?: number; word?: string }) {
-  const [all, setAll] = React.useState(false), L = all ? rows : rows.slice(0, first), hi = Math.max(1, ...rows.flatMap((r) => r.v.map((x) => x || 0))), grid = { gridTemplateColumns: "repeat(" + cols.length + ", minmax(0, 1fr))" }, row = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-2 sm:grid-cols-[minmax(0,230px)_minmax(0,1fr)_84px]";
+  const long = word === "stores" && rows.length > LONG, [low, setLow] = React.useState(false), [page, setPage] = React.useState(0), pg = Math.min(page, Math.ceil(rows.length / first) - 1), [all, setAll] = React.useState(false), L = long ? (low ? rows.slice().reverse() : rows).slice(pg * first, (pg + 1) * first) : all ? rows : rows.slice(0, first), hi = Math.max(1, ...rows.flatMap((r) => r.v.map((x) => x || 0))), grid = { gridTemplateColumns: "repeat(" + cols.length + ", minmax(0, 1fr))" }, row = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-2 sm:grid-cols-[minmax(0,230px)_minmax(0,1fr)_84px]";
   return <><Tips get={(k) => { const i = k.lastIndexOf("|"), r = rows.find((x) => x.k === k.slice(0, i)), v = r?.v[Number(k.slice(i + 1))]; return r ? { t: r.name + ", " + cols[Number(k.slice(i + 1))], tv: v == null ? undefined : fmt(v), rows: [{ k: "Total", v: r.t }], s: [v == null ? "Not on file" : null], open: r.run ? "Open" : undefined } : null; }} className="-mx-2"><div aria-hidden="true" className={cn(row, "pb-1 text-[13px] text-muted-foreground")}><span className="max-sm:hidden" /><span className="grid gap-1 text-center max-sm:col-span-2" style={grid}>{cols.map((c) => <span key={c}>{c}</span>)}</span><span className="text-right max-sm:hidden">Total</span></div>
     {L.map((r) => { const C: any = r.run ? "button" : "div"; return <C key={r.k} type={r.run ? "button" : undefined} onClick={r.run} className={cn(row, "w-full rounded-md py-2 text-left", r.run && "hover:bg-accent")}><span className="min-w-0"><b className="block truncate text-[15px] font-medium leading-snug text-foreground">{r.name}</b>{r.sub ? <span className="block truncate text-[13px] leading-snug text-muted-foreground">{r.sub}</span> : null}</span>
       <span className="grid gap-1 max-sm:order-3 max-sm:col-span-2" style={grid}>{r.v.map((v, i) => <span key={i} data-i={r.k + "|" + i} data-cell aria-label={cols[i] + " " + (v == null ? "not on file" : fmt(v))} className="flex h-7 items-center justify-center rounded-[7px] text-[13px] font-medium tabular-nums" style={{ background: v ? wash(shade(v, 0, hi)) : "var(--fu-track-soft)", color: !v ? "var(--fu-axis)" : Math.abs(shade(v, 0, hi)) > (host.dark() ? 0.86 : 0.5) ? "#17110f" : "var(--fu-ink)" }}>{v == null ? "–" : v ? fmt(v) : ""}</span>)}</span>
       <b className="text-right text-[15px] font-medium tabular-nums text-foreground">{r.t}</b></C>; })}</Tips>
-    {rows.length > first ? <More all={all} n={rows.length} word={word} on={() => setAll(!all)} /> : null}</>;
+    {long ? <Turn className="pt-3" at={pg} per={first} n={rows.length} word={word} on={setPage} low={low} flip={() => { setLow(!low); setPage(0); }} /> : rows.length > first ? <More all={all} n={rows.length} word={word} on={() => setAll(!all)} /> : null}</>;
 }

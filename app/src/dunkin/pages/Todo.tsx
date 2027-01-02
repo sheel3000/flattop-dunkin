@@ -11,7 +11,7 @@ import { Card, Chips, Drawer, Fold, Page, Tag, copy, type Why } from "@/componen
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { H, S, go, ids, useS } from "@/dunkin/core";
-import { Find, Oops } from "@/dunkin/parts";
+import { Find, Oops, Turn } from "@/dunkin/parts";
 import { city, nm } from "@/dunkin/money/parts";
 import { AddTask, Due, Press, TaskRow, TodoToasts, change, placeOf, saveWeek, tick, useTask, useTodo } from "@/dunkin/todoparts";
 import { DAY, OPEN, ROLE, add, blanks, clock, dow, late, listFor, morning, open, routine, trucksOn, worth, type As, type Role, type Slot, type Task, type Todo as Data } from "@/dunkin/todo";
@@ -23,13 +23,16 @@ const ABOUT: Why[] = [["Where these come from", "Every morning Flattop goes thro
 const Hold = () => <Loading label="Loading your list"><div className="flex flex-col gap-4"><Skeleton height={230} radius={16} /><Skeleton height={320} radius={16} /></div></Loading>;
 const longDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 
+const roleL = (r: Role) => (r === "owner" ? "My own" : ROLE[r]);
+/** A manager is always the manager of one store: the one looked at before, or the first with something to do */
+const asRole = (d: Data, as: As, r: Role): As => (r === "manager" ? { role: "manager", store: as.store || d.tasks.find((t) => t.role === "manager" && t.state === "new" && t.codes.length === 1)?.codes[0] || ids()[0] } : { role: r });
 /** An owner can look as somebody else would. Nobody else sees this */
 function ViewAs({ d, as, set, className }: { d: Data; as: As; set: (a: As) => void; className?: string }) {
-  if (!d.me.owner) return null; const first = d.tasks.find((t) => t.role === "manager" && t.state === "new" && t.codes.length === 1)?.codes[0] || ids()[0];
-  return <Select value={as.role} onValueChange={(r) => set(r === "manager" ? { role: "manager", store: as.store || first } : { role: r as Role })}><SelectTrigger aria-label="Whose list" className={cn("h-11 w-auto bg-card text-[15px] lg:h-9", className)}><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(ROLE) as Role[]).map((r) => <SelectItem key={r} value={r}>{r === "owner" ? "My own" : ROLE[r]}</SelectItem>)}</SelectContent></Select>;
+  if (!d.me.owner) return null;
+  return <Select value={as.role} onValueChange={(r) => set(asRole(d, as, r as Role))}><SelectTrigger aria-label="Whose list" className={cn("h-11 w-auto bg-card text-[15px] lg:h-9", className)}><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(ROLE) as Role[]).map((r) => <SelectItem key={r} value={r}>{roleL(r)}</SelectItem>)}</SelectContent></Select>;
 }
 /** On a phone it waits at the end of the page, out of the way of the list */
-const Others = ({ d, as, set }: { d: Data; as: As; set: (a: As) => void }) => (d.me.owner ? <div className="flex min-h-12 items-center justify-between gap-3 px-1 sm:hidden"><span className="text-[15px] text-fu-body">Whose list</span><ViewAs d={d} as={as} set={set} /></div> : null);
+const Others = ({ d, as, set }: { d: Data; as: As; set: (a: As) => void }) => (d.me.owner ? <div className="flex flex-col gap-2 px-1 sm:hidden [&_button]:h-11"><span className="text-[15px] text-fu-body">Whose list</span><Chips label="Whose list" o={(Object.keys(ROLE) as Role[]).map(roleL)} v={roleL(as.role)} on={(x) => set(asRole(d, as, (Object.keys(ROLE) as Role[]).find((r) => roleL(r) === x)!))} /></div> : null);
 /** Under the tabs while an owner looks as somebody else: whose eyes these are, and the store */
 function Eyes({ d, as, set }: { d: Data; as: As; set: (a: As) => void }) {
   if (!d.me.owner || as.role === "owner") return null;
@@ -73,17 +76,17 @@ function MyList({ d, as, set }: { d: Data; as: As; set: (a: As) => void }) {
     {panel}{msg ? <Message d={d} as={as} close={() => setMsg(false)} /> : null}</>;
 }
 function Waiting({ rows }: { rows: Data["waiting"] }) {
-  const [all, setAll] = React.useState(false), L = all ? rows : rows.slice(0, 6);
-  return <><ul>{L.map((w) => { const x = worth(w); return <li key={w.rule + w.codes.join()} className="flex items-start gap-3 border-t border-border py-2.5 first:border-t-0"><span className="min-w-0 flex-1"><span className="block truncate text-[13px] text-muted-foreground">{placeOf(w)}</span><span className="block text-[15px] leading-snug text-foreground">{w.title}</span></span>{x ? <span className="pt-0.5 text-[15px] font-medium leading-none tabular-nums text-foreground">{x[0]}</span> : null}</li>; })}</ul>{rows.length > L.length ? <Press variant="ghost" className="-ml-2.5" onClick={() => setAll(true)}>Show all {rows.length}</Press> : null}</>;
+  const [at, setAt] = React.useState(0), pg = Math.min(at, Math.max(0, Math.ceil(rows.length / 10) - 1)), L = rows.slice(pg * 10, pg * 10 + 10);
+  return <><ul>{L.map((w) => { const x = worth(w); return <li key={w.rule + w.codes.join()} className="flex items-start gap-3 border-t border-border py-2.5 first:border-t-0"><span className="min-w-0 flex-1"><span className="block truncate text-[13px] text-muted-foreground">{placeOf(w)}</span><span className="block text-[15px] leading-snug text-foreground">{w.title}</span></span>{x ? <span className="pt-0.5 text-[15px] font-medium leading-none tabular-nums text-foreground">{x[0]}</span> : null}</li>; })}</ul>{rows.length > 10 ? <Turn className="pt-2" at={pg} per={10} n={rows.length} word="waiting" on={setAt} /> : null}</>;
 }
 
 // ---- every store: for the one who looks over all of it. What is stuck first, what is moving a tap away
 const SHOW = ["Late", "To do", "On it", "Can't", "Over"] as const;
 function EveryStore({ d }: { d: Data }) {
   const [show, panel] = useTask(d), T = d.tasks, is: Record<string, (t: Task) => boolean> = { Late: (t) => late(t, d.today), "To do": (t) => t.state === "new" && !late(t, d.today), "On it": (t) => t.state === "doing" && !late(t, d.today), "Can't": (t) => t.state === "cant", Over: (t) => t.state === "done" || t.state === "closed" }, n = (k: string) => T.filter(is[k]).length;
-  const [v, setV] = React.useState<string>(() => SHOW.find((k) => n(k)) || "To do"), [q, setQ] = React.useState(""), [all, setAll] = React.useState(false), s = q.trim().toLowerCase(), L = T.filter(is[v]).filter((t) => !s || t.title.toLowerCase().includes(s) || t.codes.some((c) => (nm(c) + " " + city(c) + " " + c).toLowerCase().includes(s))).sort((a, b) => (v === "Over" || v === "Can't" ? ((a.ended || "") > (b.ended || "") ? -1 : 1) : (a.due || "9") < (b.due || "9") ? -1 : 1)), rows = all ? L : L.slice(0, 20);
-  return <><Card title={!T.length ? undefined : n("Late") ? (n("Late") === 1 ? "1 is late" : n("Late") + " are late") : n("Can't") ? (n("Can't") === 1 ? "Nothing is late, 1 couldn't be done" : "Nothing is late, " + n("Can't") + " couldn't be done") : "Nothing is late"}><div className="flex flex-col gap-3"><Chips o={SHOW.filter((k) => n(k) || k === v) as string[]} v={v} on={(x) => { setV(x); setAll(false); }} n={n} label="Which ones" />{T.length > 8 ? <Find v={q} on={setQ} t="Find a store or a to-do" /> : null}
-      {rows.length ? <ul>{rows.map((t) => <TaskRow key={t.id} t={t} today={d.today} show={show} mode="see" />)}</ul> : <EmptyState bare title={s ? "Nothing with that name" : v === "Late" ? "Nothing is late" : "Nothing here"} />}{L.length > rows.length ? <Press variant="ghost" onClick={() => setAll(true)}>Show all {L.length}</Press> : null}</div></Card>
+  const [v, setV] = React.useState<string>(() => SHOW.find((k) => n(k)) || "To do"), [q, setQ] = React.useState(""), [at, setAt] = React.useState(0), s = q.trim().toLowerCase(), L = T.filter(is[v]).filter((t) => !s || t.title.toLowerCase().includes(s) || t.codes.some((c) => (nm(c) + " " + city(c) + " " + c).toLowerCase().includes(s))).sort((a, b) => (v === "Over" || v === "Can't" ? ((a.ended || "") > (b.ended || "") ? -1 : 1) : (a.due || "9") < (b.due || "9") ? -1 : 1)), pg = Math.min(at, Math.max(0, Math.ceil(L.length / 10) - 1)), rows = L.slice(pg * 10, pg * 10 + 10);
+  return <><Card title={!T.length ? undefined : n("Late") ? (n("Late") === 1 ? "1 is late" : n("Late") + " are late") : n("Can't") ? (n("Can't") === 1 ? "Nothing is late, 1 couldn't be done" : "Nothing is late, " + n("Can't") + " couldn't be done") : "Nothing is late"}><div className="flex flex-col gap-3"><Chips o={SHOW.filter((k) => n(k) || k === v) as string[]} v={v} on={(x) => { setV(x); setAt(0); }} n={n} label="Which ones" />{T.length > 8 ? <Find v={q} on={(x) => { setQ(x); setAt(0); }} t="Find a store or a to-do" /> : null}
+      {rows.length ? <ul>{rows.map((t) => <TaskRow key={t.id} t={t} today={d.today} show={show} mode="see" />)}</ul> : <EmptyState bare title={s ? "Nothing with that name" : v === "Late" ? "Nothing is late" : "Nothing here"} />}{L.length > 10 ? <Turn at={pg} per={10} n={L.length} word="to-dos" on={setAt} /> : null}</div></Card>
     <Card><div className="-my-3 [&>div]:border-t-0"><Fold l="What makes a to-do, and when it ends by itself" n={d.rules.filter((r) => r.on).length}><ul className="flex flex-col">{d.rules.map((r) => <li key={r.rule} className="border-t border-border py-3 first:border-t-0"><p className={cn("text-[15px] leading-snug", r.on ? "text-foreground" : "text-muted-foreground")}>{r.looks}{r.on ? "" : " (off)"}</p><p className="mt-0.5 text-[14px] leading-snug text-muted-foreground">Ends when: {r.ends.replace(/^./, (c) => c.toLowerCase())}. {r.cap === 1 ? "One" : r.cap} at a time.</p></li>)}</ul></Fold></div></Card>{panel}</>;
 }
 

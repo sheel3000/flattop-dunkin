@@ -433,10 +433,10 @@ flow("past", async (look) => {
 // ---- planned on the forecast: the new line, the old one next to it, the test in one line, and what came
 flow("forecast", async (look) => {
   const o = await open(look, { ...BUILT, forecast: 5, over: 2, now: "2027-01-05T15:00:00Z", week: NEXT }), { page } = o; await o.has("Person A"); let text = await o.shot("75-forecast-week", true);
-  for (const t of ["Expected transactions", "came", "How good: off by 6.5% a day in the test. Before: 8.3%.", "Before: the average of past weekdays, until Jan 15", "from 6 days"]) assert.ok(text.includes(t), "the week on the forecast says " + t);
+  for (const t of ["Expected transactions", "came", "The expected number misses by 6.5% on an average day. The old way missed by 8.3%.", "The old way: the average of past weekdays. Here until Jan 15", "from 6 days"]) assert.ok(text.includes(t), "the week on the forecast says " + t);
   assert.ok(await page.locator("[data-demand-row] button[aria-label*=' before']").count() >= 5, "the old number is read with each forecast day"); assert.equal(await page.locator("[data-demand-row] [data-before]").count(), 5, "a thin old line on each day with a forecast"); await page.locator("[data-demand-row]").scrollIntoViewIfNeeded(); await o.shot("76-forecast-week-foot");
   await page.getByRole("radio", { name: "Day" }).click(); await page.getByRole("tab", { name: /^Monday/ }).click(); await o.has("Expected Monday"); await page.locator("[data-strip]").scrollIntoViewIfNeeded(); text = await o.shot("77-forecast-day", true);
-  for (const t of ["Expected Monday", "before", "Came in", "under", "Forecast made", "How good: off by 6.5% a day"]) assert.ok(text.includes(t), "the day on the forecast says " + t);
+  for (const t of ["Expected Monday", "before", "Came in", "under", "Forecast made", "misses by 6.5% on an average day"]) assert.ok(text.includes(t), "the day on the forecast says " + t);
   assert.equal(await page.locator("[data-strip] > [data-before]").count(), 1); assert.equal(await page.locator("[data-strip] > [data-came]").count(), 1);
   await page.getByRole("tab", { name: /^Saturday/ }).click(); await o.has("A usual Saturday here"); assert.equal(await page.locator("[data-strip] > [data-before]").count(), 0, "no old line where the average is still used"); await o.ctx.close();
   // from Jan 16 the old line is gone by itself
