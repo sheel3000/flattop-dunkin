@@ -39,7 +39,7 @@ Only use rows with the newest `made_at`: an older one is a product no longer tak
 
 | Need | What we hold | What is missing |
 |---|---|---|
-| What was ordered and came, by product | Every line from January 1, 2025: 37 stores in both years, 47 now | A daily read: Supplyit is loaded by hand |
+| What was ordered and came, by product | Every line from January 1, 2025: 37 stores in both years, 47 now | Nothing: read every morning from January 3, 2027, with the orders three days ahead (`sup_ahead()`) |
 | What sold, by group | Register items, 46 stores, 28 days (Sep 14 to 20 and Dec 7 to 30, 2026, not all) | More days. At 3 or 4 of each weekday a usual is a hint. The morning read doesn't bring items in |
 | What sold, by flavor | A flavor is picked on about 36% of donuts rung up; Munchkin flavors only by the box | Flavor picked every time, or shelf counts by flavor |
 | What was left at close | Nothing. "Left" is deliveries minus the register, the most it could be | A count at close, by flavor or at least donuts and Munchkins. Two weeks at a few stores would do to start |

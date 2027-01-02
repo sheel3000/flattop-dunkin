@@ -1,5 +1,5 @@
 -- Supplyit every morning: the last days' donut orders again, today's, the days ahead Supplyit already holds, and weekly invoices. Read-only there.
--- NO TIMER in this file (see supabase/pending/supplyit_daily_timer.sql). Additive: four tables, one column, new functions, and two small insertions in sup_refresh() and sup_load_next().
+-- NO TIMER in this file (see 20270102151000_sup_daily_timer.sql). Additive: four tables, one column, new functions, and two small insertions in sup_refresh() and sup_load_next().
 --   sup_reader          one row: who is reading Supplyit now. One reader at a time, a hand run and the timer included.
 --   sup_daily_runs      one row a run; sup_daily_steps one row a request (four stores each), sent one after the other
 --   sup_orders_ahead    orders for days after the day they were read. Never in sup_order_lines, so no page takes them for a delivery.
