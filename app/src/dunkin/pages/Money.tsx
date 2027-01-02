@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { leftOf, often, type LRow } from "@/dunkin/donutorders";
 import { ClockCard } from "@/dunkin/clock";
 import { grew } from "@/dunkin/samestores";
+import { MarkButton } from "@/dunkin/money/mark";
 import { FindingQuestions, LaborSigns, LaborTold, QUESTIONS_ABOUT, QuestionsTab, useTold } from "@/dunkin/money/questions";
 
 type Listed = Record<string, { usd: number | null; usd_high: number | null; claim: string; x: any }>;
@@ -174,7 +175,7 @@ export function Money() {
     const V = VIEW[kind];
     if (!row) return <Page title="Find money" right={<See onClick={() => go("money")}>All findings</See>}><Card><None t="Nothing stands out here right now" s="This finding isn't on the latest list" icon="check" /></Card></Page>;
     const step = (s: 1 | -1) => go("money", rows[(at + s + rows.length) % rows.length].kind), [v, vs] = dollars(row);
-    return <Page title={row.claim} tags={<><PTag>{TAG[row.tag]}</PTag>{row.usd != null ? <PTag>{v + " " + vs}</PTag> : null}{tags}</>} right={<><See onClick={() => go("money")}>All findings</See><Pager at={at} of={rows.length} on={step} what="finding" /></>}>{one.d ? one.d.none ? <Card><None t="Not worked out yet" icon="clock" /></Card> : <V key={kind} d={one.d} row={row} /> : one.err ? <Oops t={one.err} again={one.again} /> : <><Wait h={80} /><Wait h={420} /></>}</Page>;
+    return <Page title={row.claim} tags={<><PTag>{TAG[row.tag]}</PTag>{row.usd != null ? <PTag>{v + " " + vs}</PTag> : null}{tags}</>} right={<><MarkButton kind={kind} /><See onClick={() => go("money")}>All findings</See><Pager at={at} of={rows.length} on={step} what="finding" /></>}>{one.d ? one.d.none ? <Card><None t="Not worked out yet" icon="clock" /></Card> : <V key={kind} d={one.d} row={row} /> : one.err ? <Oops t={one.err} again={one.again} /> : <><Wait h={80} /><Wait h={420} /></>}</Page>;
   }
   const tabs = <SubTabs page="money" cur={S.sub === "questions" ? "questions" : ""} tabs={[{ k: "", l: "Findings" }, { k: "questions", l: qn ? "Questions (" + qn + ")" : "Questions" }]} />;
   if (S.sub === "questions") return <Page title="Find money" sub="What to ask, and what they said" tabs={tabs} tags={tags} info={QUESTIONS_ABOUT}><QuestionsTab /></Page>;
