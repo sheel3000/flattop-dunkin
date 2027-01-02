@@ -23,6 +23,7 @@ import { Orders } from "@/dunkin/pages/Orders";
 import { Data } from "@/dunkin/pages/Data";
 import { Use } from "@/dunkin/pages/Use";
 import { Prices } from "@/dunkin/pages/Prices";
+import { Claims } from "@/dunkin/pages/Claims";
 import { Delivery } from "@/dunkin/pages/Delivery";
 import { qualitySlot } from "@/dunkin/pages/Quality";
 import { Reviews } from "@/dunkin/pages/Reviews";
@@ -33,6 +34,7 @@ boot();
 P.settings = Settings;
 P.emails = Emails;
 P.prices = Prices;
+P.claims = Claims;
 P.use = Use;
 P.delivery = Delivery;
 /** Food cost kept the address it had as a tab of Home (#/home/food) when it moved to Buying */

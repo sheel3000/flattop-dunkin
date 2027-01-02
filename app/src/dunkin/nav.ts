@@ -25,7 +25,7 @@ export const GROUPS: Group[] = [
   { k: "labor", l: "Labor", i: "clock", was: ["Labor", "Schedule"], tabs: [one("Overview", "labor", "", "hours clock-ins labor over time this week"), one("Overtime", "labor", "overtime"), one("Busy hours", "labor", "hours"), one("Schedule", "schedule", "", "shifts staff roster")] },
   { k: "buying", l: "Buying", i: "truck", was: ["Orders", "Prices", "National DCP", "Stock", "Home", "Should have used"], tabs: [
     one("Orders", "orders", "", "deliveries vendors"),
-    { l: "Prices", parts: [{ l: "Price changes", at: ["prices", ""], words: "vendor prices went up" }, { l: "Price list", at: ["dcp", "prices"], words: "national dcp ndcp catalog" }] },
+    { l: "Prices", parts: [{ l: "Price changes", at: ["prices", ""], words: "vendor prices went up" }, { l: "Price list", at: ["dcp", "prices"], words: "national dcp ndcp catalog" }, { l: "To claim", at: ["claims", ""], words: "bills check billed twice credit owed back vendor mistakes claim refund fees" }] },
     { l: "National DCP", parts: [{ l: "Invoices", at: ["dcp", ""], words: "dcp ndcp credits distributor" }, { l: "Still open", at: ["dcp", "open"], words: "dcp ndcp unpaid past due" }, { l: "One store", at: ["dcp", "bought"], words: "dcp ndcp what a store bought spend item history" }] },
     { l: "Stock", parts: [{ l: "Book stock", at: ["stock", ""], words: "counts inventory" }, { l: "Running stock", at: ["stock", "running"], also: ["products", "stores"], words: "inventory on hand products by store" }] },
     { l: "Food cost", parts: [{ l: "Against 28%", at: ["home", "food"], words: "food cost 28% cogs bills" }, { l: "Should have used", at: ["use", ""], words: "recipes waste bacon portions expected usage shrink" }] }] },
