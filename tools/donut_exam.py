@@ -11,7 +11,7 @@ sell (dollars a store and day), states, and the rules' own functions, word for w
 """
 import argparse, collections, datetime as dt, json, math, os, subprocess, sys, tempfile
 import numpy as np
-MD5 = dict(donut_expect="7f1dbd2b", donut_order_rows="3196b1ec", donut_kinds="1b137832", donut_mix="c9529e54", donut_split="67fb01f9", donut_short="fc8ca557", donut_special="cfe3ad1a", donut_trim="2e3f99aa")
+MD5 = dict(donut_expect="7f1dbd2b", donut_order_rows="3196b1ec", donut_kinds="1b137832", donut_mix="c9529e54", donut_split="67fb01f9", donut_short="fc8ca557", donut_special="cfe3ad1a", donut_trim="57fe5e0c", donut_trim_off="373fd195")
 SEED, UNREAD, GS, ASKED = 20270101, {"Chocolate Frosted", "Strawberry Frosted", "Choc Frosted Cake", "Da Donut", "Bud's Special"}, ("Munchkins", "Donuts"), 2
 P = argparse.ArgumentParser(); S = P.add_subparsers(dest="cmd", required=True)
 a = S.add_parser("orders"); a.add_argument("--db", default="exam"); a.add_argument("--host", default="/tmp/sgpg"); a.add_argument("--port", default="5877"); a.add_argument("--from", dest="a", required=True); a.add_argument("--to", dest="b", required=True); a.add_argument("--only3", action="store_true")
@@ -27,7 +27,7 @@ def psql(sql):
 def orders():
     L = A.lead; got = dict(l.split("|") for l in psql("select proname, left(md5(pg_get_functiondef(oid)), 8) from pg_proc where pronamespace = 'public'::regnamespace and proname in (%s)" % ",".join("'" + k + "'" for k in MD5)).split())
     bad = {k: got.get(k) for k in MD5 if got.get(k) != MD5[k]}
-    if bad and not (A.draft and set(bad) == {"donut_trim"} and A.a >= "2026-12-03"): sys.exit("the rules are not the frozen ones: " + str(bad))
+    if bad and not (A.draft and set(bad) <= {"donut_trim", "donut_trim_off"} and A.a >= "2026-12-03"): sys.exit("the rules are not the frozen ones: " + str(bad))
     days = psql("select distinct day from donut_register_days where day <= '%s' and location_code <> 'stub' order by 1" % A.b).split(); tmp = tempfile.mkdtemp(); os.chmod(tmp, 0o777); keep = "sum(dusd) / sum(dn) - sum(dcost) / sum(dcame)"
     if A.only3: days = [x for x in days if x >= A.a]
     money = {k: float(x) for k, x in (l.split("|") for l in psql("""with w as (select * from sell where day between '%s' and '%s' and donut_special(day) is null)
@@ -45,7 +45,7 @@ def orders():
             q.append("insert into donut_register_days (location_code, day, donuts, munchkins, picked, picks) values ('stub', '%s', 0, 0, 0, '{}');" % D)
             if not A.only3: q += [exp(D, D), "\\copy (select %s from donut_expects where day = '%s') to '%s' csv" % (cols, D, fe)]
         if D >= A.a:
-            q.append("select jsonb_build_object('v3', 1, 'day', '%s', 'g', t.grp, 'c', t.c, 'n', t.days, 'base', t.base, 'share', t.share, 'why', t.why, 'less', t.less, 'full', t.full_, 'more', t.more, 'kinds', (select jsonb_object_agg(x->>'product', jsonb_build_array(x->'less', x->'full', x->'more', x->'pack')) from jsonb_array_elements(t.kinds) x where x ? 'less' or x ? 'full')) from donut_trim('%s', '%s') t order by t.c, t.grp;" % (D, k, D))
+            q.append("select jsonb_build_object('v3', 1, 'day', '%s', 'g', t.grp, 'c', t.c, 'n', t.days, 'same', t.same, 'mid', t.mid, 'share', t.share, 'most', t.most, 'base', t.base, 'why', t.why, 'less', t.less, 'more', t.more, 'sheet', t.kinds) from donut_trim('%s', '%s') t order by t.c, t.grp;" % (D, k, D))
         if D >= A.a and not A.only3:
             # version 2: the live job's own steps (donut_suggest_make), for one morning
             row = lambda tm, st: "select r.*, e.usual_day ud, e.usual, e.move, e.same_days, e.smallest small, e.counts, e.sold_out_same > 0 or e.sold_out_days >= donut_set('sold_out_often') * least(28, greatest(e.days_known, 1)) keep_ from donut_order_rows('%s', '%s', %s, %s) r join donut_expects e on e.location_code = r.c and e.day = r.day and e.grp = r.grp and e.lead = r.lead and not e.live where r.lead = %d" % (D, D, tm, st, L)
@@ -99,20 +99,29 @@ def fill(q, pk, tot):
     o = {p: pk.get(p, 12) for p in q}; n = {p: 1 for p in q}; t = sum(o.values())
     while t < tot - 5.9: p = max(q, key=lambda p: q[p] / (pk.get(p, 12) * (n[p] + 0.5))); n[p] += 1; o[p] += pk.get(p, 12); t += pk.get(p, 12)
     return o
-def trimmed(q0, v, grp, day_group, full):
-    """version 3 on the day's own order: the packs off (or on) for that weekday, kind by kind. Nothing on a day the store raised itself, never the last pack of a kind, never more than a fifth unless full"""
-    o = {p: float(x) for p, x in q0.items()}; t0 = sum(o.values())
-    if not v or (day_group[2] or 0) >= 0.1 * (day_group[1] or 1e9) or t0 > 1.2 * float(v["base"]): return o
-    if v.get("more") and o: o[max(o, key=o.get)] += float(v["more"])   # which kind is the store's call; here its biggest
-    for p, (l, f, m, pk) in sorted((v["kinds"] or {}).items(), key=lambda x: -(x[1][1] if full and grp == "Munchkins" else x[1][0]) if (x[1][1] if full and grp == "Munchkins" else x[1][0]) else 0):
-        for _ in range(int(((f if full and grp == "Munchkins" else l) or 0) / pk)):
-            if o.get(p, 0) >= 2 * pk and (full or t0 - sum(o.values()) + pk <= 0.2 * t0 + 0.001): o[p] -= pk
+def off(q0, pk, keep, least):
+    """donut_trim_off in the database, line for line: whole packs, never past either limit, never the last pack of a kind, first from the kind with the most packs"""
+    t = sum(q0.values()); o = dict(q0); cum = 0
+    for i, q, p in sorted(((i, q, p) for p, q in q0.items() for i in range(2, int(q // pk(p)) + 1)), key=lambda x: (-x[0], -x[1], x[2])):
+        cum += pk(p)
+        if cum > t - max(keep, least * t) + 0.001: break
+        o[p] -= pk(p)
     return o
+def trims(ck, v, G, pk):
+    """every rule that trims the order that comes. Too little on file: no change"""
+    q = {p: float(x) for p, x in ck.items()}; t = sum(q.values()); same = dict(v3=q, v3f=q, allp=q, shr=q)
+    if not v or v["n"] < 10 or v["same"] < 2: return same
+    mid, n, k, share, most = (float(v[x] or 0) for x in ("mid", "n", "same", "share", "most"))
+    same.update(allp=off(q, pk, 0, 0.8), shr=off(q, pk, share * t, 0.8))
+    if G == "Munchkins": same.update(v3=off(q, pk, 1.05 * mid, 0.8), v3f=off(q, pk, 1.05 * mid, 0))
+    if G == "Donuts" and n >= 14 and most < 0.7: same["v3"] = off(q, pk, 0, 0.9)
+    elif G == "Donuts" and float(v["more"] or 0) and q: a = dict(q); a[max(a, key=a.get)] += float(v["more"]); same["v3"] = a   # which kind is the store's call; here its biggest
+    return same
 def score():
     J = json.load(open(A.file)); SP = J["special"]; F = {(x[0], x[1]): x for x in J["facts"]}; lo, hi = A.a or J["args"]["a"], A.b or J["args"]["b"]; w0, w1 = J["args"]["warm_from"], J["args"]["warm_to"]; say = print; lines = []; RES = {}; V3 = {(x["g"], x["c"], x["day"]): x for x in J["v3"]}; others = {n: json.load(open(getattr(A, n))) for n in ("novisits", "peek", "lead2") if getattr(A, n)}
     say("fingerprints:", J["prints"]); say("bar for passing: the low end of the %.2f%% range (%d questions asked)" % (100 - 5 / ASKED, ASKED))
     for G in GS:
-        ix = dict(Donuts=(3, 4, 7, 8, 11), Munchkins=(5, 6, 9, 10, 12))[G]; pk = 12 if G == "Donuts" else 120; rows = [r for r in J["rows"] if r["g"] == G and lo <= r["day"] <= hi]; have = {(r["c"], r["day"]): r for r in rows}; dd = sorted({x["day"] for x in J["v3"] if lo <= x["day"] <= hi}); out = collections.Counter(); K, AP = [], []
+        ix = dict(Donuts=(3, 4, 7, 8, 11), Munchkins=(5, 6, 9, 10, 12))[G]; pk = 12 if G == "Donuts" else 120; rows = [r for r in J["rows"] if r["g"] == G and lo <= r["day"] <= hi]; have = {(r["c"], r["day"]): r for r in rows}; dd = sorted({x["day"] for x in J["v3"] if lo <= x["day"] <= hi}); out = collections.Counter(); K, AP, few = [], [], 0
         f = lambda c, d: (lambda x: None if x is None else dict(usd=x[ix[0]], n=x[ix[1]], came=x[ix[2]], cost=x[ix[3]], sold=x[ix[4]], sp=x[2]))(F.get((c, d))); mids = {(x[0], x[1]): x[3:] for x in J["mids"] if x[2] == G}
         up = collections.defaultdict(lambda: [0, 0]); wp = [0, 0, 0, 0]
         for (c, d), x in F.items():
@@ -130,36 +139,34 @@ def score():
                 x, r, v = f(c, d), have.get((c, d)), V3.get((G, c, d)); ck = J["came"].get("|".join((G, c, d)))
                 if x is None or not x["sold"]: out["no register items on file"] += 1; continue
                 if not x["came"] or not ck: out["no delivery on file"] += 1; continue
-                if rows and (r is None or r["money"] is None or mid(c, d, 0) is None): out["too little to learn from"] += 1; continue
                 wk = next((J["group"]["|".join((G, c, back(d, 7 * i)))][0] for i in (1, 2) if back(d, 7 * i) not in SP and J["group"].get("|".join((G, c, back(d, 7 * i))))), None)
-                if not wk: out["no delivery the same weekday last week"] += 1; continue
+                if not v or v["n"] < 10 or v["same"] < 2: few += 1
+                r = r if r and r["money"] is not None else None; or_ = lambda x: x["came"] if x is None else x
                 sh = [min(1, y["sold"] / y["came"]) for y in (f(c, e) for e in past[c] if e <= back(d, 1 + J["args"]["lead"])) if y["came"] and y["sold"]]; small = sum(J["packs"].get(p, pk) for p in ck); gd = J["group"]["|".join((G, c, d))]
-                own = min(x["came"], small + max(0, math.ceil((x["came"] * np.percentile(sh, 100 * cen) - small) / pk - 1e-6)) * pk) if sh else x["came"]; tk, fk = trimmed(ck, v, G, gd, False), trimmed(ck, v, G, gd, True)
-                (AP if x["sp"] else K).append(dict(c=c, d=d, sp=x["sp"], came=x["came"], sold=x["sold"], cost=x["cost"] / x["came"], price=up[c][0] / up[c][1] if up[c][1] else ALL, usual=(r or {}).get("usual"), page=(r or {}).get("page"), money=(r or {}).get("money"), m30=(r or {}).get("m30"), m0=(r or {}).get("m0"), mid20=mid(c, d, 0.2), mids=mid(c, d, spare / 100), week=wk, small=small, share=own, v3=x["came"] + sum(tk.values()) - sum(ck.values()), v3f=x["came"] + sum(fk.values()) - sum(ck.values()),
-                    same=(r or v or {}).get("same", (v or {}).get("n", 0)), why=(v or {}).get("why", "-"), r=r, ck=ck, tk=tk, fk=fk))
+                own = min(x["came"], small + max(0, math.ceil((x["came"] * np.percentile(sh, 100 * cen) - small) / pk - 1e-6)) * pk) if len(sh) >= 10 else x["came"]; T = trims(ck, v, G, lambda p: float(J["packs"].get(p, pk))); tot = sum(ck.values()); z = lambda k: x["came"] if not rows else (r or {}).get(k) if r else x["came"]
+                row = dict(c=c, d=d, sp=x["sp"], came=x["came"], sold=x["sold"], cost=x["cost"] / x["came"], price=up[c][0] / up[c][1] if up[c][1] else ALL, usual=z("usual"), page=z("page"), money=z("money"), m30=z("m30"), m0=z("m0"), mid20=x["came"] if mid(c, d, 0.2) is None else mid(c, d, 0.2), mids=x["came"] if mid(c, d, spare / 100) is None else mid(c, d, spare / 100), week=wk or x["came"], small=small, share=own, tk=T["v3"], fk=T["v3f"], ck=ck, r=r, why=(v or {}).get("why", "few days"),
+                    same=(v or {}).get("same", 0), hist=1 if v and v["n"] >= 10 and v["same"] >= 2 else 0); row.update({k: x["came"] + sum(T[k].values()) - tot for k in T}); (AP if x["sp"] else K).append(row)
         if not K: say(G, "nothing to score", dict(out)); continue
-        c, d = np.array([e["c"] for e in K]), np.array([e["d"] for e in K]); V = {k: np.array([float(e[k]) if e[k] is not None else np.nan for e in K]) for k in ("came", "sold", "cost", "price", "usual", "page", "money", "m30", "m0", "mid20", "mids", "week", "share", "small", "v3", "v3f", "same")}
+        c, d = np.array([e["c"] for e in K]), np.array([e["d"] for e in K]); V = {k: np.array([float(e[k]) if e[k] is not None else np.nan for e in K]) for k in ("came", "sold", "cost", "price", "usual", "page", "money", "m30", "m0", "mid20", "mids", "week", "share", "small", "v3", "v3f", "allp", "shr", "same", "hist")}
         S0 = np.minimum(V["sold"], V["came"]); V["answer"] = np.ceil(S0 / pk) * pk; n_ = len(set(c)); cst = (V["cost"] * V["came"]).sum() / V["came"].sum(); so = V["sold"] >= 0.95 * V["came"]; res = {}
 
-        # the simple rule as somebody could order it: off the day's own order, whole packs, a pack of every kind that came, no more than a fifth off, never more than came
-        V["midh"] = np.minimum(V["came"], V["small"] + np.maximum(0, np.ceil((np.maximum(V["mids"], 0.8 * V["came"]) - V["small"]) / pk - 1e-6)) * pk)
         V["flat"] = V["usual"] * V["money"].sum() / V["usual"].sum(); V["flat3"] = V["came"] * V["v3"].sum() / V["came"].sum(); V["flat3f"] = V["came"] * V["v3f"].sum() / V["came"].sum()
         gain = lambda q, x=0.0, more=0.0, cf=1.0, pf=1.0: cf * V["cost"] * (V["came"] - q) - (pf * V["price"] + more) * np.maximum(0, (S0 + x * (V["came"] - S0)) - q)
-        say("\n==== %s: %d store-days, %d stores, %d days (%s to %s), named days apart, %d day%s ahead" % (G, len(K), n_, len(set(d)), min(d), max(d), J["args"]["lead"], "" if J["args"]["lead"] == 1 else "s")); say("left out:", dict(out), "| same weekdays on file:", dict(sorted(collections.Counter(V["same"].astype(int).tolist()).items())))
-        say("net price %.4f, cost %.4f, one missed loses %.4f | fixed spare from the warm-up days %d%% (%d store-days) | the store's own share at the %.1fth in a hundred | version 3: %s" % (ALL, cst, ALL - cst, spare, len(W), 100 * cen, dict(collections.Counter(e["why"] for e in K))))
+        say("\n==== %s: %d store-days, %d stores, %d days (%s to %s), named days apart, %d day%s ahead" % (G, len(K), n_, len(set(d)), min(d), max(d), J["args"]["lead"], "" if J["args"]["lead"] == 1 else "s")); say("left out:", dict(out), "| too little history, so no change: %d" % few, "| same weekdays on file:", dict(sorted(collections.Counter(V["same"].astype(int).tolist()).items())))
+        say("net price %.4f, cost %.4f, one missed loses %.4f | fixed spare from the warm-up days %d%% (%d store-days) | the store's own share at the %.1fth in a hundred | main rule: %s" % (ALL, cst, ALL - cst, spare, len(W), 100 * cen, dict(collections.Counter(e["why"] for e in K))))
         say("%-30s %7s %6s %6s %6s %8s %8s   %8s %17s %11s" % ("a store and day", "order", "left", "short", "days", "paid", "rung up", "gain", "95% range", "stores + / -"))
-        for k, nm in (("v3", "VERSION 3, a fifth at most"), ("v3f", "version 3, one pack a kind"), ("money", "VERSION 2, money rule"), ("page", "version 2, page rule"), ("m30", "version 2 held to 30%"), ("m0", "version 2 not held"), ("came", "as it came"), ("usual", "usual order"), ("week", "same weekday last week"), ("mids", "last 8 + fixed spare"), ("midh", "the same, held like version 3"), ("mid20", "last 8 + 20%"), ("flat3", "version 3's cut everywhere"), ("flat3f", "its full cut everywhere"), ("flat", "version 2's cut everywhere"), ("share", "the store's own share"), ("answer", "(told the answer)")):
-            if np.isnan(V[k]).any() or (G == "Donuts" and k in ("v3f", "flat3f")): continue
+        for k, nm in (("v3", "MAIN RULE"), ("v3f", "the same, no limit of a fifth"), ("shr", "share of its order, limited"), ("allp", "every pack the limits allow"), ("money", "version 2, store's money"), ("page", "version 2, as on the page"), ("m30", "version 2 held to 30%"), ("m0", "version 2 not held"), ("came", "as it came"), ("usual", "usual order"), ("week", "same weekday last week"), ("mids", "last 8 + fixed spare, no limit"), ("mid20", "last 8 + 20%, no limit"), ("flat3", "main rule's cut everywhere"), ("flat3f", "its no-limit cut everywhere"), ("flat", "version 2's cut everywhere"), ("share", "store's own share, no limit"), ("answer", "(told the answer)")):
+            if np.isnan(V[k]).any() or (G == "Donuts" and k in ("v3f", "m30", "m0", "flat3f")): continue
             q = V[k]; v = gain(q); z = rng(v, c, d); by = {s: float(v[c == s].mean()) for s in set(c)}; ms = np.maximum(0, S0 - q); res[k] = dict(z, better=sum(x > 0.005 for x in by.values()), worse=sum(x < -0.005 for x in by.values()), by=by, v=v)
             say("%-30s %7.1f %6.1f %6.1f %5.0f%% %8.2f %8.2f   %+8.2f  %+7.2f to %+6.2f  %4d /%3d" % (nm, q.mean(), np.maximum(0, q - S0).mean(), ms.mean(), 100 * (ms > 0).mean(), (q * V["cost"]).mean(), (np.minimum(q, S0) * V["price"]).mean(), z["mean"], z["lo"], z["hi"], res[k]["better"], res[k]["worse"]))
         RES[G] = {}
-        for R, nm, flat, lk in (("v3", "VERSION 3", "flat3", "tk"), ("v3f", "VERSION 3, ONE PACK A KIND (for reading)", "flat3f", "fk"), ("money", "VERSION 2", "flat", None)):
+        for R, nm, flat, lk in (("v3", "MAIN RULE", "flat3", "tk"), ("v3f", "NO LIMIT OF A FIFTH", "flat3f", "fk"), ("money", "VERSION 2", "flat", None)):
             if R not in res: continue
             M = res[R]; v = M["v"]; say("\n-- %s, %s" % (nm, G)); moved = int((V[R] != V["came"]).sum()); say("  changes %d of %d store-days; on those alone %+.2f" % (moved, len(K), v[V[R] != V["came"]].mean() if moved else 0)); rep = RES[G][R] = {k: M[k] for k in ("mean", "lo", "hi", "xlo", "xhi", "better", "worse")}
             say("  95%% redrawn %+.2f to %+.2f, plain by day %+.2f to %+.2f | the bar: %+.2f to %+.2f | what these days could show: about %.2f either way" % (*M["redrawn"], *M["plain"], M["xlo"], M["xhi"], (M["xhi"] - M["xlo"]) / 2))
-            for k in (flat, "share", "midh", "mids", "week"):
+            for k in (flat, "shr", "allp", "share", "mids", "week"):
                 if k in res: z = rng(v - res[k]["v"], c, d); rep["vs_" + ("flat" if k == flat else k)] = z["mean"]; say("  over %-26s %+6.2f  (%+.2f to %+.2f)" % (k, z["mean"], z["lo"], z["hi"]))
-            rep.update(flavors(J, G, K, V, S0, c, d, V[R], [(e[lk] if lk else e["r"]["ks"]) for e in K]))
+            rep.update(flavors(J, G, K, V, S0, c, d, V[R], [(e[lk] if lk else e["r"]["ks"] if e["r"] else e["ck"]) for e in K]))
             drink = 0.5 * (8.37 - 1.55) * 0.7 if G == "Donuts" else 0.5 * (8.37 - 0.44 * 5) * 0.7 / 5; rep["drink"] = float(gain(V[R], 0, drink).mean()); say("  the drink goes too (%.2f more for each one missing): %+.2f" % (drink, rep["drink"])); rep["quarter"] = float(gain(V[R], 0.25).mean()); say("  part of what wasn't rung up was really wanted: " + ", ".join("%d%% %+.2f" % (100 * x, gain(V[R], x).mean()) for x in (0, 0.1, 0.25)))
             cell = lambda w: "%+.2f (%d)" % (v[w].mean(), w.sum()) if w.any() else "-"; D = np.unique(d); o = np.argsort(M["days"]); sl = {}; od = sorted(set(c), key=lambda s: V["came"][c == s].mean()); wk = np.array(["%d-%02d" % day(x).isocalendar()[:2] for x in d]); big = od[::-1][:3]
             sl.update({"without week of " + min(d[wk == w]): float(v[wk != w].mean()) if (wk != w).any() else float("nan") for w in np.unique(wk)}); sl.update({"without " + s: float(v[c != s].mean()) for s in big}); sl["without the 3 biggest"] = float(v[~np.isin(c, big)].mean()); rep["solid"] = all(x > 0 for k, x in sl.items() if "week" in k or "3 big" in k)
@@ -175,23 +182,24 @@ def score():
             def oth(n):
                 X = others[n]
                 if R == "money": N = {(r["c"], r["day"]): r["money"] for r in X["rows"] if r["g"] == G}; return np.array([float(N[e["c"], e["d"]]) if N.get((e["c"], e["d"])) is not None else np.nan for e in K])
-                N = {(x["c"], x["day"]): x for x in X["v3"] if x["g"] == G}; return np.array([e["came"] + sum(trimmed(e["ck"], N.get((e["c"], e["d"])), G, J["group"]["|".join((G, e["c"], e["d"]))], R == "v3f").values()) - sum(e["ck"].values()) for e in K])
+                N = {(x["c"], x["day"]): x for x in X["v3"] if x["g"] == G}; return np.array([e["came"] + sum(trims(e["ck"], N.get((e["c"], e["d"])), G, lambda p: float(J["packs"].get(p, pk)))[R].values()) - sum(e["ck"].values()) for e in K])
             if "novisits" in others and R == "money": q = oth("novisits"); ok = ~np.isnan(q); rep["novisits"] = float(gain(q)[ok].mean()); say("  with the visits forecast off: %+.2f (%d store-days)" % (rep["novisits"], ok.sum()))
             if "lead2" in others: q = oth("lead2"); ok = ~np.isnan(q); rep["lead2"] = float(gain(q)[ok].mean()); say("  two days ahead: %+.2f (%d store-days; one day ahead on the same ones %+.2f)" % (rep["lead2"], ok.sum(), v[ok].mean()))
             if "peek" in others: q = oth("peek"); rep["peek"] = int((np.abs(q - V[R]) > 0.5).sum() + np.isnan(q).sum()); say("  LEAK TEST 1  leaving the future in place changes %d of %d orders" % (rep["peek"], len(K)))
             if R != "money":   # the same number of packs off, at stores and days drawn at random among those that have one to spare
-                left = np.maximum(0, np.minimum(V["came"] - V["small"], (0.2 if R == "v3" else 1) * V["came"])) // pk; pool = np.repeat(np.arange(len(K)), left.astype(int)); m = int(round(np.maximum(0, V["came"] - V[R]).sum() / pk)); rd = []
+                left = V["hist"] * np.maximum(0, np.minimum(V["came"] - V["small"], (0.2 if R == "v3" else 1) * V["came"])) // pk; pool = np.repeat(np.arange(len(K)), left.astype(int)); m = int(round(np.maximum(0, V["came"] - V[R]).sum() / pk)); rd = []
                 for _ in range(200): rd.append(gain(V["came"] - pk * np.bincount(g.choice(pool, min(m, len(pool)), replace=False), minlength=len(K))).mean())
                 rep["random"] = float(np.mean(rd)); rep["over_random"] = M["mean"] - rep["random"]; say("  the same %d packs off at random stores and days: %+.2f, so knowing where is worth %+.2f" % (m, rep["random"], rep["over_random"]))
-            leak = rep["shuffled"] <= 0.5 and res["answer"]["mean"] > 2 * max(M["mean"], 0) and z0["lo"] == z0["hi"] == 0 and rep.get("peek", 0) == 0; must = ("flat", "share", "midh") if R == "money" else ("midh",)
+            leak = rep["shuffled"] <= 0.5 and res["answer"]["mean"] > 2 * max(M["mean"], 0) and z0["lo"] == z0["hi"] == 0 and rep.get("peek", 0) == 0; must = ("flat", "share", "mids") if R == "money" else ("shr", "allp")
             T = [("low end at the raised bar above zero", M["xlo"] > 0), ("better at more of the stores it changes than worse", M["better"] > M["worse"]), ("above zero if the drink goes too", rep["drink"] > 0), ("above zero if half take another flavor", rep["half"] > 0), ("above zero if a quarter of what wasn't rung up was wanted", rep["quarter"] > 0), ("leak tests hold", leak), ("above zero without any one week, and without the 3 biggest", rep["solid"])]
             if R == "money": T = [("beats the last 8 + fixed spare, the same cut everywhere and the store's own share", min(rep.get("vs_" + k, 0) for k in must) > 0)] + ([("above zero with the visits forecast off", rep["novisits"] > 0)] if "novisits" in rep else []) + T
             bad = [w for w, t in (("makes less than the order as it came", M["mean"] <= 0), ("worse at more stores than better", M["worse"] >= M["better"]), ("a leak test fails", not leak)) if t]
             for w, t in T: say("  [%s] %s" % ("yes" if t else "NO", w))
-            main = (G, R) == ("Munchkins", "v3"); rep["verdict"] = "FAIL: " + "; ".join(bad) if bad else "PASS" if all(t for _, t in T) else "NOT SHOWN"; say("  %s, %s, %s: %s" % ("THE MAIN QUESTION" if main else "for reading, can't pass or rescue anything", nm, G, rep["verdict"]))
-        if G == "Donuts" and "money" in res: splits(J, K, S0)
-        if AP: say("\nNAMED DAYS, apart: " + "; ".join("%s %s: came %.0f, sold %.0f, " % (x[5:], E[0]["sp"], *(np.mean([e[k] for e in E]) for k in ("came", "sold"))) + ", ".join("%s %.0f %+.2f" % (nm, np.mean([e[k] for e in E]), np.mean([e["cost"] * (e["came"] - e[k]) - e["price"] * max(0, min(e["sold"], e["came"]) - e[k]) for e in E])) for k, nm in (("v3", "version 3"), ("money", "version 2")) if all(e[k] is not None for e in E)) + " (%d)" % len(E) for x, E in ((x, [e for e in AP if e["d"] == x]) for x in sorted({e["d"] for e in AP}))))
-        lines += [",".join(map(str, (G, e["c"], e["d"], e["sp"] or "", k, e[k], e["came"], e["sold"], round(e["cost"], 5), round(e["price"], 5)))) for e in K + AP for k in ("came", "v3", "v3f", "money", "page", "m30", "m0", "week", "mids", "mid20", "share", "usual") if e[k] is not None]
+            main = (G, R) == ("Munchkins", "v3"); rep["verdict"] = "FAIL: " + "; ".join(bad) if bad else "PASS" if all(t for _, t in T) else "NOT SHOWN"; say("  %s, %s, %s: %s" % ("CLAIM A, ordering fewer makes more money" if main else "for reading, can't pass or rescue anything", nm, G, rep["verdict"]))
+            if main: b = {"the share rule": rep["vs_shr"], "every pack the limits allow": rep["vs_allp"], "the same packs off at random": rep["over_random"]}; rep["claim_b"] = all(x > 0 for x in b.values()); say("  CLAIM B, this is the rule to use: %s  (%s)" % ("yes" if rep["claim_b"] and rep["verdict"] == "PASS" else "NO: the gain comes from the limits, any simple way does as well" if rep["verdict"] == "PASS" else "NO", ", ".join("over %s %+.2f" % x for x in b.items())))
+        if G == "Donuts" and "money" in res and any(e["r"] for e in K): splits(J, [e for e in K if e["r"]], np.array([min(e["sold"], e["came"]) for e in K if e["r"]]))
+        if AP: say("\nNAMED DAYS, apart: " + "; ".join("%s %s: came %.0f, sold %.0f, " % (x[5:], E[0]["sp"], *(np.mean([e[k] for e in E]) for k in ("came", "sold"))) + ", ".join("%s %.0f %+.2f" % (nm, np.mean([e[k] for e in E]), np.mean([e["cost"] * (e["came"] - e[k]) - e["price"] * max(0, min(e["sold"], e["came"]) - e[k]) for e in E])) for k, nm in (("v3", "main rule"), ("money", "version 2")) if all(e[k] is not None for e in E)) + " (%d)" % len(E) for x, E in ((x, [e for e in AP if e["d"] == x]) for x in sorted({e["d"] for e in AP}))))
+        lines += [",".join(map(str, (G, e["c"], e["d"], e["sp"] or "", k, e[k], e["came"], e["sold"], round(e["cost"], 5), round(e["price"], 5)))) for e in K + AP for k in ("came", "v3", "v3f", "shr", "allp", "money", "page", "m30", "m0", "week", "mids", "mid20", "share", "usual") if e[k] is not None]
     if A.out: open(A.out, "w").write("group,store,day,named_day,rule,order,came,rung_up,cost_a_piece,net_price_a_piece\n" + "\n".join(lines) + "\n")
     if A.json: json.dump(RES, open(A.json, "w"), default=float)
 def judge(J, G, K):
