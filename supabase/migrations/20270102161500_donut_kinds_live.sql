@@ -1,7 +1,8 @@
 -- Donuts > Orders > Suggested: the forecast looks at the store's own order for the day, and the morning's donut sheets are built kind by kind. Functions changed in place, by one or two lines each; nothing is taken away.
 -- donut_expect(): where the order for that day is already on file and isn't the store's usual, the store knows something (a big pre-order, a school day). On the 81 store-days in December when a store had put in a fifth and
--- 60 pieces more than usual, it sold 1.27 times the forecast, against 1.04 on other days. Half of that change (own_order) goes into the donut forecast, and the same is taken out of the day when it is history.
--- It only helps on a live morning if the coming orders have been read from Supplyit. They are not read by themselves yet: without them nothing changes.
+-- 60 pieces more than usual, it sold 1.27 times the forecast, against 1.04 on other days. So half of that change is taken out of the day when it is history (own_order), and can go into the forecast of a day to come (own_order_ahead).
+-- own_order_ahead stays 0 until the coming orders are read from Supplyit each morning: a live morning doesn't have them, so the test may not lean on them either.
+insert into public.donut_suggest_set (k, v, says) values ('own_order_ahead', 0, 'The same for a day to come. 0 until Supplyit''s coming orders are read each morning') on conflict (k) do nothing;
 do $do$
 declare f text; a text; b text;
 begin
@@ -21,7 +22,7 @@ $b$;
     if length(f) - length(replace(f, a, '')) <> length(a) then raise exception 'donut_expect is not the one this file was written for (3)'; end if; f := replace(f, a, b);
     a := $a$left join lo on lo.c = a.c and lo.t = a.t and lo.g = a.g$a$; b := a || $b$ left join oh on oh.c = a.c and oh.d = a.t and a.g = 'Donuts'$b$;
     if length(f) - length(replace(f, a, '')) <> length(a) then raise exception 'donut_expect is not the one this file was written for (4)'; end if; f := replace(f, a, b);
-    a := $a$else 1 end up, a.r * coalesce(pw.f, 1)$a$; b := $b$else 1 end up, power(coalesce(oh.r, 1), donut_set('own_order')) * a.r * coalesce(pw.f, 1)$b$;
+    a := $a$else 1 end up, a.r * coalesce(pw.f, 1)$a$; b := $b$else 1 end up, power(coalesce(oh.r, 1), donut_set('own_order_ahead')) * a.r * coalesce(pw.f, 1)$b$;
     if length(f) - length(replace(f, a, '')) <> length(a) then raise exception 'donut_expect is not the one this file was written for (5)'; end if; f := replace(f, a, b);
     execute f;
   end if;
@@ -48,3 +49,5 @@ $b$;
     execute f;
   end if;
 end $do$;
+-- The flavor settings were picked on December 9 to 17, so the card counts from the day after until the older days are in
+update public.donut_suggest_set set v = 20261218, changed_at = now(), says = 'The first day the test card counts, as a number: 20261218 is December 18, 2026' where k = 'score_from';
