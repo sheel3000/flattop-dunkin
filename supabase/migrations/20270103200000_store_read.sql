@@ -1,28 +1,28 @@
 -- What we'd do at each store: signals put together, with the rules that rule out the dull explanation. Reads only, store totals only, nobody's name, no language model. See docs/products/storeread.md.
--- The cut-offs are in r and were written down before looking at which stores they pick; how each did on the past is in store_read_past(), worked out once by hand on January 2, 2027.
+-- The cut-offs are in r. They were written down before looking at which stores they pick, and changed once since, when the past tests came in (docs/levers.md): hire no longer says hire, and a trim has to be over in dollars too, two stretches running.
 --   usual hours   clocked hours a day against stores in the same state group: a line on visits a day (peer_usual, which pulls far-off stores in), then the same on hours open a day. 24-hour stores are never held against it
 --   steady        10 hours or more of overtime in at least 8 of the last 12 pay weeks (Sunday to Saturday) with no holiday in them
---   hire          hours 7% or more under usual, steady overtime, and a weekday with over 10 hours of it on average, which one person can't do alone
---   spread        hours within 7% of usual, steady overtime. A 24-hour store with steady overtime comes here too, as a question
---   trim_ot       hours 7% or more over usual, steady overtime
---   trim          hours 10% or more over usual in both stretches of 12 weeks, overtime under 5 hours a week, visits 3% or more down on a year ago
+--   over          hours 8% or more over usual in both stretches of 12 weeks, AND labor dollars $40 a day or more over in the labor finding: now by visits, now by sales, and in the 92 days before
+--   trim_ot       over, and steady overtime: trim, starting with the overtime
+--   trim          over, no steady overtime. With visits 3% or more down on a year ago it stands; without, it is a question (baking, trainers, shared crew)
+--   hire          steady overtime on hours 7% or more UNDER usual: short of people. The answer is still to move the overtime, not to add hours: adding hasn't paid
+--   spread        steady overtime on any other hours. A 24-hour store comes here too, as a question
 --   food          food share 2 points or more over stores its size in the same state group, in both of the last two whole quarters
 --   copy          sales on a year ago in the top third, hours at or under usual, overtime under 5 hours a week, food at or under stores its size, stars at or over the middle
 -- A store whose visits fell by a third or more isn't read: something happened there (see "Sales broke away"). A store in labor_clock_stores waits for payroll: it is asked about, with no dollars. A store under 78 weeks old is still finding its hours, so its overtime is a question too.
 -- Dollars are a year and an estimate: the store's own labor dollars an hour. usd is the low end, usd_high the high end.
--- What the past showed, worked out by hand on January 2, 2027 from the labor and visits on file since April 30, 2025 (12-week stretches, every fourth week, the same store never counted as two stores; first half to February 28, 2026, later half after).
--- lo and hi hold 90 of 100 draws of the stores. ot: hours of overtime a week. visits: percent, after taking off what the middle store in the same state group did.
-create or replace function public.store_read_past() returns jsonb language sql immutable set search_path to 'public' as $$ select '{"since":"2025-04-30","made":"2027-01-02",
-  "shorter":{"stores":21,"times":58,"ot":-10.9,"lo":-14.7,"hi":-7.0,"first":-14.7,"later":-8.9,"hours":2.9,"visits":-0.2},
-  "same":{"stores":20,"times":57,"ot":-2.0,"lo":-3.7,"hi":-0.5,"first":-1.8,"later":-2.1,"hours":0.4},
-  "longer":{"stores":25,"times":78,"ot":6.5,"lo":3.9,"hi":9.0,"first":6.8,"later":6.1,"hours":1.8},
-  "hire_added":{"stores":7,"times":15,"ot":-14.9,"lo":-18.9,"hi":-10.4,"hours":9.2},"hire_held":{"stores":12,"times":48,"ot":-1.1,"lo":-3.9,"hi":1.7,"hours":0.1},
-  "trim_cut":{"stores":38,"times":88,"visits":0.3,"lo":-0.7,"hi":1.2,"first":-0.1,"later":0.6,"hours":-8.0},"trim_held":{"stores":36,"times":154,"visits":0.0,"lo":-0.8,"hi":0.7,"first":0.4,"later":-0.7},
-  "short_added":{"stores":50,"times":108,"visits":0.2,"lo":-1.2,"hi":1.6},"short_held":{"stores":50,"times":193,"visits":-0.8,"lo":-1.6,"hi":0.0}}'::jsonb $$;
+--   Moving overtime: the extra half of 40% of it, which is what stores that did it moved, to all of it. Trimming: 17 to 42 cents of each labor dollar over, because the rest went back in lost sales. Food: half the gap to all of it, at stake and not a saving.
+-- What the past showed. cut, over, added, short and ot: docs/levers.md (January 2, 2027): each change against up to 8 stores like it, weeks 2 to 13 after, 95% ranges, usd a day a store after lost sales at 55 cents a dollar.
+-- shifts: our own count behind the "why" line. Illinois stores with steady overtime, one 12-week stretch against the next, every fourth week since April 30, 2025: average shift 3% shorter and 3% more people a day, against both within 3%. 90% ranges, stores redrawn. ot is hours a week.
+create or replace function public.store_read_past() returns jsonb language sql immutable set search_path to 'public' as $$ select '{"made":"2027-01-02",
+  "cut":{"n":101,"stores":64,"usd":33,"lo":13,"hi":54},"over":{"n":51,"usd":39,"lo":3,"hi":73},"added":{"n":122,"stores":73,"usd":-45,"lo":-68,"hi":-20},
+  "short":{"n":14,"ot":-0.8,"labor":11,"usd":-44,"lo":-93,"hi":-7},"ot":{"n":12,"stores":11,"labor":-7.1,"lo":-11.3,"hi":-3.2,"same_n":7,"same":-2.1,"same_lo":-3.6,"same_hi":-0.3},
+  "shifts":{"n":58,"stores":21,"ot":-10.9,"lo":-14.7,"hi":-7.0,"first":-14.7,"later":-8.9,"hours":2.9,"held":-2.0,"held_n":57},
+  "keep":[0.17,0.42]}'::jsonb $$;
 revoke all on function public.store_read_past() from public, anon, authenticated; grant execute on function public.store_read_past() to service_role;
 
 create or replace function public.store_read_make(p_to date default null) returns jsonb language plpgsql stable security definer set search_path to 'public' set jit to 'off' as $$
-declare r constant jsonb := '{"weeks":12,"steady_h":10,"steady_n":8,"two":10,"band":0.07,"over":0.10,"low_ot":5,"fell":0.03,"food":2,"broke":0.3333,"part":25,"train":40}';
+declare r constant jsonb := '{"weeks":12,"steady_h":10,"steady_n":8,"band":0.07,"over":0.08,"over_usd":40,"low_ot":5,"fell":0.03,"food":2,"broke":0.3333,"part":25,"move":0.4,"keep":[0.17,0.42]}';
   v_last date; v_w date[]; v_b date[]; v_out jsonb; v_q date[];
 begin
   select least(max(b.day), coalesce(p_to, max(b.day))) into v_last from ct_labor_used b where b.cost > 0;
@@ -62,23 +62,24 @@ begin
   dm as (select percentile_cont(0.25) within group (order by pct) lo, percentile_cont(0.5) within group (order by pct) mid from dn),
   sr as materialized (select gr.code c, avg(gr.stars)::float8 s, count(*) n from gr_reviews gr where gr.gone_at is null and gr.reviewed_at > v_last - 365 and gr.reviewed_at < v_last + 1 group by 1 having count(*) >= 20),
   hr as materialized (select i.code c, i.x from insight_rows i where i.kind = 'hour' and i.code <> ''),
+  lf as materialized (select e->>'code' c, least((e->>'over')::float8, (e->>'by_sales')::float8, (e->>'before')::float8) usd from insight_answers i, jsonb_array_elements(i.answer->'stores') e where i.what = 'labor'),
   cut as (select (select percentile_cont(2 / 3.0::float8) within group (order by ny) from yr) ny, (select percentile_cont(0.5) within group (order by s) from sr) s, (select percentile_cont(0.5) within group (order by len) from a where g = 'IL' and not a24) len, (select percentile_cont(0.5) within group (order by lab) from a) lab),
-  x as materialized (select a.*, u1.u, a.hd / u1.u - 1 gap, b.hd / u2.u - 1 gap0, yr.vy, yr.ny, pk.o pk, a.otk >= (r->>'steady_n')::int steady, fo.lo flo, fo.fp, fo.u fu, fo.yr fyr, dn.pct dpct, sr.s stars, dow.j dows, 26 * a.rate * a.ot prem, ly.pd lpd, ly.len llen, ly.ot lot, ly.hd lhd, coalesce(yr.vy, 0) <= -(r->>'broke')::float8 broke
-      from a left join u1 using (c) left join b using (c) left join u2 using (c) left join yr using (c) left join pk using (c) left join fo using (c) left join dn using (c) left join sr using (c) left join dow using (c) left join ly using (c)),
+  x as materialized (select a.*, u1.u, a.hd / u1.u - 1 gap, b.hd / u2.u - 1 gap0, yr.vy, yr.ny, pk.o pk, a.otk >= (r->>'steady_n')::int steady, fo.lo flo, fo.fp, fo.u fu, fo.yr fyr, dn.pct dpct, sr.s stars, dow.j dows, 26 * a.rate * a.ot prem, ly.pd lpd, ly.len llen, ly.ot lot, ly.hd lhd, coalesce(yr.vy, 0) <= -(r->>'broke')::float8 broke, lf.usd lusd,
+      coalesce(not a.a24 and a.hd / u1.u - 1 >= (r->>'over')::float8 and b.hd / u2.u - 1 >= (r->>'over')::float8 and lf.usd >= (r->>'over_usd')::float8, false) ov
+      from a left join u1 using (c) left join b using (c) left join u2 using (c) left join yr using (c) left join pk using (c) left join fo using (c) left join dn using (c) left join sr using (c) left join dow using (c) left join ly using (c) left join lf using (c)),
   k as (
-    select c, case when a24 then 'spread' when gap <= -(r->>'band')::float8 then 'hire' when gap < (r->>'band')::float8 then 'spread' else 'trim_ot' end kind, case when a24 or clk or yng then 'ask' else 'do' end sure,
-        case when clk then null else prem end usd, case when clk or a24 or yng or gap < (r->>'band')::float8 then null else 52 * 1.5 * rate * least(ot, 7 * (hd - u)) end usd_high
-      from x where steady and not broke and (a24 or gap > -(r->>'band')::float8 or pk > (r->>'two')::float8)
-    union all select c, 'trim', 'do', 182 * (hd - u) * rate, 364 * (hd - u) * rate from x where not a24 and not broke and not yng and gap >= (r->>'over')::float8 and gap0 >= (r->>'over')::float8 and ot < (r->>'low_ot')::float8 and vy <= -(r->>'fell')::float8
+    select c, case when ov then 'trim_ot' when gap <= -(r->>'band')::float8 then 'hire' else 'spread' end kind, case when a24 or clk or yng then 'ask' else 'do' end sure,
+        case when clk then null when ov then 365 * lusd * (r->'keep'->>0)::float8 else prem * (r->>'move')::float8 end usd, case when clk then null when ov then 365 * lusd * (r->'keep'->>1)::float8 else prem end usd_high from x where steady and not broke
+    union all select c, 'trim', case when not yng and not clk and vy <= -(r->>'fell')::float8 then 'do' else 'ask' end, 365 * lusd * (r->'keep'->>0)::float8, 365 * lusd * (r->'keep'->>1)::float8 from x where ov and not steady and not broke
     union all select c, 'food', 'ask', flo / 100 * fyr / 2, flo / 100 * fyr from x where not broke and flo >= (r->>'food')::float8 and c in (select c from fo where n = 2)
     union all select c, 'copy', 'do', null, null from x, cut where not a24 and x.ny >= cut.ny and gap <= 0 and ot < (r->>'low_ot')::float8 and flo is not null and fp - fu <= 0 and stars >= cut.s),
-  cards as (select k.c, jsonb_agg(jsonb_strip_nulls(jsonb_build_object('kind', k.kind, 'sure', k.sure, 'usd', round(k.usd::numeric, -2), 'usd_high', round(k.usd_high::numeric, -2))) order by k.usd desc nulls last, k.kind) j, sum(k.usd) usd from k group by 1),
-  ot as (select i.code c, sum(i.usd) usd, jsonb_agg(jsonb_build_array(i.kind, round(i.usd, -2)) order by i.usd desc) j from insight_rows i where i.code <> '' and i.tag = 'cost' and i.usd > 0 and not exists (select 1 from k where k.c = i.code and (i.kind in ('labor', 'hour') and k.kind in ('trim', 'trim_ot') or i.kind in ('bacon', 'use') and k.kind = 'food')) group by 1)
+  cards as (select k.c, jsonb_agg(jsonb_strip_nulls(jsonb_build_object('kind', k.kind, 'sure', k.sure, 'usd', round(k.usd::numeric, -2), 'usd_high', round(k.usd_high::numeric, -2))) order by k.usd desc nulls last, k.kind) j, sum(k.usd) filter (where k.kind <> 'food') usd, sum(k.usd) filter (where k.kind = 'food') stake from k group by 1),
+  ot as (select i.code c, sum(i.usd) usd, jsonb_agg(jsonb_build_array(i.kind, round(i.usd, -2)) order by i.usd desc) j from insight_rows i where i.code <> '' and i.tag = 'cost' and i.usd > 0 and not exists (select 1 from k where k.c = i.code and (i.kind in ('labor', 'hour') and k.kind in ('trim', 'trim_ot', 'hire', 'spread') or i.kind in ('bacon', 'use') and k.kind = 'food')) group by 1)
   select jsonb_build_object('allowed', true, 'upto', v_last, 'weeks', jsonb_build_array(v_w[12], v_w[1] + 6), 'quarter', v_q[1], 'rules', r, 'past', store_read_past(),
       'mid', (select jsonb_build_object('len', round(cut.len::numeric, 1), 'lab', round(cut.lab::numeric, 1), 'donut', round(dm.mid::numeric), 'donut_low', round(dm.lo::numeric)) from cut, dm),
       'read', (select count(*) from x), 'not_read', (select coalesce(jsonb_agg(st.c order by st.c), '[]') from st where st.c not in (select c from x where not broke) and exists (select 1 from ct_sales_day s where s.location_code = st.c and s.day > v_last - 7 and s.net >= 100)),
-      'stores', (select jsonb_object_agg(x.c, jsonb_strip_nulls(jsonb_build_object('cards', coalesce(cards.j, '[]'), 'usd', round(cards.usd::numeric, -2), 'other', round(ot.usd, -2), 'others', ot.j, 'g', x.g, 'all24', case when x.a24 then true end, 'clock', case when x.clk then true end, 'young', case when x.yng then true end, 'broke', case when x.broke then true end,
-          'visits', round(x.vd::numeric), 'hours', round((7 * x.hd)::numeric), 'usual', round((7 * x.u)::numeric), 'gap', round(100 * x.gap::numeric, 1), 'gap0', round(100 * x.gap0::numeric, 1), 'lab', round(x.lab::numeric, 1), 'ot', round(x.ot::numeric, 1), 'otk', x.otk, 'peak', round(x.pk::numeric, 1), 'rate', round(x.rate::numeric, 2),
+      'stores', (select jsonb_object_agg(x.c, jsonb_strip_nulls(jsonb_build_object('cards', coalesce(cards.j, '[]'), 'usd', round(cards.usd::numeric, -2), 'stake', round(cards.stake::numeric, -2), 'other', round(ot.usd, -2), 'others', ot.j, 'g', x.g, 'all24', case when x.a24 then true end, 'clock', case when x.clk then true end, 'young', case when x.yng then true end, 'broke', case when x.broke then true end,
+          'visits', round(x.vd::numeric), 'over', case when x.ov then round(x.lusd::numeric) end, 'hours', round((7 * x.hd)::numeric), 'usual', round((7 * x.u)::numeric), 'gap', round(100 * x.gap::numeric, 1), 'gap0', round(100 * x.gap0::numeric, 1), 'lab', round(x.lab::numeric, 1), 'ot', round(x.ot::numeric, 1), 'otk', x.otk, 'peak', round(x.pk::numeric, 1), 'rate', round(x.rate::numeric, 2),
           'people', round(x.pd::numeric, 1), 'len', round(x.len::numeric, 1), 'vy', round(100 * x.vy::numeric, 1), 'ny', round(100 * x.ny::numeric, 1), 'days', case when x.gap >= 0.07 then (select jsonb_agg(e) from (select e from jsonb_array_elements(x.dows) with ordinality q(e, i) where i <= 3) z) end,
           'ly', case when x.llen is not null then jsonb_build_object('people', round(x.lpd::numeric, 1), 'len', round(x.llen::numeric, 1), 'ot', round(x.lot::numeric, 1), 'hours', round((7 * x.lhd)::numeric)) end,
           'best', case when x.steady and best.c is not null then jsonb_build_object('from', best.a, 'to', best.z, 'ot', round(best.o::numeric), 'people', round(best.p::numeric, 1), 'len', round(best.len::numeric, 1), 'hours', round((7 * best.h)::numeric)) end,
