@@ -14,6 +14,7 @@ import { periodLooks } from "@/dunkin/periodLooks";
 import { Meter, Move, None, Oops, Wait } from "@/dunkin/parts";
 import { StoreUse } from "@/dunkin/pages/Use";
 import { StoreDonutOrders } from "@/dunkin/pages/DonutOrders";
+import { StoreEarn } from "@/dunkin/pages/DonutMoney";
 import { LaborTime } from "@/dunkin/LaborTime";
 import { ClockTag } from "@/dunkin/clock";
 import { StoreReviews } from "@/dunkin/reviews/parts";
@@ -121,6 +122,7 @@ export function Store() {
         <div className="mb-4 grid gap-x-8 gap-y-3 sm:grid-cols-2"><Meter l="Donuts" t={dz.donut_pct == null ? "Not in yet" : pc1(dz.donut_pct)} v={dz.donut_pct || 0} max={100} mark={dn.d.donut_middle ?? undefined} markL={dn.d.donut_middle != null ? "middle store " + pc1(dn.d.donut_middle) : undefined} /><Meter l="Munchkins" t={dz.munchkin_pct == null ? "Not in yet" : pc1(dz.munchkin_pct)} v={dz.munchkin_pct || 0} max={100} mark={dn.d.munchkin_middle ?? undefined} markL={dn.d.munchkin_middle != null ? "middle store " + pc1(dn.d.munchkin_middle) : undefined} /></div>
         <Tiles n={2}><Tile l="Donuts not rung up" v={dz.donuts_left == null ? "Not in yet" : num(dz.donuts_left)} d={dz.donuts_delivered != null ? "of " + num(dz.donuts_delivered) : null} /><Tile l="At the kitchen's price" v={dz.donut_left_cost == null ? "Not in yet" : money((dz.donut_left_cost || 0) + (dz.munchkin_left_cost || 0))} d="with Munchkins" /></Tiles></> : <None t="Not on the donut kitchen's sign-in" s="So there is nothing to compare." />}</Part>
 
+    <StoreEarn code={id} p={v} ok={!!mq.d || !!mq.err} />
     <StoreDonutOrders code={id} ok={!!mq.d || !!mq.err} />
 
     <Part t="Vendor prices that stepped" sub={pw ? md(pw.from) + " to " + md(pw.to) : undefined} tags={<Tag>Estimate</Tag>} to={{ l: "Prices", run: () => go("prices") }} info={["From this store's bills" + (pw ? ", " + span(pw.from, pw.to) : "") + ", against its own earlier price.", ["A step", "A price 1% or more away from this store's own earlier price on every delivery since."], ["Dollars a month", "An estimate: the step times what the store bought in the latest 28 days. They hold only if the price and the volume hold."]]}>
