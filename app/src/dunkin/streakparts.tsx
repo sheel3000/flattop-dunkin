@@ -1,14 +1,15 @@
 // Comp streaks on screen: the strip of week boxes, one row a store, the card on Home, the card on a store's page and the line in Worth a look.
 // What a streak is and how it is counted is decided in the database (20270102100000_comp_streaks.sql); the words are in streaks.ts.
 import * as React from "react";
-import { BLUE, GRAY } from "@/components/charts";
+import { BLUE, GRAY, Trend } from "@/components/charts";
 import { Tips, type Say } from "@/components/hover";
-import { Big, Card, Fold, Insight, See, Tag, Tile, Tiles, type Why } from "@/components/kit";
+import { Big, Card, Fold, Insight, See, Seg, Tag, Tile, Tiles, type Why } from "@/components/kit";
 import { k } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { H, S, fmtD, go, ids, money, num, useAsk, useS } from "@/dunkin/core";
+import { H, S, STATE, fmtD, go, ids, money, num, useAsk, useS } from "@/dunkin/core";
 import { None, Oops, Wait } from "@/dunkin/parts";
 import { Facts } from "@/dunkin/parts2";
+import { beside, wholeOf, type SameAns } from "@/dunkin/samestores";
 import { SETTLED, SETTLING, VISITS, settleNote, useSettling } from "@/dunkin/visits";
 import { holidaySay, long, longest, milestone, nearSay, plus, since, slipping, units, when, why, type Cell, type Group, type Line, type Per, type Run, type SRow, type Streaks } from "@/dunkin/streaks";
 
@@ -121,19 +122,30 @@ export function StoreSlip({ code, none = null }: { code: string; /** shown when 
 
 const runT = (r: Run | null | undefined, per: Per = "week") => (r ? units(r.n, per) : "None"), runD = (r: Run | null | undefined) => (r ? when(r.from) + " to " + when(r.to) : null);
 /** A store's page: its streak, what drives it, and a box for each week of the year */
+/** The same store by month, with the other same stores of its state as a second line: is it this store, or everybody? */
+function Beside({ code, own }: { code: string; own: Line[] }) {
+  const st = H.by[code]?.state || null, near = useAsk<SameAns>("dunkin_same_stores", { p_state: st }), few = !!near.d && (wholeOf(near.d).at(-1)?.same.stores || 0) < 10, all = useAsk<SameAns>("dunkin_same_stores", few ? { p_state: null } : null), d = few ? all.d : near.d, err = near.err || all.err, L = d ? beside(own, wholeOf(d)) : [];
+  if (!d) return err ? <Oops t={err} again={few ? all.again : near.again} /> : <Wait h={230} />;
+  if (L.length < 2) return <None icon="calendar" t="Not enough months yet" s="It needs two whole months with a year before them." />;
+  const z = L[L.length - 1], gap = z.own - z.rest, who = few ? "other stores" : "other " + STATE[st!] + " stores", mo = (m: string, o: Intl.DateTimeFormatOptions) => fmtD(m + "-15", o), word = (v: number) => (Math.abs(v) < 0.05 ? "level" : (v > 0 ? "up " : "down ") + Math.abs(v).toFixed(1) + "%");
+  return <div data-beside><Big v={Math.abs(gap) < 1 ? "Moving with the others" : Math.abs(gap).toFixed(1) + " points " + (gap < 0 ? "behind the others" : "ahead of the others")} d={mo(z.month, { month: "long" }) + ": this store " + word(z.own) + " on last year, the " + z.n + " " + who + " " + word(z.rest)} />
+    <div className="mt-4"><Trend named height={innerWidth < 640 ? 230 : 260} zero fmt={(v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(0) + "%"} exact={plus} labels={L.map((x, i) => mo(x.month, { month: "short" }) + (!i || x.month.endsWith("-01") ? " " + x.month.slice(2, 4) : ""))} titles={L.map((x) => mo(x.month, { month: "long", year: "numeric" }))} series={[{ n: "This store", v: L.map((x) => x.own) }, { n: few ? "Other stores" : "Other " + st + " stores", v: L.map((x) => x.rest), color: "var(--fu-normal)", dash: true, thin: true }]} /></div>
+    <p className="mt-3 text-[14px] leading-snug text-muted-foreground">Falling together points to the season or the market. Falling alone points to this store.</p></div>;
+}
 export function StoreStreak({ code }: { code: string }) {
-  useS(); const q = useStreaks("store", code), d = q.d, r = d && !d.none ? d.stores[0] : null, wait = d?.waiting?.[0], c = r?.week?.cur, mo = r?.month?.cur, mine = useSettling(null, null, !!wait).find((x) => x.code === code);
+  const [per, setPer] = React.useState("Weeks"); useS(); const q = useStreaks("store", code), d = q.d, r = d && !d.none ? d.stores[0] : null, wait = d?.waiting?.[0], c = r?.week?.cur, mo = r?.month?.cur, mine = useSettling(null, null, !!wait).find((x) => x.code === code);
   if (!d) return q.err ? <Oops t={q.err} again={q.again} /> : <Wait h={330} />;
-  const head = { title: "Sales against last year", sub: "One bar a week", info: rules(d), about: "sales against last year, week by week" };
+  const head = { title: "Sales against last year", sub: per === "Weeks" ? "One bar a week" : "Change on the same month a year before", info: per === "Weeks" ? rules(d) : ([["Other stores", "The same stores of its state, added together, with this store taken out. Under ten of them, every state counts."], ["Same stores", "Open 78 weeks or more, on days both years sold $100 or more. Whole months only."]] as Why[]), about: "sales against last year, week by week" };
   if (!r || !d.store) return <Card {...head} tags={wait ? <Tag>{SETTLING}</Tag> : undefined}><None icon="calendar" t={mine && mine.sales != null ? "No streak while it settles" : "No year ago yet"} s={wait ? (mine && mine.sales != null ? "Last 28 days: " + settleNote(mine) + " " : "Opened " + full(wait.opened) + ". ") + "The week of " + full(wait.first) + " is the first that counts." : "This store has no sales a year ago to hold these weeks against."} /></Card>;
   const say = milestone(r.ws || "", d.weeks), B = storeBoxes(d, "week"), one = c?.n === 1, up = !!c && c.s > 0, moved = !c ? "" : c.by === "avg" ? (up ? "Bigger checks, not more of them" : "Smaller checks, not fewer of them") : c.by === "checks" ? (up ? "More checks, not bigger ones" : "Fewer checks, not smaller ones") : up ? "More checks, and bigger ones" : "Fewer checks, and smaller ones";
   return <Card {...head} data-store-streak right={<See label="Streaks for every store" onClick={() => go("stores", "streaks")}>All stores</See>}>
-    {c ? <Big v={one ? (up ? "Up last week" : "Down last week") : (up ? "Up " : "Down ") + units(c.n, "week") + " in a row"} d={(one ? usd1(c.usd) + " against the same week last year (week of " + when(c.from) + ")" : usd1(c.usd) + " against last year, " + since(c)) + (say ? ". " + say : "")} /> : <Big v="No streak" d="Every week so far is too close to a year ago to call" />}
+    {(d.store.months?.length || 0) > 1 ? <div className="mb-4"><Seg o={["Weeks", "Months"]} v={per} on={setPer} /></div> : null}
+    {per === "Months" ? <Beside code={code} own={d.store.months} /> : <>{c ? <Big v={one ? (up ? "Up last week" : "Down last week") : (up ? "Up " : "Down ") + units(c.n, "week") + " in a row"} d={(one ? usd1(c.usd) + " against the same week last year (week of " + when(c.from) + ")" : usd1(c.usd) + " against last year, " + since(c)) + (say ? ". " + say : "")} /> : <Big v="No streak" d="Every week so far is too close to a year ago to call" />}
     {c ? <p className="mt-3 text-[15px] leading-snug text-fu-body"><b className="font-medium text-foreground">{moved}.</b> Checks {plus(c.checks)}, average check {plus(c.avg)}.</p> : null}
     {r.near && c && c.s < 0 ? <p className="mt-2 text-[14px] leading-snug text-fu-body">{nearSay(r.near)}</p> : null}
     <div className="mt-5"><Strip boxes={B} per="week" label="Against a year ago" /></div>
     <Quarters boxes={B} />
-    {c ? <div className="mt-3"><Fold l="Longest runs"><Facts items={[["Longest run ahead", <>{runT(r.week?.up)}<span className="block text-[14px] font-normal text-muted-foreground">{runD(r.week?.up)}</span></>], ["Longest run behind", <>{runT(r.week?.down)}<span className="block text-[14px] font-normal text-muted-foreground">{runD(r.week?.down)}</span></>], ["By month", mo ? <>{units(mo.n, "month")}<span className="block text-[14px] font-normal text-muted-foreground">{(mo.s > 0 ? "up " : "down ") + since(mo, "month")}</span></> : "Not in yet"]]} /></Fold></div> : null}
+    {c ? <div className="mt-3"><Fold l="Longest runs"><Facts items={[["Longest run ahead", <>{runT(r.week?.up)}<span className="block text-[14px] font-normal text-muted-foreground">{runD(r.week?.up)}</span></>], ["Longest run behind", <>{runT(r.week?.down)}<span className="block text-[14px] font-normal text-muted-foreground">{runD(r.week?.down)}</span></>], ["By month", mo ? <>{units(mo.n, "month")}<span className="block text-[14px] font-normal text-muted-foreground">{(mo.s > 0 ? "up " : "down ") + since(mo, "month")}</span></> : "Not in yet"]]} /></Fold></div> : null}</>}
   </Card>;
 }
 /** "12 stores" */

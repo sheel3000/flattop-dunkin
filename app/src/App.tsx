@@ -40,6 +40,7 @@ import { Todo } from "@/dunkin/pages/Todo";
 import { Goals } from "@/dunkin/pages/Goals";
 import { Results } from "@/dunkin/pages/Results";
 import { ByStore } from "@/dunkin/pages/ByStore";
+import { Superstar } from "@/dunkin/pages/Superstar";
 
 const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, dcp: Dcp, donuts: Donuts, items: Items, labor: Labor, schedule: Schedule, stock: Stock, orders: Orders, data: Data };
 boot();
@@ -62,6 +63,8 @@ P.todo = Todo;
 P.goals = Goals;
 P.results = Results;
 P.bystore = ByStore;
+/** The five areas of every store, who was told, and the messages (#/superstar/<store> is one store's plan, to print) */
+P.superstar = Superstar;
 P.reviews = () => (S.sub === "fix" ? <ReviewFix /> : <Reviews />); qualitySlot.reviews = FoodReviews;
 /** The page's group, its tabs and the parts of the open one. Nothing when the address names one store or one finding: that screen has its own title and its own way back */
 function hereOf(page: string, sub: string): { k: string; here: Here | null } {

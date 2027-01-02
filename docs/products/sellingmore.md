@@ -22,8 +22,8 @@
 | Alert | When | Tried on past weeks |
 |---|---|---|
 | It slid | Two full weeks in a row, each more than 2.5 times the normal wobble and 8% under its own last weeks, after taking off what moved at every store | 46 stores, five weeks, 5,520 looks: no alarm, so no false one. With that little history the true rate could still be up to about 0.7 a store a year |
-| It stopped selling | 15% or less of its usual over three days, or 5% over two, while other stores kept selling it | Six in about 9 store-years, at five stores. All six were real gaps: three to seven days with almost none. Loaded hash browns, hot chocolate, bagel minis, and bacon sandwiches and wraps on the same two days |
-| New, and never started | Out for a week or more, 9 of the 12 stores like it sell it, this one has sold 3 or fewer | None today. In December it would have named the peppermint mocha chiller at two or three stores |
+| It stopped selling | 15% or less of its usual over three days, or 5% over two, while other stores kept selling it | Six in about 9 store-years, at four stores. All six were real gaps: two to seven days with almost none. Loaded hash browns, hot chocolate, bagel minis, and bacon sandwiches and wraps on the same two days |
+| New, and never started | Out for a week or more, 9 of the 12 stores like it sell it, this one has sold 3 or fewer | None today. In December it would have named eight new drinks at six stores, such as the peppermint mocha chiller |
 
 The price of few false alarms: a store has to fall from about 30 to 26 or 27 of 100 drinks, two weeks running, before it says so.
 

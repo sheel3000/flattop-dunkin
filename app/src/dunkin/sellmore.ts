@@ -11,7 +11,7 @@ export type Alert = { kind: "slide" | "stopped" | "new"; topic: string; since: s
 export type Sell = { allowed: boolean; none?: boolean; made_at: string; code: string; dt: boolean; alike: number; ladder: Topic[] | null; groups: Topic[] | null; alerts: Alert[]; /** [item, what stores like it sell a week] */ missing: [string, number][]; /** food pieces for every 100 drinks, and at stores like it */ per100: [number, number | null] | null; asks: { from: string; to: string; days: number }; items: { from: string; to: string }; week: string };
 /** [store, topic, its name, its unit, before, now, moved, in wobbles, weeks on each side] */
 export type MoveRow = [string, string, string, string, number, number, number, number, number];
-export type AllSell = { allowed: boolean; none?: boolean; made_at: string; stores: number; /** stores with enough weeks in a row */ judged: number; tests: number; week: string; moves: MoveRow[]; /** [store, kind, topic, since, title, words] */ alerts: [string, Alert["kind"], string, string, string, string][] };
+export type AllSell = { allowed: boolean; none?: boolean; made_at: string; stores: number; /** stores with enough weeks in a row */ judged: number; tests: number; week: string; items: { from: string; to: string }; moves: MoveRow[]; /** [store, kind, topic, since, title, words] */ alerts: [string, Alert["kind"], string, string, string, string][] };
 
 /** As a manager would say it: 18, 5.6, 1.81 a check */
 export const n = (k: string, v: number, near = v) => (k === "items" ? v.toFixed(2) : Math.abs(near) < 10 ? v.toFixed(1) : String(Math.round(v)));

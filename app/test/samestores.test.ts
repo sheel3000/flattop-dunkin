@@ -1,6 +1,6 @@
 // The sums behind "Same stores and new stores" and the per-store changes, on made-up stores. Run: node app/test/samestores.test.ts
 import assert from "node:assert/strict";
-import { allPct, exact, fromNew, grew, partsOf, perChange, perStore, samePct, wholeOf, type SMonth } from "../src/dunkin/samestores.ts";
+import { allPct, exact, fromNew, grew, partsOf, perChange, perStore, samePct, wholeOf, type SMonth, beside } from "../src/dunkin/samestores.ts";
 const m = (p: Partial<SMonth> = {}): SMonth => ({ month: "2031-12", whole: true, through: null, net: 1110.3, ly_net: 1000.1, change: 110.2, stores: 3, ly_stores: 2, store_days: 93, ly_store_days: 62,
   same: { stores: 2, days: 62, net: 980.15, ly_net: 990.05, change: -9.9 }, new: { count: 1, net: 130.15, stores: [["100003", "2031-11-02", 130.15]] }, closed: { count: 0, ly_net: 0 }, other: { net: 0, ly_net: 10.05, change: -10.05 }, ...p });
 const cent = (v: number) => Math.round(v * 100);
@@ -22,4 +22,8 @@ assert.equal(exact(116356.6), "+$116,356.60"); assert.equal(exact(-608.53), "\u2
 assert.equal(perStore(1020, 105)!.toFixed(4), "9.7143"); assert.equal(perStore(1020, 0), null); assert.equal(perStore(null, 5), null);
 assert.equal(perChange(1020, 105, 1000, 100)!.toFixed(2), "-2.86"); assert.equal(perChange(1020, 105, 1000, 0), null); assert.equal(perChange(1020, undefined, 1000, 100), null);
 assert.equal(grew(37, 47), "37 to 47 stores"); assert.equal(grew(37, 37), ""); assert.equal(grew(0, 47), "");
+// one store beside the others: its own dollars come out first. Three stores sold 300 a year ago and 330 now; this one went 100 to 90, so the other two went 200 to 240
+{ const M = { month: "2026-11", same: { stores: 3, days: 90, net: 330, ly_net: 300, change: 30 } } as any, B = beside([["2026-10-01", 31, 1, 1], ["2026-11-01", 30, 90, 100]], [M]);
+  assert.equal(B.length, 1); assert.equal(B[0].own.toFixed(6), "-10.000000"); assert.equal(B[0].rest.toFixed(6), "20.000000"); assert.equal(B[0].n, 2);
+  assert.deepEqual(beside([["2026-11-01", 30, 90, 100]], [{ ...M, same: { ...M.same, stores: 1 } }]), []); }
 console.log("same stores: every check passed");
