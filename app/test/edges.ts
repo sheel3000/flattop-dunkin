@@ -24,3 +24,9 @@ export const EDGES = ({ min = 11, phone = true }: { min?: number; phone?: boolea
   if (phone) main.querySelectorAll("button,a[href],[role=button],select,input:not([type=hidden])").forEach((e) => { const r = e.getBoundingClientRect(); if (shown(e) && !e.closest("svg") && (r.height < 31 || r.width < 24)) say("hard to press", e, Math.round(r.width) + " by " + Math.round(r.height)); });
   return out;
 };
+/** Tables whose column headings can't be tapped to sort: three rows or more, a heading row, and a heading with no button in it. data-nosort on the table says it has its own order on purpose (a week's schedule, hours of the day) */
+export const SORTS = (): string[] => [...document.querySelectorAll("#main table, #main [role=table], #main [role=grid]")].filter((t) => !t.closest("[data-nosort]") && t.getBoundingClientRect().width > 1).flatMap((t) => {
+  const heads = [...t.querySelectorAll("thead th, [role=columnheader]")].filter((h) => (h.textContent || "").trim() && h.getBoundingClientRect().width > 1), rows = t.querySelectorAll("tbody tr, [role=row]").length; if (!heads.length || rows < 3) return [];
+  const dead = heads.filter((h) => !h.querySelector("button") && h.tagName !== "BUTTON" && (h.textContent || "").trim() !== "#").map((h) => (h.textContent || "").trim().slice(0, 20));
+  return dead.length ? [(t.closest("section")?.querySelector("h2")?.textContent || "a table").trim().slice(0, 50) + ": " + dead.join(", ")] : [];
+});
