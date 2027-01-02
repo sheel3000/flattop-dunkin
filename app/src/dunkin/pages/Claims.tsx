@@ -3,7 +3,7 @@
 // What a person presses is saved by dunkin_bill_mark with its history, and every press can be undone. The names and the words are in bills.ts.
 import * as React from "react";
 import { Card, Drawer, Fold, Page, Seg, SortTh, Tag, Tile, Tiles, type Sort, type Why } from "@/components/kit";
-import { sortBy } from "@/dunkin/buyparts";
+import { sortBy, useTurn } from "@/dunkin/buyparts";
 import { Badge } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button-clean";
 import { Checkbox } from "@/components/ui/checkbox-clean";
@@ -26,21 +26,21 @@ const nm = (c: string) => H.by[c]?.short || c, ICON: Record<Kind, IconName> = { 
 const TABS: [string, Shown][] = [["To ask", "ask"], ["Asked", "asked"], ["Crunchtime", "books"], ["Done", "done"]];
 const DID: Record<State, string> = { asked: "Asked", credited: "Credit came", right: "It's right", refused: "Vendor said no" };
 const iso = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"), at = (s: string) => new Date(s + "T12:00:00");
-const when = (g: Group) => (g.kind === "missing" && !g.L[0].facts.estimate ? "since " + fmtD(g.from, { month: "long", year: "numeric" }) : g.from === g.to ? mdY(g.to) : (g.from.slice(0, 4) === g.to.slice(0, 4) ? md(g.from) : mdY(g.from)) + " to " + mdY(g.to)), where = (g: Group) => (g.codes.length === 1 ? nm(g.codes[0]) : count(g.codes.length, "store"));
+const when = (g: Group) => (g.kind === "missing" && !g.L[0].facts.estimate ? "since " + fmtD(g.from, { month: "long", year: "numeric" }) : g.from === g.to ? mdY(g.to) : g.from.slice(0, 7) === g.to.slice(0, 7) ? md(g.from) + (Number(g.to.slice(8)) - Number(g.from.slice(8)) === 1 ? " and " : " to ") + mdY(g.to).replace(/^\S+ /, "") : (g.from.slice(0, 4) === g.to.slice(0, 4) ? md(g.from) : mdY(g.from)) + " to " + mdY(g.to)), where = (g: Group) => (g.codes.length === 1 ? nm(g.codes[0]) : count(g.codes.length, "store"));
 type Press = (g: Group, L: Flag[], p: { state?: State; undo?: boolean; day?: string; amount?: number; reason?: string; like?: "store" | "all" }, say: string) => Promise<boolean>;
 
 function Row({ g, on }: { g: Group; on: () => void }) {
   return <li className="border-t border-border first:border-t-0"><button type="button" data-claim={g.grp} onClick={on} className="-mx-2 flex min-h-[64px] w-[calc(100%+16px)] items-center gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-accent">
     <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fu-track text-fu-body"><Icon name={ICON[g.kind]} size={18} /></span>
-    <span className="min-w-0 flex-1"><b className="block text-[15px] font-medium leading-snug text-foreground">{title(g)}</b><span className="block text-[14px] leading-snug text-muted-foreground">{where(g)}, {when(g)}</span></span>
+    <span className="min-w-0 flex-1"><b className="block text-[15px] font-medium leading-snug text-foreground">{title(g)}</b><span className="block text-[14px] leading-snug text-muted-foreground"><span className="max-sm:block">{where(g)}<span className="max-sm:hidden">, </span></span><span className="max-sm:block">{when(g)}</span></span></span>
     <span className="shrink-0 text-right"><b className="block text-[15px] font-medium tabular-nums text-foreground">{money(g.state === "credited" ? g.got : g.amount)}</b><span className="block text-[13px] text-muted-foreground">{g.gone && g.state === "asked" ? "Looks settled" : g.state ? DID[g.state] : g.side === "books" ? VENDOR[g.vendor] : sureness(g)}</span></span>
     <Icon name="chevron-right" size={18} className="-ml-1 shrink-0 text-fu-faint" /></button></li>;
 }
 const List = ({ L, on }: { L: Group[]; on: (g: Group) => void }) => <ul>{L.map((g) => <Row key={g.grp + (g.state || "") + g.old} g={g} on={() => on(g)} />)}</ul>;
 /** Long lists start short: the biggest are on top */
 function Short({ L, on, first = 8 }: { L: Group[]; on: (g: Group) => void; first?: number }) {
-  const [all, setAll] = React.useState(false), rest = L.length - first;
-  return <><List L={all ? L : L.slice(0, rest <= 2 ? L.length : first)} on={on} />{!all && rest > 2 ? <Button variant="secondary" size="lg" className="mt-2 w-full" onClick={() => setAll(true)}>{"Show " + num(rest) + " more"}</Button> : null}</>;
+  const [show, more] = useTurn(L, L.length - first <= 2 ? L.length : first, "on this list");
+  return <><List L={show} on={on} />{more}</>;
 }
 
 // ---- one finding, side by side

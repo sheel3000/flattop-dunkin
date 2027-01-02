@@ -5,7 +5,7 @@ import { Columns } from "@/components/charts";
 import { Card, Fold, Info, Page, Seg, Tag, Wide } from "@/components/kit";
 import { lead } from "@/components/takeaway";
 import { k } from "@/lib/format";
-import { H, S, STATE, chg, count, mdY, money, num, scopeLabel, useAsk, usePeriod, useS, wd, where } from "@/dunkin/core";
+import { H, S, STATE, chg, count, mdY, money, num, scopeLabel, useAsk, usePeriod, useS, wd } from "@/dunkin/core";
 import { None, Pending, Ranked, Stats } from "@/dunkin/parts";
 import { Tags } from "@/dunkin/parts2";
 import { Held, PeriodTags, barL, barL2, barName, byOf, heldWhy, openBar, pctOf, scopedOf } from "@/dunkin/between";
@@ -15,6 +15,15 @@ type D = { first: string | null; last: string | null; total: { orders: number; t
 /** The vendors by the names people use for them */
 const VENDOR: Record<string, string> = { NDCP: "National DCP", SUP: "The donut kitchen" };
 const moved = (h: Two) => { const y = pctOf(h?.year?.[0], h?.year?.[1]), b = pctOf(h?.prev?.[0], h?.prev?.[1]); return y != null ? chg(y) + " on a year ago" : b != null ? chg(b) + " on before" : ""; };
+const WAYS = ["Up most", "Down most", "Biggest"];
+/** A hundred stores: the ones that moved most on a year ago come first (or on the stretch before, where a year ago isn't on file), and the biggest are a tap away. Under a week only the biggest are shown */
+function ByStore({ st, few }: { st: D["stores"]; few: boolean }) {
+  const on = (["year", "prev"] as const).find((q) => st.some((r) => pctOf(r.held?.[q]?.[0], r.held?.[q]?.[1]) != null)), chgOf = (r: D["stores"][number]) => (on ? pctOf(r.held?.[on]?.[0], r.held?.[on]?.[1]) : null), can = !few && !!on, [way0, setWay] = React.useState(WAYS[0]), way = can ? way0 : WAYS[2], sign = way === WAYS[1] ? -1 : 1, than = on === "year" ? "a year ago" : "before";
+  const known = st.filter((r) => chgOf(r) != null), ups = known.filter((r) => chgOf(r)! > 0).length, city = (r: D["stores"][number]) => [H.by[r.code].city, H.by[r.code].state].filter(Boolean).join(", "), rows = way === WAYS[2] ? st : known.filter((r) => chgOf(r)! * sign > 0).sort((a, b) => (chgOf(b)! - chgOf(a)!) * sign);
+  return <Card title="By store" say={can ? ups + " of " + known.length + " stores ordered more than " + than : lead(st.map((r) => ({ k: H.by[r.code].short, v: r.total })), (t) => t.k + " ordered the most")} sub={can ? "Order dollars on " + than + ", the same store. Tap one to open it" : "Tap a store to open it"} info={can ? [["Which stores", on === "year" ? "A store is held against a year ago once it has been open 78 weeks. Newer ones are only under Biggest." : "Stores that traded both stretches."]] : undefined}>{can ? <Seg className="mb-3" o={WAYS} v={way} on={setWay} /> : null}
+    {way === WAYS[2] ? <Ranked key={way} first={8} whole={{ n: "All stores" }} word="stores" rows={rows.map((r) => ({ k: r.code, name: H.by[r.code].short, sub: [city(r), count(r.orders, "order"), few ? "" : moved(r.held)].filter(Boolean).join(", "), more: few && moved(r.held) ? [["Change", moved(r.held)]] as [string, string][] : undefined, t: money(r.total), v: r.total, store: r.code }))} />
+      : <Ranked key={way} first={8} word="stores" empty={sign > 0 ? "No store ordered more" : "No store ordered less"} rows={rows.map((r) => ({ k: r.code, name: H.by[r.code].short, sub: city(r) + ", " + count(r.orders, "order"), side: money(r.total), t: chg(chgOf(r)!), v: Math.abs(chgOf(r)!), store: r.code }))} />}</Card>;
+}
 export function Orders() {
   useS(); const p = usePeriod(), [how, setHow] = React.useState("Delivered"), by = byOf(p), all = S.scope.type === "all", pre = all ? "" : scopeLabel() + ". ", { d, err, again } = useAsk<D>("dunkin_orders_between", p.have.length ? { ...scopedOf(p), p_by: by, p_placed: how === "Placed" } : null), pick = <Seg o={["Delivered", "Placed"]} v={how} on={setHow} />;
   const head = { title: "Orders", sub: pre + p.label, right: pick, info: ["Read from Crunchtime: every vendor's orders.", ["Delivered or placed", "Delivered counts an order on the day it came, or the day it is expected while it has no delivery date. Placed counts it on the day it was made."]] as any };
@@ -27,7 +36,7 @@ export function Orders() {
       {d.bars.length > 1 ? <Card title={"Order dollars by " + by} say={lead(d.bars.map(([b, , t]) => ({ k: barName(by, b, p), v: t })), (t) => (by === "day" ? "The most was " + word + " on " + t.k.replace(/, \d{4}$/, "") : "The most was " + word + " in " + t.k.replace(/^Week/, "the week")))} sub={"By the day " + word + ". Tap a bar to go into it"} info={["Every " + by + " in " + p.label + " with an order " + word + "."]}><Columns height={innerWidth < 640 ? 190 : 220} name="Order dollars" fmt={k} onSel={(i) => openBar(by, d.bars[i][0])} data={d.bars.map(([b, n, t, s]) => ({ l: barL(by, b, p), l2: barL2(by, b), t: barName(by, b, p) + ": " + count(n, "order") + ", " + count(s, "store"), v: Math.max(0, t), f: money(t) }))} /></Card> : null}
       <Wide className="lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="flex min-w-0 flex-col gap-4"><Card title="By vendor" say={lead(d.vendors.map((r) => ({ k: VENDOR[r.code] || r.vendor, v: r.total })), (t) => (t.v > Number(T.total) / 2 ? "Most of it was from " : "The most was from ") + t.k.replace(/^The /, "the "))}><Ranked whole={{ n: "All orders" }} word="vendors" rows={d.vendors.map((r) => ({ k: r.code || r.vendor, name: VENDOR[r.code] || r.vendor, sub: [count(r.orders, "order") + ", " + count(r.stores, "store"), moved(r.held)].filter(Boolean).join(". "), t: money(r.total), v: r.total }))} /><div className="mt-2"><Fold l="By state" n={states.length} start={innerWidth >= 1024}><Ranked whole={{ n: "All orders" }} word="states" rows={states.map((x) => ({ k: x.s, name: STATE[x.s] || x.s, sub: count(x.n, "store") + ", " + count(x.o, "order"), t: money(x.total), v: x.total }))} /></Fold></div></Card></div>
-        <Card title="By store" say={lead(st.map((r) => ({ k: H.by[r.code].short, v: r.total })), (t) => t.k + " ordered the most")} sub="Tap a store to open it"><Ranked first={8} whole={{ n: "All stores" }} word="stores" rows={st.map((r) => ({ k: r.code, name: H.by[r.code].short, sub: [where(H.by[r.code]), [count(r.orders, "order"), few ? "" : moved(r.held)].filter(Boolean).join(", ")].join(". "), more: few && moved(r.held) ? [["Change", moved(r.held)]] as [string, string][] : undefined, t: money(r.total), v: r.total, store: r.code }))} /></Card>
+        <ByStore key={p.from + p.to + how} st={st} few={few} />
       </Wide></>}
   </Page>;
 }

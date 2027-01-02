@@ -1,9 +1,10 @@
 // What the Buying screens share: the changes table that took the place of five lines inside every tile, and plain names for Crunchtime's own categories.
 import * as React from "react";
 import { SortTh, type Sort } from "@/components/kit";
-import { type View } from "@/dunkin/core";
+import { Combobox } from "@/components/ui/combobox-clean";
+import { H, STATE, type View } from "@/dunkin/core";
 import { prevName } from "@/dunkin/between";
-import { Move } from "@/dunkin/parts";
+import { LONG, Move, Turn } from "@/dunkin/parts";
 
 export type MoveRow = { l: string; /** a small line under the name */ s?: string; now?: string; nowV?: number | null; prev: number | null; year: number | null };
 /** Rows in the order of the heading tapped. Names run A to Z, and a row with nothing on file goes last either way */
@@ -18,3 +19,12 @@ const move = (v: number | null, t: (v: number) => string) => (v == null ? <span 
 /** "DD Food COGS" as people say it: "Dunkin' food". Crunchtime's own name stays behind the "i" */
 export const plainCat = (c: string) => { const t = c.replace(/^DD /, "Dunkin' ").replace(/^BR /, "Baskin-Robbins ").replace(/ COGS$/, ""); return t === c ? c : t.replace(/^(Dunkin'|Baskin-Robbins) (.*)$/, (_, a, b) => a + " " + b.toLowerCase()); };
 export const CATS: [string, string] = ["The names", "Crunchtime calls these DD Food COGS, BR Paper COGS and so on. DD is Dunkin' and BR is Baskin-Robbins."];
+
+/** A long list a few rows at a time: the rows to draw, and what goes under them. Over LONG rows it is the shared arrows (flip adds a look at the other end, for rows that start with the highest); a shorter one opens on a tap */
+export function useTurn<R>(rows: R[], per: number, word: string, flip?: boolean): [R[], React.ReactNode] {
+  const [at, setAt] = React.useState(0), [low, setLow] = React.useState(false), [all, setAll] = React.useState(false), long = rows.length > LONG, L = low && flip ? rows.slice().reverse() : rows, pg = Math.min(at, Math.max(0, Math.ceil(rows.length / per) - 1));
+  return [long ? L.slice(pg * per, (pg + 1) * per) : all ? L : L.slice(0, per), long ? <Turn className="mt-auto pt-3" at={pg} per={per} n={rows.length} word={word} on={setAt} low={low} flip={flip ? () => { setLow(!low); setAt(0); } : undefined} /> : rows.length > per ? <button type="button" onClick={() => setAll(!all)} className="mt-auto h-11 self-start pt-1 text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : "Show all " + rows.length + " " + word}</button> : null];
+}
+
+/** One store out of a hundred: type a street, a town or a number, or open the list, which goes by state */
+export const StorePick = ({ codes, name, on, label = "Which store?" }: { codes: string[]; name: (code: string) => string; on: (code: string) => void; label?: string }) => <div className="min-w-0 flex-1 [&_[class$=foot]]:!hidden [&_input]:!outline-none"><Combobox multiple={false} label={label} placeholder="Street, town or number" emptyText="No store matches that" value={[]} onChange={(v) => { if (v[0]) on(v[0]); }} options={codes.map((c) => ({ value: c, label: name(c), hint: H.by[c]?.city || "", group: STATE[H.by[c]?.state || ""] || "Other", keywords: c + " " + (H.by[c]?.no || "") + " " + (H.by[c]?.city || "") })).sort((x, y) => x.group.localeCompare(y.group) || x.label.localeCompare(y.label))} /></div>;

@@ -8,6 +8,7 @@ import { soft } from "@/components/ui/chart-kit";
 import { BLUE, ORANGE } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import { H, count, fmtD, go, mdY, num, useAsk } from "@/dunkin/core";
+import { useTurn } from "@/dunkin/buyparts";
 import { None, Wait } from "@/dunkin/parts";
 import { BOOK, LINE, pc1, type Food } from "@/dunkin/worth";
 import { Fixed } from "@/dunkin/between";
@@ -24,14 +25,14 @@ export function since(past: Past, m: string): { n: number; t: string } {
 }
 /** Each store over the line: its share, how far over, since when, and its last months as thin columns against the line */
 function Rows({ rows, m, red, past, first = 8 }: { rows: { code: string; v: number }[]; m: string; /** judged: these are over on food alone */ red: boolean; past: (code: string) => Past | null; first?: number }) {
-  const [all, setAll] = React.useState(false), L = all ? rows : rows.slice(0, first);
+  const [L, more] = useTurn(rows, first, "stores");
   return <><p className="mb-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground"><span>Small bars: the last 12 months, {mon(m)} last</span><span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="w-4 border-t-2 border-dashed border-foreground" />28% line</span></p>
     <div className="-mx-2 grid gap-x-6 sm:grid-cols-2 xl:grid-cols-3">{L.map((r) => { const P = past(r.code), B = (P || []).slice(-(SHOW - 1)).concat([{ m, v: r.v }]), M = Math.max(LINE, ...B.map((b) => b.v || 0)) * 1.04, hot = red, name = H.by[r.code]?.short || r.code;
       return <Tips key={r.code} mode="x" get={(k: string) => { const b = B[Number(k)]; return b ? { t: name + ", " + monY(b.m), tv: b.v == null ? undefined : pc1(b.v), rows: [{ k: "The line", v: LINE + "%", c: "var(--fu-ink)", as: "dash" }], s: [b.v == null ? "Not on file" : change(b.v, LINE, "The line", true)], open: "Open" } : null; }} run={() => go("store", r.code)} role="group" aria-label={name + ", " + pc1(r.v) + " of sales"}>
         <button type="button" data-over={r.code} onClick={() => go("store", r.code)} className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_104px] items-center gap-x-3 rounded-md px-2 py-2.5 text-left hover:bg-accent">
           <span className="min-w-0"><b className="block text-[15px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{name}</b><span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-[15px] tabular-nums"><b className={cn("font-medium", hot ? "text-fu-negative-text" : "text-foreground")}>{(r.v - LINE).toFixed(1)} pts over</b><span className="text-[14px] text-fu-body">{pc1(r.v)}</span></span><span className="block text-[13px] leading-snug text-muted-foreground">{P ? since(P, m).t : "\u00a0"}</span></span>
           <span aria-hidden="true" className="relative flex h-11 items-end gap-[2px]">{B.map((b, i) => { const over = (b.v || 0) > LINE, now = i === B.length - 1; return <span key={b.m} data-i={i} className="flex h-full min-w-0 flex-1 items-end"><i data-b className="block w-full rounded-[2px]" style={{ height: b.v == null ? 2 : (b.v / M) * 44, background: b.v == null ? "var(--fu-line-strong)" : over ? (hot ? soft(ORANGE, now ? 0 : 0.3) : soft(BLUE, now ? 0 : 0.2)) : soft(BLUE, 0.66) }} /></span>; })}<i className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-foreground" style={{ bottom: (LINE / M) * 44 - 1 }} /></span></button></Tips>; })}</div>
-    {rows.length > first ? <button type="button" onClick={() => setAll(!all)} className="h-11 self-start pt-1 text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : "Show all " + rows.length + " stores"}</button> : null}</>;
+    {more}</>;
 }
 /** The month's stores against the line. rows: every store with the whole month on file */
 export function OverLine({ m, rows, picked, wait }: { /** "2026-12" */ m: string; rows: OverRow[] | null; /** it is the month on screen, so it needs no tag saying which month it is */ picked: boolean; /** the month is still being read */ wait: boolean }) {

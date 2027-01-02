@@ -2,10 +2,9 @@
 // Nothing is ordered or sent from here. What a person puts in stays in this browser until the truck has come. The store picked is in the address (#/orders/guide?store=..).
 import * as React from "react";
 import { Card, Fold, Page, Seg, SortTh, Tag, copy, type Sort, type Why } from "@/components/kit";
-import { sortBy } from "@/dunkin/buyparts";
+import { StorePick, sortBy, useTurn } from "@/dunkin/buyparts";
 import { Dumbbell } from "@/components/look";
 import { Button } from "@/components/ui/button-clean";
-import { Combobox } from "@/components/ui/combobox-clean";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { Icon } from "@/components/ui/icons";
 import { NumberInput } from "@/components/ui/number-input-clean";
@@ -45,12 +44,12 @@ const COLS: TC<Row>[] = [
   { k: "swing", l: "Swing", get: (r) => r.swing, fmt: (v) => Math.round(v) + "%" },
 ];
 function Every({ d, a }: { d: Guide; a: All }) {
-  const [way, setWay] = React.useState("More than usual"), N = d.names, V = a.stores.filter((r) => inView(r[0])), R: Row[] = V.filter((r) => !r[8] && r[3] && r[1]).map((r) => ({ code: r[0], next: r[1]!, usual: r[4] || 0, last: r[5] || 0, swing: r[6] == null || r[7] == null ? null : 100 * Math.max(0, r[6] - r[7]) })), none = V.filter((r) => r[8]), D = ((way === "More than usual" ? a.over : a.under) || []).filter((x) => inView(x[0])), mine = R.find((r) => r.code === keep.get(LAST));
+  const [way, setWay] = React.useState("More than usual"), N = d.names, V = a.stores.filter((r) => inView(r[0])), R: Row[] = V.filter((r) => !r[8] && r[3] && r[1]).map((r) => ({ code: r[0], next: r[1]!, usual: r[4] || 0, last: r[5] || 0, swing: r[6] == null || r[7] == null ? null : 100 * Math.max(0, r[6] - r[7]) })), none = V.filter((r) => r[8]), D = ((way === "More than usual" ? a.over : a.under) || []).filter((x) => inView(x[0])), mine = R.find((r) => r.code === keep.get(LAST)), [look, more] = useTurn(D.slice(0, 40), 5, "things");
   return <>
-    <Card><div className="flex flex-col gap-3 sm:flex-row sm:items-end"><div className={cn("min-w-0 flex-1 [&_[class$=foot]]:!hidden", PLAIN)}><Combobox multiple={false} label="Which store?" placeholder="Street or number" emptyText="No store matches that" value={[]} onChange={(v) => { if (v[0]) open(v[0]); }} options={R.map((r) => ({ value: r.code, label: nm(r.code, N), hint: H.by[r.code]?.city || "", keywords: r.code + " " + (H.by[r.code]?.no || "") })).sort((x, y) => x.label.localeCompare(y.label))} /></div>
+    <Card><div className="flex flex-col gap-3 sm:flex-row sm:items-end"><StorePick codes={R.map((r) => r.code)} name={(c) => nm(c, N)} on={open} />
       {mine ? <Button size="lg" style={big} onClick={() => open(mine.code)}>{"Open " + nm(mine.code, N)}</Button> : null}</div></Card>
     <Card title="Worth a look at the shelf" sub="Cases on the last truck against the usual, biggest dollars first" right={<Seg o={["More than usual", "Less"]} v={way} on={setWay} />} info={[["Why look", "More came than usual, so there may be plenty. Or less came, so it may run low. It can also be right: a big order, a switch to another product, or a thing sent on another bill."], ["Two cases or more", "Only things two cases or more from the usual are listed, biggest dollars first."]]}>
-      {D.length ? <Dumbbell key={way} an="Usual" bn="Last truck" first={5} word="things" rows={D.slice(0, 40).map(([c, p, l, u, usd]) => ({ k: c + p, name: named(p) + ", " + nm(c, N), a: u, b: l, at: q1(u), bt: q1(l), g: money(Math.abs(usd)) + (usd > 0 ? " more" : " less"), run: () => open(c) }))} /> : <EmptyState bare title="Nothing stands out" text="No last truck was two cases or more from the usual." />}</Card>
+      {D.length ? <><Dumbbell key={way} an="Usual" bn="Last truck" first={5} word="things" rows={look.map(([c, p, l, u, usd]) => ({ k: c + p, name: named(p) + ", " + nm(c, N), a: u, b: l, at: q1(u), bt: q1(l), g: money(Math.abs(usd)) + (usd > 0 ? " more" : " less"), run: () => open(c) }))} />{more}</> : <EmptyState bare title="Nothing stands out" text="No last truck was two cases or more from the usual." />}</Card>
     <TableCard title="Every store" sub="The next truck first" info={[USUAL, ["Swing", "How far a store's trucks move from their own average, as a share of dollars, past what whole cases force. Food and paper only. A high one isn't wrong by itself: small stores swing more."]]}>
       <SortTable rows={R} cols={COLS} id={(r) => r.code} name={(r) => nm(r.code, N)} sub={(r) => H.by[r.code]?.city || ""} nameL="Store" first="next" up show={8} word="stores" onPick={(r) => open(r.code)} /></TableCard>
     {none.length ? <p className="px-1 text-[14px] leading-snug text-muted-foreground">No list yet for {none.map((r) => nm(r[0], N)).join(", ")}: too few trucks on file, or no steady truck day.</p> : null}

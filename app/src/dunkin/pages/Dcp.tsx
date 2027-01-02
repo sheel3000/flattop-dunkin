@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { k } from "@/lib/format";
 import { BLUE } from "@/lib/palette";
 import { H, S, chg, count, md, mdY, money, num, set, useAsk, usePeriod, useS, wd, street } from "@/dunkin/core";
+import { useTurn } from "@/dunkin/buyparts";
 import { Find, None, NotLoaded, Pending, Ranked, SortTable, Stats, Wait, type TC } from "@/dunkin/parts";
 import { Facts, SOFT, Stack, TableCard, Tags } from "@/dunkin/parts2";
 import { StoreBought } from "@/dunkin/pages/DcpSpend";
@@ -46,15 +47,20 @@ function DcpTrouble() {
   const s = useAsk<DcpStatus>("dunkin_dcp_status", {}).d; if (!s || s.allowed === false || !s.old) return null;
   return <p className="mb-4 text-[14px] leading-snug text-fu-negative-text [overflow-wrap:anywhere]">These bills are more than a week old. {s.last?.state === "stopped" ? (s.last.why || "The last read stopped") + "." : "The Monday read didn't come in."}</p>;
 }
+const dayOf = (x: string | null) => (x ? mdY(x) : "no date");
+/** Open invoices, a few at a time */
+function Bills({ t, L, sub }: { t: string; L: NonNullable<Dcp["open_list"]>; sub: string }) {
+  const [show, more] = useTurn(L, L.length <= 10 ? 10 : 6, "invoices");
+  return <Card title={t} sub={sub} right={<Tag>{count(L.length, "invoice")}</Tag>}><div>{show.map((x) => <Insight key={x.invoice + x.type} t={short(x.store)} sub={"Due " + dayOf(x.due)} v={money(x.amount)}><Facts items={[["City", x.city || "Not on file"], ["Kind", x.type], ["Invoice", x.invoice], ["Dated", dayOf(x.date)]]} /></Insight>)}</div>{more}</Card>;
+}
 function Open({ d }: { d: Dcp }) {
-  const [open, setOpen] = React.useState(""), today = (d.read_at || new Date().toISOString()).slice(0, 10), o = d.open, list = (d.open_list || []).slice().sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))), isLate = (x: (typeof list)[number]) => !!(x.late ?? (x.due && x.due < today)), /* a bill for nothing goes under the ones somebody owes */ lateL = list.filter(isLate).sort((a, b) => Number(!Math.round(a.amount)) - Number(!Math.round(b.amount))), notL = list.filter((x) => !isLate(x)), day = (x: string | null) => (x ? mdY(x) : "no date");
+  const today = (d.read_at || new Date().toISOString()).slice(0, 10), o = d.open, list = (d.open_list || []).slice().sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))), isLate = (x: (typeof list)[number]) => !!(x.late ?? (x.due && x.due < today)), /* a bill for nothing goes under the ones somebody owes */ lateL = list.filter(isLate).sort((a, b) => Number(!Math.round(a.amount)) - Number(!Math.round(b.amount))), notL = list.filter((x) => !isLate(x));
   return <>
     <Card title="Still open" say={o && o.past_due_count != null ? (o.past_due_count ? num(o.past_due_count) + " of " + count(o.count, "open invoice") + (o.past_due_count === 1 ? " is" : " are") + " past due" : "No open invoice is past due") : null} tags={<><Fixed t={"Latest" + (d.read_at ? ", read " + readAt(d.read_at) : "")} /><Tag icon="store">{num(d.stores)} of {num(d.stores_all)} stores read</Tag></>} info={["What National DCP has invoiced and not been paid for, at the stores read so far" + (d.read_at ? ". Read " + readAt(d.read_at) : "") + ".", "Past due counts bills whose due date had passed when they were last read. One that came due since then isn't counted until the next read, because it may have been paid.", "Past due is labeled, not judged."]}>
       <DcpTrouble />
       <p className="mb-4 flex flex-wrap items-baseline gap-x-2.5"><b className="text-[30px] font-medium leading-tight tracking-[-0.03em] tabular-nums text-foreground">{money(o?.amount)}</b>{o ? <span className="text-[14px] text-muted-foreground">{count(o.count, "invoice")}</span> : null}</p>
       {o && o.past_due != null ? <Stack label="Still open" parts={[{ k: "Past its due date", v: o.past_due, t: money(o.past_due), s: o.past_due_count != null ? count(o.past_due_count, "invoice") : undefined, color: BLUE }, { k: "Not due yet", v: Math.max(0, o.amount - o.past_due), t: money(o.amount - o.past_due), s: o.past_due_count != null ? count(o.count - o.past_due_count, "invoice") : undefined, color: SOFT }]} /> : <p className="text-[14px] text-muted-foreground">Past its due date: not in</p>}</Card>
-    {!list.length ? <Card title="Open invoices"><None t="Nothing open in the stores read so far" /></Card> : ([["Past its due date", lateL, "Oldest first"], ["Not due yet", notL, "Soonest first"]] as [string, typeof list, string][]).filter((g) => g[1].length).map(([t, L, sub], i) => { const key = i ? "b" : "a", all = open.includes(key) || L.length <= 10; return <Card key={t} title={t} sub={sub} right={<Tag>{count(L.length, "invoice")}</Tag>}><div>{(all ? L : L.slice(0, 5)).map((x) => <Insight key={x.invoice + x.type} t={short(x.store)} sub={"Due " + day(x.due)} v={money(x.amount)}><Facts items={[["City", x.city || "Not on file"], ["Kind", x.type], ["Invoice", x.invoice], ["Dated", day(x.date)]]} /></Insight>)}</div>
-      {L.length > 10 ? <button type="button" onClick={() => setOpen(all ? open.replace(key, "") : open + key)} className="h-11 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : "Show all " + L.length}</button> : null}</Card>; })}
+    {!list.length ? <Card title="Open invoices"><None t="Nothing open in the stores read so far" /></Card> : <>{lateL.length ? <Bills t="Past its due date" L={lateL} sub="Oldest first" /> : null}{notL.length ? <Bills t={"Not due yet" + (d.read_at ? " on " + md(today) : "")} L={notL} sub="Soonest first" /> : null}</>}
   </>;
 }
 type CRow = NonNullable<Catalog["list"]>[number];
@@ -68,7 +74,7 @@ function Prices() {
   if (!(d.list || []).length) return <Card><None icon="clock" t="National DCP's price list hasn't been read yet" s="Reload this page in a few minutes." /></Card>;
   return <TableCard title="Price list" sub={count(d.items ?? (d.list || []).length, "item")} tags={<Fixed t={"Latest" + (d.read_at ? ", read " + readAt(d.read_at) : "")} />} info={["National DCP's own price list" + (d.read_at ? ", read " + readAt(d.read_at) : "") + ". A dash means no price is listed.", "Tap a heading to sort."]} tools={<><Find v={q} on={setQ} t="Find an item" />
     <div role="group" aria-label="Category" className="no-bar -mx-1 flex gap-1.5 overflow-x-auto px-1">{[{ category: "", items: (d.list || []).length }].concat(d.categories || []).map((c) => <Chip key={c.category} on={cat === c.category} n={c.items} onClick={() => setCat(c.category)}>{c.category || "All"}</Chip>)}</div></>}>
-    <SortTable key={cat + t} rows={list} cols={PCOLS} id={(x) => x.item} name={(x) => calm(x.description || x.item)} sub={(x) => [cat ? "" : x.category, "item " + x.item].filter(Boolean).join(", ")} nameL="Item" first="name" show={innerWidth < 640 ? 15 : 40} word="items" /></TableCard>;
+    <SortTable key={cat + t} rows={list} cols={PCOLS} id={(x) => x.item} name={(x) => calm(x.description || x.item)} sub={(x) => [cat ? "" : x.category, "item " + x.item].filter(Boolean).join(", ")} nameL="Item" first="name" turn show={innerWidth < 640 ? 10 : 25} word="items" /></TableCard>;
 }
 export function Dcp() {
   useS(); const sub = TABS.some((t) => t.k === S.sub) ? S.sub : "", { d, err, again } = useAsk<Dcp>("dunkin_more", sub === "open" ? { p_what: "dcp" } : null), head = "Everything the stores order except donuts";
