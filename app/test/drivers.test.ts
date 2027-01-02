@@ -1,0 +1,29 @@
+// The arithmetic of Find money > What drives sales, on made-up stores. Run, from the repo: node app/test/drivers.test.ts
+import { STEP, bands, believed, crewPaid, ends, fours, grid, hourOf, leftOut, lineOf, mid, monthOf, nightOf, shift, thirds, waits, type NStore, type NightAns, type SRow, type VRow } from "../src/dunkin/drivers.ts";
+const bad: string[] = []; let n = 0; const ok = (is: boolean, t: string) => { n++; if (!is) bad.push(t); }, near = (a: number | null | undefined, b: number, t: string, e = 1e-6) => ok(a != null && Math.abs(a - b) < e, t + ": " + a + ", not " + b);
+
+near(mid([3, 1, 2]), 2, "middle of three"); near(mid([4, 1, 2, 3]), 2.5, "middle of four"); near(mid([]), 0, "middle of none");
+const m = monthOf(["2031-03", 2, 1100, 1000, 100, 100, 0, 250, 90, 100]); near(m.sales, 10, "sales"); near(m.visits, 0, "visits"); near(m.check, 10, "check"); near(m.before, -12, "before offers"); near(m.off0, 20, "given away a year before"); near(m.daily, -10, "the daily count");
+
+// visits fall half a percent for each percent on the check, in two states that sit apart: the gap between the states is not part of the line
+const S = (i: number, st: string, v: number, a: number, why: string | null = null): SRow => [String(100000 + i), st, 10, v, a, v + a, 8, 0, why];
+const line = Array.from({ length: 30 }, (_, i) => S(i, i % 2 ? "IL" : "IN", (i % 2 ? 20 : 0) - 0.5 * (i % 10), i % 10)), f = lineOf(line)!; near(f.slope, -0.5, "slope"); ok(f.se < 1e-6, "no doubt on a clean line"); near(f.small, 200, "how much smaller, clean line"); ok(lineOf(line.slice(0, 8)) === null, "eight stores are too few");
+// the trap: no price moves, some stores lose small orders worth half the average. The line must come out steep and "small" must say half
+const trap = Array.from({ length: 40 }, (_, i) => { const lost = i / 400, check = (1 - lost * 0.5) / (1 - lost); return S(i, "IL", -100 * lost, 100 * (check - 1)); }), t = lineOf(trap)!; ok(t.slope < -1.5, "losing small orders draws a steep line: " + t.slope); near(t.small, 52, "half the size reads as about half", 4);
+const G = fours(trap); ok(G.length === 4 && G.reduce((a, g) => a + g.n, 0) === 40, "four groups hold every store"); ok(G[3].visits < G[0].visits && G[3].check > G[0].check, "groups run from least to most"); ok(fours(trap.slice(0, 12)).length === 0, "no groups from twelve stores");
+const E = ends([S(1, "IL", -9, 9), S(2, "IL", 2, 8), S(3, "IL", -2, 7), S(4, "IL", 1, 1), S(5, "IL", -20, 0)]); ok(E.lost.length === 1 && E.lost[0][0] === "100001", "lost: above the middle on the check and down 5% or more"); ok(E.held.length === 1 && E.held[0][0] === "100002", "held: above the middle and not down");
+// the mix: every way keeps its check, the small one grows. All of the change is mix
+const s = shift([["Lane", 1000, 100, 1000, 100], ["App", 400, 100, 200, 50], ["Nobody", null, null, 5, 1]])!; near(s.all, 100 * (7 / 8 - 1), "average order"); near(s.within, 0, "nothing within"); near(s.mix, s.all, "all of it is mix"); ok(shift(null) === null, "no ways, no split");
+const g = leftOut([["2026-02-09", 4], ["2026-02-16", 5], [STEP, 7], ["2026-03-02", 9]]); near(g.was, 4.5, "left out before"); near(g.now, 8, "left out since");
+
+const V = (i: number, st: string, k: number, sec: number | null, under: number, dv: number | null, r: number, star: number | null, w: number, out = false): VRow => [String(200000 + i), st, k, sec == null ? 0 : 40, sec, under, dv, r, star, w, out];
+ok(believed(V(1, "IL", 300, 200, 0.7, 0, 0, null, 0)) && !believed(V(1, "IL", 300, 200, 0.69, 0, 0, null, 0)), "believed at 7 days in 10"); ok(!believed(V(1, "IL", 300, null, 1, 0, 0, null, 0)), "no time, not believed");
+const L = Array.from({ length: 30 }, (_, i) => V(i, i % 2 ? "IL" : "IN", 300 + i * 10, 300 + i * 60, 0, i, 20, 3, i % 10)), B = bands(L); ok(B.reduce((a, b) => a + b.n, 0) === 30, "bands hold every store"); near(B[0].n, 5, "under ten minutes"); near(B[1].visits, 9.5, "middle visits of a band");
+ok(waits(L)[0].s[9] === 9 && waits(L.map((x) => [...x.slice(0, 7), 14, 3, 9, false] as VRow)).length === 0, "most complaints first, and under 15 reviews is left out"); near(thirds(L)!.n, 10, "thirds"); ok(thirds(L.slice(0, 9)) === null, "too few for thirds");
+const gr = grid(L); ok(gr.cols.length === 3 && gr.rows.length === 2 && gr.rows.every((r) => r.v.reduce((a, x) => a + x.n, 0) === 15), "state by size holds every store"); ok(grid([L[0]]).rows.length === 1, "one store draws");
+
+const d = { keep: 0.5, floor: 12 } as NightAns, N: NStore = { code: "300001", rate: 10, buy: 0.25, nights: { wk: 5, sat: 1, sun: 1 }, hours: [0, 1, 2, 3].flatMap((h) => [[h, "wk", 30, 4], [h, "sat", 65, 8], [h, "sun", 65, 8]] as [number, string, number, number][]), a: 1, b: 1, crew: 12, early: 1, peers: 1, mid: 1, peers_mid: 1, above: 0, n: 8 };
+near(hourOf(N, 0).sales, 40, "an hour over all nights"); near(hourOf(N, 0, "Friday and Saturday").sales, 65, "weekend nights"); near(hourOf(N, 0, "Sunday to Thursday").visits, 4, "week nights"); near(hourOf(N, 9).sales, 0, "an hour that never rings");
+const a1 = nightOf(N, d, 1, true); near(a1.sales, 160, "a night"); near(a1.cost, 48, "one person, at the floor and not at $10"); near(a1.left, 32, "after fees"); near(a1.rings, 24, "sales an hour has to ring"); near(a1.need, 24 / (40 / (36 / 7)), "visits that pay", 1e-6); near(nightOf(N, d, 1, false).left, 72, "after food only"); ok(crewPaid(N, d) === 1 && crewPaid(N, d, false) === 2, "how many people it pays for"); ok(crewPaid({ ...N, hours: [] }, d) === 0 && nightOf({ ...N, hours: [] }, d, 1, true).need === null, "nothing rung up"); near(nightOf({ ...N, buy: null }, d, 1, false).left, 32, "no bills on file: the assumed share");
+
+console.log(n + " checks"); if (bad.length) { console.log(bad.length + " problems:\n" + bad.join("\n")); process.exit(1); } console.log("no problems");

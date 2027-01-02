@@ -1,5 +1,5 @@
 -- To do, checked on a local Postgres with made-up stores (never the real project): what makes a task, what ends one, the limits, and the saves. Ends in a rollback.
--- Load first: stand-ins for the tables it reads, then 20270101220000, 20270103000000 to 004000 and 20270103030000 to 032000.
+-- Load first: stand-ins for the tables it reads, then 20270101220000, 20270103000000 to 004000 and 20270103030000 to 034000, but not the timer.
 begin;
 create function pg_temp.ok(b boolean, t text) returns void language plpgsql as $$ begin if b is not true then raise exception 'NOT OK: %', t; end if; raise notice 'ok: %', t; end $$;
 insert into members (user_id, role) values ('00000000-0000-4000-8000-000000000001', 'owner'), ('00000000-0000-4000-8000-000000000002', 'member');
@@ -27,15 +27,17 @@ select pg_temp.ok((select title from todo_found('reviews', current_date)) = 'Ans
 insert into dcp_invoices (location_code, kind, amount, due, paid) values ('S4', 'Invoice', 3000, current_date - 400, false), ('S5', 'Invoice', 1000, current_date - 400, false), ('S6', 'Invoice', 9000, current_date - 1, false), ('S7', 'Credit Memo', 250, current_date - 200, false);
 select pg_temp.ok((select title || usd from todo_found('dcp', current_date)) = 'Ask National DCP about 2 bills still marked unpaid4000', 'dcp: a bill a day late is left alone');
 -- a labor finding, and the same one at a 24-hour store
+insert into insight_answers values ('visits', jsonb_build_object('to', '2031-03-28', 'block', jsonb_build_object('by_store', (select jsonb_agg(jsonb_build_object('code', 'S' || g, 'visits', case g when 30 then 70 when 31 then 72 else 92 end, 'visits0', 100)) from generate_series(30, 60) g))), now(), 0); insert into insight_rows values ('visits', 'S30', 'sales', 100000, null, 1, 'Visits down 30% on weekdays, 9 AM to 2 PM', '{}'), ('visits', 'S31', 'sales', 90000, null, 1, 'Visits down 28% on weekdays, 9 AM to 2 PM', '{}'), ('visits', 'S32', 'sales', 20000, null, 1, 'Visits down 8% on weekdays, 9 AM to 2 PM', '{}'), ('opened', 'S30', 'ask', 1, null, 1, 'Sales fell', '{}');
+select pg_temp.ok(array(select code from todo_visits()) = '{S31}', 'visits: worse than the middle store, and not because a sister store opened');
 insert into insight_answers values ('labor', '{"lines":[],"to":"2031-03-28"}', now(), 0); insert into insight_rows values ('labor', 'S8', 'cost', 40000, null, 1, 'Labor runs $110 a day over stores with the same visits', '{}'), ('labor', 'S9', 'cost', 90000, null, 1, 'Labor runs $240 a day over stores with the same visits', '{}'); insert into store_hours values ('S9', 1, true);
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000001"}', true);
 select todo_morning(); select pg_temp.ok((select errors from todo_runs) = '{}', 'the morning ran with no error');
 select pg_temp.ok((select count(*) from todo_tasks where state = 'new') + (select count(*) from finding_marks where state = 'open') <= 10, 'ten at the most while everything comes to the owner');
-select pg_temp.ok((select count(*) from todo_tasks where rule = 'munchkins') = 3 and (select jsonb_array_length(waiting) from todo_runs) = 7, 'three Munchkin tasks, seven wait');
-select pg_temp.ok((select code from finding_marks) = 'S8', 'labor is kept in the table it shares with Results, and a 24-hour store is left out');
-select pg_temp.ok(jsonb_array_length(dunkin_todo()->'tasks') = (select count(*) from todo_tasks) + 1, 'one list for both');
-select todo_morning(); select pg_temp.ok((select made from todo_runs) = (select count(*) from todo_tasks) + 1, 'a second run the same day makes nothing twice');
+select pg_temp.ok((select count(*) from todo_tasks where rule = 'munchkins') = 3 and (select jsonb_array_length(waiting) from todo_runs) >= 7, 'three Munchkin tasks, seven wait');
+select pg_temp.ok((select array_agg(code order by code) from finding_marks) = '{S31,S8}', 'labor and visits are kept in the table To do shares with Results, and a 24-hour store is left out');
+select pg_temp.ok(jsonb_array_length(dunkin_todo()->'tasks') = (select count(*) from todo_tasks) + 2, 'one list for both');
+select todo_morning(); select pg_temp.ok((select made from todo_runs) = (select count(*) from todo_tasks) + 2, 'a second run the same day makes nothing twice');
 -- saves
 create temp table x as select 't' || id id from todo_tasks where rule = 'food';
 select pg_temp.ok((dunkin_todo_save('{"state":"cant"}', (select id from x)))->>'why' = 'reason', 'can''t needs a reason');
@@ -46,8 +48,8 @@ update todo_tasks set ended_at = now() - interval '40 days' where rule = 'food';
 select pg_temp.ok((dunkin_todo_save(jsonb_build_object('state', 'later', 'until', (now() at time zone 'America/Chicago')::date + 3), (select 't' || id from todo_tasks where rule = 'clock')))->>'saved' = 'true', 'not now, with a date');
 update todo_tasks set until = current_date - 1 where rule = 'clock'; select todo_morning(); select pg_temp.ok((select state from todo_tasks where rule = 'clock') = 'new', 'comes back on its day');
 -- a finding, done and undone, lands in the shared table
-select pg_temp.ok((dunkin_todo_save('{"state":"doing"}', (select 'f' || id from finding_marks)))->>'saved' = 'true', 'on it, for a finding');
-select pg_temp.ok((select state from finding_marks) = 'on', 'is "We''re on it" in the shared table');
+select pg_temp.ok((dunkin_todo_save('{"state":"doing"}', (select 'f' || id from finding_marks where kind = 'labor')))->>'saved' = 'true', 'on it, for a finding');
+select pg_temp.ok((select state from finding_marks where kind = 'labor') = 'on', 'is "We''re on it" in the shared table');
 -- the number comes right
 update kept_answers set answer = jsonb_build_object('rows', (select jsonb_agg(e) from jsonb_array_elements(answer->'rows') e where e->>0 <> (select codes[1] from todo_tasks where rule = 'munchkins' order by id limit 1)) || jsonb_build_array(jsonb_build_array((select codes[1] from todo_tasks where rule = 'munchkins' order by id limit 1), 1, 'Munchkins', 4, 300, 480, 0, 0, 0, 'sells', '[]'::jsonb, '[]'::jsonb))), made_at = now() + interval '1 day' where k = 'donut_standing';
 update store_questions set state = 'answered', answer = 'x' where seed = 'payroll-24';

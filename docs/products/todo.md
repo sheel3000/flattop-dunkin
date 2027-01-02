@@ -4,7 +4,7 @@
 Chasing. When a store's food cost passes 28%, somebody has to notice it, call, and remember to check again. The same goes for a clock left running, a bill nobody settled, or an unhappy review. To do writes each of those down as one sentence, with a day, and keeps track of it.
 
 ## How it works
-1. **Every morning at about 8:25 it makes the list.** It goes through what came in overnight: food bought, labor, overtime, donut orders, National DCP bills, Google reviews, open questions. At most 3 to-dos for one store and 10 for one person, biggest first. The rest wait their turn.
+1. **Every morning at about 8:25 it makes the list.** It goes through what came in overnight: food bought, labor, overtime, visits, donut orders, National DCP bills, Google reviews, open questions. At most 3 to-dos for one store and 10 for one person, biggest first. The rest wait their turn.
 2. **You press Done, Not now or Can't.** Done is one tap. The other two are two taps: pick the day, or pick the reason. Undo is always there.
 3. **It checks the number itself.** When food cost comes back to 28%, the to-do ends and says "Fixed itself". Nobody gets credit for that. If you pressed Done and the number still says otherwise weeks later, it comes back and says so.
 
@@ -25,6 +25,7 @@ The first list has ten. What they point at:
 |---|---|---|
 | Ask payroll about the manager clock at two stores | $318,325 of pay on file in 12 months | The pay is on file. It is money back only if payroll really pays it |
 | Bring labor in line at one store | About $121,000 a year | Estimated. Not all of it if other stores' managers clock in there |
+| See why one store loses its weekday visits, 9 AM to 2 PM | About $125,000 of sales a year | Estimated. Sales, not profit, and not all of it can come back |
 | Ask National DCP about 6 old bills | $16,036, and $4,611 in old credits | As their site showed it on December 31 |
 | Bring food cost back to 28% at one store | About $11,400 a year | Worked out from what was bought, not used |
 | A pack of Munchkins less a day, at three stores | About $2,700 a year each | Estimated. Being tested until February |
@@ -35,7 +36,6 @@ None of this is saved yet. Results shows later what really moved.
 - It sends nothing. The morning message is built and you can read today's on screen, but it is off for everybody.
 - Store managers, the scheduler and the office aren't in the app. Until they are, everything comes to the owner, who can look at anyone's list and copy a to-do to send it himself.
 - It can't see a schedule made on a sheet, so it doesn't say one is missing.
-- Visits that fall off are not on the list until that count has been put right.
 
 ## What we need to know
 1. Who should get a store's to-dos: its manager, a district manager, or the office?

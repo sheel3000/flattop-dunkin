@@ -103,7 +103,7 @@ begin
   return jsonb_build_object('ok', true, 'to', p_to, 'rows', n, 'changes', c, 'ms', round(extract(epoch from clock_timestamp() - t) * 1000));
 end $$;
 
--- Yesterday, once nine stores in ten are in. Runs again the next quarter of an hour when they aren't
+-- Yesterday, once nine stores in ten are in. Asked again a little later when they aren't
 create or replace function public.store_hours_morning(p_force boolean default false) returns jsonb language plpgsql security definer set search_path to 'public' as $$
 declare v_now timestamp := now() at time zone 'America/Chicago'; v_day date := v_now::date - 1; v_in int; v_usual int;
 begin
