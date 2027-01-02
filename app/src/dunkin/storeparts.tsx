@@ -3,6 +3,7 @@
 import * as React from "react";
 import { BLUE, useWidth, wideOf } from "@/components/charts";
 import { change, useCard, type Say } from "@/components/hover";
+import { type Sort } from "@/components/kit";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
@@ -47,4 +48,10 @@ export function Opens({ icon, t, sub, v, vsub, tags, on, set, children }: { icon
       {v === null && !tags ? null : <span className="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:mt-0.5">{v === null ? null : v === undefined ? <i role="status" aria-label="Loading" className="inline-block h-5 w-24 animate-pulse rounded-md bg-fu-track" /> : <span className="text-[14px] leading-snug text-fu-body"><b className="mr-1 text-[19px] font-medium leading-tight tracking-[-0.02em] tabular-nums text-foreground">{v}</b> {vsub}</span>}{tags}</span>}
       <span className="mt-0.5 block text-[14px] leading-snug text-muted-foreground sm:hidden">{sub}</span></span>
     <Icon name="chevron-down" size={18} className={cn("-ml-1 shrink-0 text-fu-faint transition-transform", on && "rotate-180")} /></button>{on ? children : null}</div>;
+}
+
+/** Sorting for a table a page draws itself (months, mostly): the order the rows start in, and a heading that turns it. Nothing on file always goes last */
+export function useSorted<R, K extends string>(rows: R[], get: Record<K, (r: R) => number | string | null | undefined>, start: NoInfer<K>, d: 1 | -1 = -1): { rows: R[]; by: Sort<K>; on: (s: Sort<K>) => void } {
+  const [by, on] = React.useState<Sort<K>>({ k: start, d }), g = get[by.k];
+  return { by, on, rows: rows.slice().sort((a, b) => { const p = g(a), q = g(b); return p == null ? (q == null ? 0 : 1) : q == null ? -1 : (typeof p === "string" ? p.localeCompare(String(q)) : p - (q as number)) * by.d; }) };
 }
