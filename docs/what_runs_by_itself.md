@@ -29,6 +29,7 @@ at the Chicago clock itself, or does no harm the second time.
 | 8:05 and 8:10, again at 10:05 and 10:10 | `kept-donut-live-1`, `kept-donut-live-2` | The live donut test, January 4 to February 2: saves each rule's order for tomorrow and the day after. A second run adds only what is missing. `select donut_live_check();` says whether all is well | `kept-suggest` |
 | 8:20 | `kept-results` | Keeps each finding's number for the day and reads the findings somebody is on (Profit > Results) | Nothing |
 | 8:21 | `kept-goals` | Works out where each store's month is heading and the suggested goals (Profit > Goals) | Nothing |
+| 8:15 | `kept-use-why` | Works out "What we think is happening" on the bacon and the food and drink findings, and which bacon stores are less sure. Under 3 seconds | `insights_refresh` (7:40) |
 | 8:16 | `kept-offers-bring` | Works out Sales > Offers > What they bring. About 1 second | Oracle's offers and the forecast of 7:48 |
 | 8:17 | `kept-itemprofit` | Works out Profit > By menu item: the last 28 days on file, this month and last, who sells more, and the recipes against last month's bills. About 8 seconds | Items on file, recipes, bills |
 | 8:18 | `kept-addons` | Works out Sales > Items > Add-ons for the last 28 days on file. About half a second | Add-on totals on file (`20270102112000_night_addons.sql` brings them in each morning once it is applied) |
