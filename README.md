@@ -711,6 +711,16 @@ Every page under these three answers for the days in the top bar, next to the st
 - **Moved**: Menu items today is the second part of Today > Today so far. Its address (`#/items/menu`) is the same.
 - **Not in Find money**: nobody has tried either, and the add-on gap may be who comes. A question for the owner is on Find money > Questions (`offers-sit-out`).
 - Checks: `node app/test/addons.test.ts`, `node app/test/offersbring.test.ts`, and `app/test/ops.draw.ts` with `items/addons items/bring`.
+## Jan 2, 2027: what drives sales (branch `drivers`, database applied, not merged)
+
+- **Find money > What drives sales**, three parts: Prices and visits (`#/money/check`), Drive-thru speed (`#/money/speed`), Overnight (`#/money/overnight`). Page `pages/Drivers.tsx`, arithmetic `drivers.ts`, one read `dunkin_drivers(part)` from `kept_answers`. Worked out at 8:19 AM Central by the timer `kept-drivers` (about 10 seconds), by hand with `select public.keep_drivers();`.
+- **Crunchtime's daily count of checks changed in the week of February 23, 2026.** It was 4 to 5% under Oracle's count until then and is about 7% under since, more on free coffee and free donut days: it looks like checks that come to $0 are left out now. Against a year ago it makes visits about 3 points worse and the average check about 3 points better than they are. December 2026, same 99 stores: visits -3.9% on the daily count, -1.1% in Oracle, -1.3% by Crunchtime's own hours. This page uses Oracle's monthly count. **Every other page that holds visits or the average check against a year ago still uses the daily count** (`comp_periods`, `dunkin_years`, Streaks). From the last week of February 2027 both years are counted the new way.
+- **Prices and visits: can't tell.** Each 1% more on a store's check goes with 0.5% fewer visits, give or take 0.5. Losing small orders does the same with no price in it: orders 9% smaller than the rest going away would be enough. Menu prices are nearly equal inside a state and did not move at 46 stores from September 14 to December 31, 2026, so no store held its prices to compare with.
+- **Drive-thru speed: can't tell.** No timer feeds Oracle. Kitchen screen time reads as a service time at 2 of 87 stores, and it is longer on quiet days than on busy ones, so it times how late an order is cleared. Never call it speed.
+- **Overnight.** Midnight to 4 AM pays for one person at five of six stores and for two at one, after the same assumed 55 cents as the last-hour finding. The register shows about one person on, for one night only.
+- **Not added to the findings**: none of the three passes two tests with dollars behind it. Questions added: `drive-timer`, `menu-price-dates`, `check-count`, `night-work`.
+- **When the branch `hours` is merged**, `drivers_night_make` can take its open hours from `store_hours`. It reads them from sales by itself for now, with its own rule at the top of the function.
+- Checks: `node app/test/drivers.test.ts`, `app/test/drivers.draw.ts`.
 
 ## Locked until February 5, 2027
 
@@ -726,3 +736,16 @@ The live donut test watches these database functions: `donut_trim`, `donut_trim_
 - **The fewest people on**: one in every open hour. A manager can set another number, and one for overnight (10 PM to 5 AM) at a store open then: `least_on` and `least_night` in the roster's settings.
 - **The business day**: the register's day turns at midnight. Two 24-hour stores shut from about 4 PM on Christmas Eve to midnight after Christmas: the checks from midnight to 4 AM sit on the 24th, before closing, and none on the 25th. The clock keeps a shift whole on one day, it is not cut at midnight (a punch at the 24-hour stores is longer than elsewhere, 7.8 hours against 7.1, where a cut would make it shorter). Which day a night shift lands on can't be seen without punch times, which are not kept. Weekly totals are right either way.
 - Checks: `app/test/hours.test.ts`, `app/test/schedule2.test.ts`, `app/test/hours.draw.ts`, `app/test/schedule.draw.ts` (flow "hours").
+
+## Jan 2, 2027: profit by store (branch `profit`, database applied, not merged)
+
+- **Profit > By store**, three parts: Every store (`#/profit`), Over time (`#/profit/time?store=..`), Royalty, rent and taxes (`#/profit/numbers`). Page `pages/Profit.tsx`, arithmetic `profit.ts`, and a card on each store's page (`StoreProfit`).
+- **What is left** = net sales, less food and paper on the vendors' bills dated in those days (`ct_food_day`), less labor (`ct_labor_used`). It is called "Left after food and labor", and "Left after known fees" once the rest of the vendor bills and the owner's own numbers are off. Never call it profit: `profit.draw.ts` fails on it.
+- **Who counts**: nearly every day has sales and labor, and bills are on file (`whole`, the same days-missed rule as Labor and Food cost). The others are named under the table. A comparison is always the same stores.
+- **Four weeks at the least.** A day, a week or a month just begun shows the last full month and says so, since food is bought by the truck.
+- **Look at these stores first**: each store against the ten nearest in sales in its state (Indiana and Michigan together), three months against three months, 24-hour stores left out (`store_hours`). Listed only when 2 points or more off now and in the three months before. Gaps last: one quarter's against the next correlate at 0.81 over 92 stores. Where labor is the reason it is the same money as the labor finding, so it is **not** on Find money.
+- **Slipping** (three falls in a row) comes with what luck alone gives, 1 store in 24. In December it was no more than that.
+- **The owner's numbers**: `profit_numbers` (empty) and `profit_number_changes` (every change, who and when), written only by `dunkin_profit_number_save`, owners only, all or nothing, refused when somebody else saved first. Typing saves, with Undo; rents can be pasted from a spreadsheet. Nobody's usual rates are filled in. One number is used for every month.
+- **Not in it**: delivery app fees join by themselves once a payout file is added (`delivery_statements`, by the day paid). Card fees, utilities, insurance and repairs are nowhere on file. Whether labor holds payroll taxes is a question for payroll (`profit-labor`), rent is `profit-rent`, royalty was there already.
+- **Reads**: `dunkin_profit` (one stretch, before, a year ago) about 0.05 s, `dunkin_profit_months` 0.2 to 0.3 s, both live, no timer. Keep row-by-row joins off in them: one store took 3.5 s with them on.
+- Checks: `node app/test/profit.test.ts`, `app/test/profit.draw.ts`. In the app once: `<Toaster />` in `App.tsx`, for every page that says "saved".
