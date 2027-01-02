@@ -2,7 +2,7 @@
 // No imports that run, so app/test/goals.test.ts can read this file as it is.
 
 export type What = "sales" | "visits" | "labor" | "food";
-export type Why = { g?: number; r?: number; gv?: number; rv?: number; un?: number; uv?: number; l?: number; o?: number; n?: number };
+export type Why = { g?: number; r?: number; un?: number; uv?: number; l?: number; o?: number; n?: number };
 /** In the order goals_make() lists: see the note above it */
 export type Raw = [string, number, number, number, number, number, number, number, number, number, number | null, number | null, number | null, number | null, number | null, number | null, number | null, number | null, number | null, number | null, number | null, number | null, Why | null];
 /** [store, what, goal, taken as suggested, who, when] */
@@ -45,9 +45,11 @@ export function because(r: Raw, w: What, food = 28): string {
     if (r[21] == null || y.l == null) return "Too few weeks of labor on file to suggest one.";
     return y.o != null && y.o > 0 ? "Heading for " + y.l.toFixed(1) + "%. It runs " + usd(y.o) + " a day over stores with the same visits, and this closes half of that." : "Heading for " + y.l.toFixed(1) + "%, no more than stores with the same visits. This holds it.";
   }
-  const f = w === "sales" ? r[1] : r[2], g = w === "sales" ? y.g : y.gv, top = w === "sales" ? y.r : y.rv, up = w === "sales" ? y.un : y.uv, F = "The forecast is " + write(w, f);
-  if (g == null || top == null) return F + ". Too new for a year ago, so this asks for 1% more.";
-  return F + ", " + pc(g) + " on a year ago. " + (up! > 1 ? "The top third of " + (y.n || 12) + " similar stores is heading for " + pc(top) + ", so this asks for " + up!.toFixed(1) + "% more." : "That is already about where the top third of " + (y.n || 12) + " similar stores is heading, so this asks for 1% more.");
+  const up = w === "sales" ? y.un : y.uv, more = "asks for " + (up ?? 1).toFixed(1).replace(".0", "") + "% more";
+  if (w === "visits") return "The forecast is " + write(w, r[2]) + ". This " + more + ", the same step up as sales.";
+  const F = "The forecast is " + write(w, r[1]);
+  if (y.g == null || y.r == null) return F + ". Too new for a year ago, so this " + more + ".";
+  return F + ", " + pc(y.g) + " on a year ago. " + (up! > 1 ? "The top third of " + (y.n || 12) + " similar stores is heading for " + pc(y.r) + ", so this " + more + "." : "That is already about where the top third of " + (y.n || 12) + " similar stores is heading, so this " + more + ".");
 }
 /** store > what > what was set */
 export const setOf = (d: GAns): Record<string, Partial<Record<What, Set>>> => { const o: Record<string, Partial<Record<What, Set>>> = {}; for (const s of d.goals) (o[s[0]] ||= {})[s[1]] = s; return o; };

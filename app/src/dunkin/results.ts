@@ -71,7 +71,11 @@ export function found(rows: { tag: "cost" | "sales" | "ask"; usd: number | null 
 /** The findings that can be read after four weeks, which makes them the ones to start with */
 export const QUICK = ["labor", "hour", "orders", "prices", "fees"];
 export const startWith = (rows: OpenRow[], n = 4): OpenRow[] => { const out: OpenRow[] = []; for (const k of QUICK) { const r = rows.filter((x) => x[0] === k && x[2] != null).sort((a, b) => b[2]! - a[2]!)[0]; if (r) out.push(r); } return out.slice(0, n); };
+/** What somebody can change comes first; what only happened to a store comes last */
+export const byUse = (kinds: string[]): string[] => { const L = [...QUICK, "use", "bacon", "visits", "cash", "munchkins", "broke", "opened"], n = (k: string) => { const i = L.indexOf(k); return i < 0 ? 50 : i; }; return kinds.slice().sort((a, b) => n(a) - n(b)); };
 export const WAIT: Record<string, string> = { bacon: "about 12 weeks, once Crunchtime's book is in", use: "about 12 weeks, once Crunchtime's book is in", munchkins: "12 weeks", prices: "2 weeks", fees: "the next two bills" };
 export const waitFor = (kind: string) => WAIT[kind] || "4 weeks";
+/** The same, in days */
+export const DAYS_TO = (kind: string) => (["bacon", "use", "munchkins"].includes(kind) ? 84 : kind === "prices" || kind === "fees" ? 14 : 28);
 /** What the save answered, in words. Nothing when it worked */
 export const FAIL: Record<string, string> = { date: "Pick a day from the last 180 days, not in the future. Fixed can't be before the day it was started.", note: "That note is too long. 400 letters at most.", finding: "One of those stores isn't on that finding any more. Close this and open it again.", already: "One of those stores is already marked for this finding.", changed: "Someone else just changed this. Close it and open it again to see theirs.", gone: "That mark isn't on file.", state: "Pick one: we're on it, or fixed.", shape: "It didn't save. Check what you picked." };

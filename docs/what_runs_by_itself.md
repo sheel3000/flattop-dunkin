@@ -25,6 +25,8 @@ at the Chicago clock itself, or does no harm the second time.
 | 7:52 | `kept-suggest` | The old forecast's suggestions for the next six days, kept as a rival in the live donut test. It no longer scores anything by itself. It orders and sends nothing | The register days from 7:45 |
 | 7:57 | `kept-standing` | Donuts > Orders > Suggested: what to change on each store's standing order. About 30 seconds. It orders and sends nothing | The register days from 7:45 |
 | 8:05 and 8:10, again at 10:05 and 10:10 | `kept-donut-live-1`, `kept-donut-live-2` | The live donut test, January 4 to February 2: saves each rule's order for tomorrow and the day after. A second run adds only what is missing. `select donut_live_check();` says whether all is well | `kept-suggest` |
+| 8:20 | `kept-results` | Keeps each finding's number for the day and reads the findings somebody is on (Profit > Results) | Nothing |
+| 8:21 | `kept-goals` | Works out where each store's month is heading and the suggested goals (Profit > Goals) | Nothing |
 | 8:16 | `kept-offers-bring` | Works out Sales > Offers > What they bring. About 1 second | Oracle's offers and the forecast of 7:48 |
 | 8:18 | `kept-addons` | Works out Sales > Items > Add-ons for the last 28 days on file. About half a second | Add-on totals on file (`20270102112000_night_addons.sql` brings them in each morning once it is applied) |
 | Mondays 8:10 (9:10 in summer) | `weather-effects` | Works out again what weather and holidays moved with. About 8 seconds | Nothing |
@@ -84,7 +86,7 @@ select cron.alter_job((select jobid from cron.job where jobname = 'ct-night-six'
 
 - Crunchtime: `ct-night-six` and `ct-night-seven`. Calls already waiting are still worked off by the tick. To stop those as well, mark the run as
   stopped, and the next tick ends it: `update public.ct_night_runs set stopped = 'by hand' where finished_at is null;`
-- Oracle: `orc-night-tick` and `orc-night-plan`. Reviews: `reviews-read`. Kept answers: `kept-answers`, `kept-donuts`, `kept-moneyback`, `kept-streaks`, `kept-suggest`, `kept-standing`, `kept-donut-live-1`, `kept-donut-live-2`.
+- Oracle: `orc-night-tick` and `orc-night-plan`. Reviews: `reviews-read`. Kept answers: `kept-answers`, `kept-donuts`, `kept-moneyback`, `kept-streaks`, `kept-suggest`, `kept-standing`, `kept-donut-live-1`, `kept-donut-live-2`, `kept-results`, `kept-goals`.
 
 A morning that was missed: `select public.ct_nightly('six', true);` any time before midnight reads yesterday; give the day to read an earlier one
 (`select public.ct_nightly('six', true, date '2027-01-02');`). Then `select public.insights_refresh();`, `select public.keep_sellthrough();`,
