@@ -6,6 +6,7 @@ import { H, R, S, boot, signOut, useS } from "@/dunkin/core";
 import { placeOf, type At } from "@/dunkin/nav";
 import { PlaceCtx, type Here } from "@/components/places";
 import { Shell } from "@/dunkin/Shell";
+import { Toaster } from "@/components/ui/toaster-clean";
 import { SignIn, Splash } from "@/dunkin/SignIn";
 import { Settings } from "@/dunkin/pages/Settings";
 import { Emails } from "@/dunkin/pages/Emails";
@@ -28,9 +29,9 @@ import { ItemProfit } from "@/dunkin/pages/ItemProfit";
 import { Prices } from "@/dunkin/pages/Prices";
 import { Delivery } from "@/dunkin/pages/Delivery";
 import { qualitySlot } from "@/dunkin/pages/Quality";
+import { Profit } from "@/dunkin/pages/Profit";
 import { Reviews } from "@/dunkin/pages/Reviews";
 import { FoodReviews } from "@/dunkin/reviews/parts";
-import { Toaster } from "@/components/ui/toaster-clean";
 import { Goals } from "@/dunkin/pages/Goals";
 import { Results } from "@/dunkin/pages/Results";
 
@@ -48,6 +49,7 @@ P.delivery = Delivery;
 P.home = () => (S.sub === "food" ? <Food /> : <Home />);
 /** What drives sales sits in Find money, on a page of its own */
 P.money = () => (DRIVES.includes(S.sub) ? <Drivers /> : <Money />);
+P.profit = Profit;
 P.store = Store;
 P.goals = Goals;
 P.results = Results;
