@@ -1,4 +1,4 @@
-// National DCP: what was invoiced, what came back as credits, what is still open (read every morning), and the price list (read on request).
+// National DCP: what was invoiced, what came back as credits, what is still open (read every Monday), and the price list (read on request).
 import * as React from "react";
 import { Columns } from "@/components/charts";
 import { Card, Chip, Info, Insight, Page, SubTabs, Tag } from "@/components/kit";
@@ -11,7 +11,7 @@ import { StoreBought } from "@/dunkin/pages/DcpSpend";
 import { Fixed, Held, PeriodTags, barL, barL2, barName, byOf, heldWhy, openBar, pctOf, prevName, scopedOf } from "@/dunkin/between";
 
 type Dcp = { from: string | null; to: string | null; stores: number | null; stores_all: number | null; read_at: string | null; last30?: { invoiced: number; credits: number; debits: number; invoices: number; credit_count: number }; open?: { count: number; amount: number; past_due: number | null; past_due_count: number | null }; types?: { type: string; kind: string; count: number; amount: number }[]; weeks?: { week: string; invoiced: number; credits: number }[]; by_store?: { code: string; name: string; city: string | null; state: string | null; invoiced: number; credits: number; credit_count: number; open: number | null; past_due: number | null }[]; open_list?: { store: string; city: string | null; invoice: string; type: string; kind: string; date: string | null; due: string | null; amount: number; late?: boolean }[] };
-export type DcpStatus = { allowed?: boolean; switched_on?: boolean; late?: boolean; read_at?: string | null; newest?: string | null; last?: { day: string; how: string; started_at: string | null; finished_at: string | null; state: string; why: string | null; stores: number | null; stores_in: number | null; new: number | null; missed: string[] } | null };
+export type DcpStatus = { allowed?: boolean; switched_on?: boolean; old?: boolean; late?: boolean; read_at?: string | null; newest?: string | null; last?: { day: string; how: string; started_at: string | null; finished_at: string | null; state: string; why: string | null; stores: number | null; stores_in: number | null; new: number | null; missed: string[] } | null };
 type Catalog = { items: number | null; read_at: string | null; categories?: { category: string; items: number }[]; list?: { item: string; category: string | null; description: string | null; price: number | null }[] };
 const TABS = [{ k: "", l: "Invoices" }, { k: "open", l: "Still open" }, { k: "bought", l: "What a store bought" }, { k: "prices", l: "Price list" }];
 export const readAt = (t?: string | null) => (t ? new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
@@ -37,10 +37,10 @@ function Invoices() {
       </div></>}
   </>;
 }
-/** One line when the morning read of the bills didn't work, so old numbers aren't taken for today's */
+/** One line once the bills are more than a week old, so old numbers aren't taken for this week's */
 function DcpTrouble() {
-  const s = useAsk<DcpStatus>("dunkin_dcp_status", {}).d, l = s?.last; if (!s || s.allowed === false || !(s.late || l?.state === "stopped")) return null;
-  return <p className="mb-4 text-[14px] leading-snug text-fu-negative-text [overflow-wrap:anywhere]">{s.late ? "This morning's read hasn't started. These are the bills as last read." : "Today's bills aren't in. " + (l?.why || "The read stopped") + ". These are the bills as last read."}</p>;
+  const s = useAsk<DcpStatus>("dunkin_dcp_status", {}).d; if (!s || s.allowed === false || !s.old) return null;
+  return <p className="mb-4 text-[14px] leading-snug text-fu-negative-text [overflow-wrap:anywhere]">These bills are more than a week old. {s.last?.state === "stopped" ? (s.last.why || "The last read stopped") + "." : "The Monday read didn't come in."}</p>;
 }
 function Open({ d }: { d: Dcp }) {
   const [all, setAll] = React.useState(false), today = (d.read_at || new Date().toISOString()).slice(0, 10), o = d.open, list = (d.open_list || []).slice().sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))), shown = all ? list : list.slice(0, 20), day = (x: string | null) => (x ? md(x) + (x.slice(0, 4) !== today.slice(0, 4) ? ", " + x.slice(0, 4) : "") : "no date");
@@ -66,5 +66,5 @@ function Prices() {
 }
 export function Dcp() {
   useS(); const sub = TABS.some((t) => t.k === S.sub) ? S.sub : "", { d, err, again } = useAsk<Dcp>("dunkin_more", sub === "open" ? { p_what: "dcp" } : null), head = "Everything the stores order except donuts";
-  return <Page title="National DCP" sub={head} info={["Bills and credits are read from National DCP's site every morning. The price list is read on request.", sub !== "open" || S.scope.type === "all" ? "" : "All stores together: this isn't split by state."]} tags={sub !== "open" || S.scope.type === "all" ? null : <Tags><Tag icon="store">All stores together</Tag></Tags>} tabs={<SubTabs page="dcp" tabs={TABS} cur={sub} />}>{sub === "prices" ? <Prices /> : sub === "bought" ? <StoreBought /> : sub !== "open" ? <Invoices /> : !d ? <Pending err={err} again={again} /> : !d.stores ? <Card><None icon="clock" t="No stores have been read from National DCP yet" s="Reload this page in a few minutes." /></Card> : <Open d={d} />}</Page>;
+  return <Page title="National DCP" sub={head} info={["Bills and credits are read from National DCP's site every Monday. The price list is read on request.", sub !== "open" || S.scope.type === "all" ? "" : "All stores together: this isn't split by state."]} tags={sub !== "open" || S.scope.type === "all" ? null : <Tags><Tag icon="store">All stores together</Tag></Tags>} tabs={<SubTabs page="dcp" tabs={TABS} cur={sub} />}>{sub === "prices" ? <Prices /> : sub === "bought" ? <StoreBought /> : sub !== "open" ? <Invoices /> : !d ? <Pending err={err} again={again} /> : !d.stores ? <Card><None icon="clock" t="No stores have been read from National DCP yet" s="Reload this page in a few minutes." /></Card> : <Open d={d} />}</Page>;
 }
