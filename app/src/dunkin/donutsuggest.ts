@@ -15,7 +15,7 @@ export type Test = { from: string; to: string; days: number; clean: boolean; his
 export type Kind = [string, number, number, number, number, number, number, number, number];
 export type Score = { from: string | null; to: string | null; rows: { day: string; g: Grp; stores: number; out: number; ours: number | null; theirs: number | null; sold: number | null; cost_ours: number | null; cost_theirs: number | null; short: number }[] };
 export type Day = { day: string; name: string | null };
-export type Sug = { allowed: boolean; day: string | null; today: string; times: number; holiday: string | null; days: Day[] | null; made_at: string | null; known_to: string | null; orders_to: string | null; rows: SRow[]; kinds?: Kind[]; names: Record<string, string>; set: Record<string, number>; test: Test | null; score: Score; question: { id: number; state: string; answer: string | null } | null };
+export type Sug = { allowed: boolean; day: string | null; today: string; times: number; holiday: string | null; days: Day[] | null; made_at: string | null; known_to: string | null; orders_to: string | null; rows: SRow[]; kinds?: Kind[]; names: Record<string, string>; set: Record<string, number>; test: Test | null; /** no savings on the page while the test is done again */ retest?: boolean; score: Score; question: { id: number; state: string; answer: string | null } | null };
 export type Line = { code: string; product: string; category: string; pack: number; price: number | null; standing: number; now: number; suggested: number; picked?: number | null; share: "picked" | "counted" | "today"; /** its last day, when it is over by then */ over?: string; /** it starts by then and wasn't there last time */ new?: boolean; /** pieces it is likely to sell. Donuts only, with the four after it */ want?: number; left?: number; short?: number; left_now?: number; short_now?: number };
 /** day, came, sold, left, counted by a person, may have sold out */
 export type LeftDay = [string, number, number, number, boolean, boolean];
@@ -79,7 +79,7 @@ export function sheetText(o: One, name: string, day: string): string {
 }
 /** What is missing, what we do meanwhile, and who can close it */
 export const GAPS: { gap: string; now: string; who: string }[] = [
-  { gap: "What running short costs", now: "We count $1.60, the donut alone, and show two and three times that", who: "Bud" },
+  { gap: "What running short costs", now: "We count $1.60, its price. The donut wasn't paid for, so the loss is less: being retested", who: "Bud" },
   { gap: "Cut-off time and days ahead", now: "We work out one to six days ahead. One or two days ahead tests the same", who: "Tarek" },
   { gap: "What is left at close", now: "Delivered minus rung up, the most it could be. No order drops more than a fifth", who: "Store managers, by counting" },
   { gap: "Which flavor sold", now: "Flavors picked at the register: about one donut in three, and five kinds not at all", who: "Counts at open and close" },

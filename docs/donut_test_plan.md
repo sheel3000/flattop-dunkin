@@ -1,0 +1,161 @@
+# Donut orders: the plan for the real test
+
+Written January 1, 2027, 7:30 PM Eastern, **before anyone looked at a single result on the exam days**. It only tests. Nothing places, changes or sends an order.
+
+## What was wrong with the first test
+
+All of these are ours. Each one made the suggestion look better, or may have.
+
+1. **A donut that ran out was counted at $1.60.** It was never paid for. What is lost is its price less its cost: $1.55 less 34 cents, about **$1.20**.
+2. **The order as it came was charged for flavors running out, on top of what it really sold.** What it sold is on the register. It was charged about 16 donuts a store and day that nobody saw missing.
+3. **The kinds on the sheet were taken from the day being scored.** The morning before doesn't know that delivery yet.
+4. **The spare was worked out a little differently** in the flavor test than in the live job.
+5. **The flavors wanted and the flavors suggested came from the same kind of data** (picks at the register). If picks lean one way, both lean the same way and the test can't see it.
+6. **Settings for the day's total were picked while looking at the scored days.**
+7. Nine days were scored. All stores share the same days, so that is a small sample however many stores there are.
+
+No savings figure from before this plan may be used.
+
+## The questions, in order
+
+1. **Main: totals.** Donuts (with fancies), and Munchkins, a store and day. Would this order have made more money than the order as it came? What came, what it cost and what was rung up are all on file.
+2. **Second, on its own, always called an estimate: flavors.** At the same total, is our split of flavors better than the store's? It never goes into the headline.
+
+Nobody counts what is thrown out, anywhere. **Delivered minus rung up is never called waste**: it also holds donuts given away, eaten, moved, or sold and not rung up.
+
+## The days
+
+| Days | Used for |
+|---|---|
+| September 14 to 20, October 25 to November 14 | Warm-up. The rule learns from them. Never scored |
+| **November 15 to December 2** | **The exam.** Never seen |
+| November 25, 26, 27 and 28 (Thanksgiving) | Inside the exam, reported apart, not in the headline |
+| December 3 to 31 | **Already looked at.** Reported apart, never mixed in |
+
+That leaves **14 exam days**. It is a small sample. They come before the days the settings were picked on, not after: the rule never saw them, but it was built by people who know what December looked like.
+
+## What is left out, decided now
+
+- Store-days with no kitchen delivery, or no register items, on file.
+- Store-days where the rule has under 5 days to learn from, or no earlier same weekday. It gives no order there.
+- For every comparison the same store-days are used for all orders compared.
+- **Nothing else.** Days that may have sold out (95% or more rung up) stay in the headline. The result without them is shown beside it.
+- Each group's count of store-days left out, and why, is part of the result.
+
+## The rules being tested, frozen
+
+Code: branch `suggest2` at commit `4c8a5df`. Fingerprints (md5) of the functions in the database: `donut_expect` 7f1dbd2b, `donut_order_rows` 3196b1ec, `donut_kinds` 1b137832, `donut_mix` c9529e54, `donut_split` 67fb01f9, `donut_short` fc8ca557, `donut_special` cfe3ad1a. If one differs on the day, the exam doesn't run.
+
+Settings: half_life 28, own_weekday 5, own_spread 10, own_orders 0.5, season 1, own_order 0.5 (past days only), own_order_ahead 0, visits_forecast 1, sold_out 0.95, sold_out_often 0.15, days_needed 5, round_up 0.85, step_down 0.2, counts_needed 10, lean 240, kind_swing 0.165, take_another 0.25, plain_needed 10, plain_better 0.2.
+
+| Name | What it is |
+|---|---|
+| **Money rule (the one that counts)** | The rule above with one guess taken out: what one short costs is the store's own net price less its own cost, from October 25 to November 14. Nothing else differs |
+| Page rule | The same as it stands on the page: $1.60 a donut, 44 cents a Munchkin |
+| Munchkins, 30% | The money rule with Munchkins allowed to drop 30% instead of 20%. For the owner's question only. It can't rescue the main result |
+
+One day ahead. Donuts go through `donut_kinds` and Munchkins through `donut_split`, as in the live job, with the store's latest normal same weekday as the sheet.
+
+**What a morning may use**: for an order for day D, the register, kitchen deliveries and flavors through D minus 2, and the visits forecast made on the morning of D minus 1. Its own past misses through D minus 2. Nothing from D or D minus 1.
+
+## The rivals
+
+1. **As it came.** What the kitchen delivered.
+2. **Same weekday last week**, as it came (the week before that if last week's was a holiday).
+3. **The middle of the last 8 same weekdays sold, plus 20%**, in packs, at least one pack of each kind.
+4. **The same cut everywhere**: the store's usual order less the share our rule takes off over the whole exam, the same for every store and day, not even rounded to packs. It is told that share after the fact, which favors it. **If we don't beat this one, the money comes from ordering less, not from knowing the day.**
+5. The usual order, unchanged (for reading only).
+
+## How it is scored
+
+For a store and day: **dollars rung up less dollars paid to the kitchen**, against the order as it came.
+
+- Cost: what the kitchen charged that store that day, a piece. Delivery fees are left out (about 11.6% on top, mostly per delivery, so a smaller order doesn't save them).
+- Price: that store's net dollars a piece over the exam days, after free donut offers.
+- An order smaller than what sold loses the difference at the full net price.
+- An order bigger than what came earns nothing extra, even on a day that may have sold out: what more would have sold can't be seen. That counts against us.
+- Where more was rung up than came, only what came is counted as sold.
+- "Left" is delivered minus rung up, and is called that.
+
+Shown for each rule: order, left, short, share of days short, dollars paid, dollars rung up, and the difference a store and day.
+
+## Measured, worked out, or assumed
+
+| Input | |
+|---|---|
+| Delivered pieces, kitchen's price | **Measured** (Supplyit) |
+| Rung up, dollars, free offers | **Measured** (Crunchtime item lines) |
+| Pieces in a button ("25 Munchkins") | **Worked out** from the button's name |
+| Net price and cost a store | **Worked out** from the two above |
+| Visits expected | **Worked out** by the forecast page. Another helper picked its settings on 2026, so it may have seen these days' visits (never their donuts). The exam is also run with it off |
+| What people wanted on a day that sold out | **Not known.** Shown with and without those days |
+| Someone who finds no donut buys nothing else either | **Assumed**, so a range: 0, or the rest of an average check |
+| Someone who finds their flavor gone takes another | **Assumed**, so a range: none, half, all |
+| What people wanted by flavor | **Estimated** from picks, about one donut in three |
+| What a kind of donut that started in those weeks was planned at | From Supplyit's template as read on January 1 |
+| Orders known to the day before yesterday | **Better than real life**: Supplyit is still read by hand |
+
+## The headline
+
+The money rule against the order as it came, totals, donuts and Munchkins each on their own: **dollars a store and day, with the low and high end of a 95% range, and the number of stores better and worse.** It holds nothing assumed. The low end is said first. No yearly figure unless it passes.
+
+**Named risks, right under it, never folded in:**
+
+- *The drink goes too.* Each missing donut that would have been sold on its own (half of them are) takes the rest of an average check with it: $8.37 less the donut, of which 70% is kept after food (the 70% is assumed).
+- *Flavors run out sooner with a smaller order.* Extra donuts lost by flavor, from the second question, if nobody, half or everybody takes another.
+
+## How sure
+
+Stores and days are drawn again at random, both at once, 4,000 times (seed 20270101), and the middle 95% is the range. Days count because one snow day hits every store. With 14 days a range is rough, and it says so.
+
+## What counts as what, for donuts and for Munchkins each
+
+**Pass**: all four hold.
+1. The low end of the range is above zero.
+2. It beats the same cut everywhere.
+3. It is better at more than half the stores.
+4. It is still above zero on average if the drink goes too.
+
+**Fail**: any one holds.
+1. On average it makes less than the order as it came.
+2. It makes less than the same weekday last week, or than the middle of the last 8 plus 20%.
+3. It is worse at half the stores or more.
+4. A leak test below fails.
+
+**Anything else: not shown.** "Not shown" goes on the page as "We can't say yet", with no dollars.
+
+If it beats the order as it came but not the same cut everywhere, we say: order less, and the forecast adds nothing we can show.
+
+## Flavors, the second question
+
+- Every pick in the register is put in half A or half B at random (seed 20270101). The rule learns from A only. B is the judge only. No pick is on both sides, on any day.
+- Three splits at the same total: ours, the store's own, and the same number of packs of each. Measure: pieces a store and day that would be missing, each day's flavors drawn 200 times around the store's half B share over the exam days, added up to what really sold.
+- Shown if nobody, half, or everybody takes another flavor.
+- **What this can't fix**: halves of the same picks still share the same lean. Boxes are half of all donuts and carry few picks. If boxes are filled differently, both halves are wrong together. Only a count can tell.
+- It also shows how the exam's total for the money rule would do if flavors count.
+
+## Leak tests
+
+Run first on December (already looked at), then again with the exam.
+
+1. **Hide the future.** Delete everything after the morning in question from a copy of the data and work the order out again. It must come out the same to the piece.
+2. **Shuffle the days.** Give each store-day the rule's order of another day of that store. What the rule gains over the same cut everywhere must go to about zero or below. (The gain from simply ordering less stays: that is not knowledge of the day.)
+3. **Tell it the answer.** Give it what really sold. It must look far too good. If it doesn't, the score is broken.
+4. **The order as it came against itself.** Zero, and a range of zero to zero.
+
+## One look
+
+The exam is run once, by one command, from a commit that is pushed before it. Its raw output is kept as it comes. If the code crashes before printing a result, it may be fixed and run again, and the log says so. If a mistake is found after the result is seen, both results are shown.
+
+Before it runs: all days October 25 to December 2 are in (the item helper says so), and an independent checker has read this plan.
+
+The morning job may work out orders for these days by itself, because the rule learns from its own past misses. Nobody reads them, and the page shows none of it.
+
+## Log
+
+| When (Eastern) | What |
+|---|---|
+| Jan 1, before 7:30 PM | **Versions tried, all on December 2026 and September 14 to 20.** Totals: at least 11 ways to forecast (`docs/donut_suggestions.md`), look-alike stores, capping big days, the store's own changes, last year's orders, visits from the forecast page. Flavors: equal packs, today's split, 4 weeks of picks, picks leaning on all stores (strengths up to several hundred), several ways to fill packs. Guard for Munchkins: 20, 30, 40% and none. Costs of running short: 1, 2 and 3 times $1.60. Settings for flavors were picked on December 9 to 17; for totals on December 12 to 30 |
+| Jan 1, before 7:30 PM | First card said $8.93 a store and day; with flavors counted 14 cents. Second version: $7.62. **Both withdrawn** |
+| Jan 1, 7:25 PM | The page says "Being retested" and shows no savings |
+| Jan 1, 7:30 PM | This plan. The load had reached the newest exam days; I have not looked at any result on them. Looked at so far: how many store-days were loaded, and which days have a holiday's name |

@@ -2,6 +2,8 @@
 
 Written Jan 1, 2027. **It only shows. Nothing places, changes or sends an order.** The order as a whole: `docs/donut_suggestions.md`.
 
+**Being tested again (`docs/donut_test_plan.md`). Every dollar on this page is withdrawn**: a donut that ran out was counted at $1.60 though it was never paid for (about $1.20 is lost), and the order as it came was charged for flavors running out on top of what it really sold. The tables stay here as a record.
+
 ## Why
 
 A store can have 130 donuts left and be out of sprinkles since ten. The first test looked at the day's total only, so it never saw that. Counted by flavor, the first version saved 14 cents a store and day, not the $8.93 its card said. It is replaced.
