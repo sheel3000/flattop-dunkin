@@ -285,15 +285,13 @@ select public.ct_history_status();                                              
 select public.ct_history_hold('items 2026-10-25 to 2026-12-23');                     -- stops it by hand
 ```
 
-**To go on with the load that is waiting** (stopped Jan 1, 2027, 4:27 PM Central, by one refusal after 1,371 good answers). Not before about 8:30 AM on
-Jan 2, and only if that morning's read went well:
+`ct_history_go` says no after the third "Not accepting requests" of a day, or after one 429 or other error that day (`20270102140000_history_go_on.sql`).
+A load also ends by itself when the database reaches 2,500 MB, and at the first add-on or donut-hour write that fails.
 
-```sql
-select public.ct_history_go('items 2026-10-25 to 2026-12-23');   -- starts it
-select public.ct_history_status();                               -- how far it is: "got" store-days of 2,115, "next" the day it is on, "waits" why it is waiting
-```
-
-Left: 1,830 store-days, Dec 3 (37 stores) and then every day back to Oct 25, near 9,000 requests, about 4 hours without a refusal. Newest day first.
+How far it is: "got" store-days, "next" the day it is on, "waits" why it is waiting. Days read before donut hours were kept are asked once more with
+`select public.ct_history_plan_hours('2026-12-07', '2026-12-20');`, which makes the load `donut hours 2026-12-07 to 2026-12-20`; then `ct_history_go`. Stores whose items are on
+file are asked with `only: "hours"`, so the item lines are not written a second time (`20270102141000_history_hours_light.sql`).
+After a run of days, `select public.keep_items();` (12 days a call, until `left` is 0) brings the kept answers up to date.
 
 Pace, measured: 7 store-days (35 requests) a call of 45 seconds, about 460 store-days an hour. Calls out of the database go in batches: a slow call to another
 function (`site-look`, up to 100 seconds) holds back the ones queued after it. That is not Crunchtime being slow. The same holds at 6:00 with Oracle's
@@ -311,8 +309,21 @@ check or one person.
 
 - One row a store, day, hour and way of ordering: checks with a drink, food, a donut, both; pieces; checks with one, two, three or more pieces; drinks by
   cup; amounts. About 55 rows a store a day.
-- A check comes as its own group with its items, linked by `checkNumber`. `revenueCenter` on the item says how it was ordered: a code (1, 3, 9, 10, 17, 18,
-  20, 21 seen so far). The names are not in this feed. Set them only after comparing a whole month with Oracle's order types by store.
+- A check comes as its own group with its items, linked by `checkNumber`. `revenueCenter` on the item says how it was ordered, as a code.
+  The codes are Oracle's order types: each store's November 2026 amount by code against Oracle's net by order type for the same month.
+
+  | `way` | Order type | Stores compared | Middle store is off by |
+  |---|---|---|---|
+  | 3 | Drive Thru | 42 | 0.03% |
+  | 10 | Mobile DT | 41 | 0.00% |
+  | 1 | Eat In | 46 | 0.08% |
+  | 9 | Mobile Walk In | 46 | 0.00% |
+  | 17, 18 | Kiosk Eat In, Kiosk Carry Out | 40, 40 | 0.00% |
+  | 21, 20, 19 | DoorDash, Uber Eats, Grubhub | 43, 46, 37 | 0.00% |
+  | 15 | Mobile Guest | 34 | 1.67% |
+  | 7, 6 | Online Order, Mobile Order | 6, 5 | 0.00% |
+
+  Any other code: not named yet. Show it as "other", don't guess.
 - What is a drink, food or a donut goes by the name on the register (`kindOf`). New names fall to `other`.
 - Proof on one busy store-day: the same checks as the hours read in every hour, and amounts that add up to net sales to the cent.
 - **Donuts by hour.** The same call also fills `ct_donut_hours` (`20270102113000_donut_hours.sql`): every donut, fancy and Munchkin line of the register by
@@ -321,6 +332,14 @@ check or one person.
 - **Off in the morning read.** `20270102112000_night_addons.sql` turns it on. It is written and tried in a rolled-back transaction, NOT applied.
 - Two sample weeks for every open store would be about 5,800 requests, near 3 hours, one call at a time. Days whose items are already on file have to be
   asked again for this, because single checks are never kept.
+
+## Known gaps in the items on file (checked Jan 1, 2027)
+
+- Nov 3, 2026, stores 346262, 352059, 352513 and 359605: the item lines come to 1.4% to 1.9% less than net sales. The cause is not known; the pieces may be
+  a little short. At the other donut-kitchen stores every store-day from Oct 25 to Dec 6 agrees with net sales within 1%.
+- Nov 26, 2026, store 345176: closed for Thanksgiving, so nothing is there. Not the same as zero sold.
+- Nov 4, 2026, store 363934 (no donut kitchen): noted as read by an early test, but its items were not kept.
+- A note in `ct_history_log` is not proof that item lines are on file. Count the stores in `ct_items_day` as well.
 
 ## Stop rules
 
