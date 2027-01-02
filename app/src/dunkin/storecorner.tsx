@@ -5,12 +5,10 @@ import { BLUE, useWidth, wideOf } from "@/components/charts";
 import { change, useCard, type Say } from "@/components/hover";
 import { H, chg, money, set } from "@/dunkin/core";
 import { None, SortTable, type TC } from "@/dunkin/parts";
+import { cornerOf, type Dot } from "@/dunkin/corner";
+export { cornerOf, type Dot };
 
-export type Dot = { id: string; n: string; /** sales change, in percent */ x: number; /** labor, share of sales */ y: number; /** sales in dollars */ r: number };
-const mid = (v: number[]) => { const a = v.slice().sort((p, q) => p - q), m = (a.length - 1) / 2; return a.length ? (a[Math.floor(m)] + a[Math.ceil(m)]) / 2 : 0; };
 const p1 = (v: number) => v.toFixed(1) + "%";
-/** The stores in the corner: sales moved less than at the middle store, and labor took more */
-export const cornerOf = (pts: Dot[], /** the other corner: sales held up better, and labor took less */ best = false) => { const mx = mid(pts.map((p) => p.x)), my = mid(pts.map((p) => p.y)); return { mx, my, L: pts.filter((p) => (best ? p.x > mx + 1e-9 && p.y < my - 1e-9 : p.x < mx - 1e-9 && p.y > my + 1e-9)) }; };
 /** Every nth step between two numbers, about n of them */
 const steps = (lo: number, hi: number, n: number) => { const raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw || 1))), s = [1, 2, 5, 10].map((k) => k * p).find((k) => k >= raw) || raw, out: number[] = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(Math.round(v * 1000) / 1000); return out; };
 /** The range most stores sit in, a little wider. A store far outside it is drawn at the edge, so one odd store can't squeeze the rest together */
