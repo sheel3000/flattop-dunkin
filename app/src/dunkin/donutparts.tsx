@@ -1,6 +1,6 @@
 // Three small pieces the donut pages share: a row that opens something most people don't need, the same for whole cards, and store names that wrap in a grid of boxes.
 import * as React from "react";
-import { Card, Info, Insight, type Why } from "@/components/kit";
+import { Card, Info, Insight, type Sort, type Why } from "@/components/kit";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { Tags } from "@/dunkin/parts2";
 import { cn } from "@/lib/utils";
@@ -19,3 +19,8 @@ export function Reveal({ icon, t, sub, start, children }: { icon: IconName; t: s
 export const Names = ({ children }: { children: React.ReactNode }) => <div className="[&_.truncate]:line-clamp-2 [&_.truncate]:whitespace-normal [&_.truncate]:text-[13px] [&_.truncate]:leading-tight">{children}</div>;
 /** A box tall enough for a thumb on a phone */
 export const boxH = () => (innerWidth >= 640 ? 32 : 44);
+/** Rows in the order of the heading that was tapped. An unknown heading keeps the order they came in, and an empty value always goes last */
+export function sorted<R, K extends string>(rows: R[], by: Sort<K>, at: Partial<Record<K, (r: R) => number | string | null | undefined>>): R[] {
+  const f = at[by.k]; if (!f) return rows;
+  return rows.slice().sort((a, b) => { const x = f(a), y = f(b); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (typeof x === "string" ? x.localeCompare(String(y)) : x - Number(y)) * by.d; });
+}

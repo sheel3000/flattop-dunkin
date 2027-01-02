@@ -1,12 +1,12 @@
 // Donuts > Orders > Suggested: what to change on each store's standing order. Munchkins first; donuts are left alone, with what is worth asking about.
 // It only shows. There is no button here that orders, sends or saves anything. The store picked is in the address (#/donuts/suggest?store=..).
 import * as React from "react";
-import { Card, Fold, Info, See, Tag, copy } from "@/components/kit";
+import { Card, Fold, Info, See, SortTh, Tag, copy, type Sort } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
 import { H, S, count, go, md, mdY, money, num, street, useAsk, useS, wd, where } from "@/dunkin/core";
 import { None, NotLoaded, SortTable, Stats, Wait, type TC } from "@/dunkin/parts";
-import { Tuck, Tucked } from "@/dunkin/donutparts";
+import { Tuck, Tucked, sorted } from "@/dunkin/donutparts";
 import { Tags } from "@/dunkin/parts2";
 import { AllDay, useHours } from "@/dunkin/storehours";
 import { asking, byStore, changes, dayName, dayWords, listText, off, packsOff, proof, risk, startSet, subLine, type Row, type SRow, type Standing } from "@/dunkin/donutstanding";
@@ -69,6 +69,12 @@ function Every({ d }: { d: Standing }) {
     </Tucked>
     <div><See onClick={() => go("money", "questions")}>Questions for the stores</See></div></>;
 }
+/** The last four of each weekday, as they fell, or by the heading that is tapped */
+function Weeks({ R }: { R: Row[] }) {
+  const [by, setBy] = React.useState<Sort<"day" | "came" | "rang" | "share">>({ k: "day", d: 1 }), all = [...R].sort((a, b) => a[1] - b[1]).flatMap((r) => r[10].map((x, i) => ({ w: r[1], x, i, last: i === r[10].length - 1 }))), own = by.k === "day";
+  const L = own ? (by.d > 0 ? all : all.slice().sort((a, b) => b.w - a.w || a.i - b.i)) : sorted(all, by, { came: (r) => r.x[1], rang: (r) => r.x[2], share: (r) => r.x[2] / r.x[1] });
+  return <table className="w-full text-[14px] tabular-nums"><thead className="text-muted-foreground"><tr className="border-b border-border"><SortTh f="day" l="Day" first={1} left by={by} on={setBy} c="px-0" /><SortTh f="came" l="Came" by={by} on={setBy} c="px-0" /><SortTh f="rang" l="Rang up" by={by} on={setBy} c="px-0" /><SortTh f="share" l="Share" first={1} by={by} on={setBy} c="px-0" /></tr></thead><tbody>{L.map(({ w, x, i, last }) => <tr key={w + x[0]} className={!own || last ? "border-b border-border" : ""}><th scope="row" className="py-1.5 text-left font-normal text-foreground">{own && i ? "" : dayName(w).slice(0, 3) + " "}<span className="text-muted-foreground">{md(x[0])}{x[3] ? ", raised" : ""}</span></th><td className="py-1.5 text-right">{num(x[1])}</td><td className="py-1.5 text-right">{num(x[2])}</td><td className="py-1.5 text-right text-muted-foreground">{pct((100 * x[2]) / x[1])}</td></tr>)}</tbody></table>;
+}
 function Group({ R, t }: { R: Row[]; t: "Munchkins" | "Donuts" }) {
   const c = changes(R), usd = off(R), all = off(R, true), w = t === "Munchkins" ? risk(R) : "";
   return <Card title={t} sub={usd ? money(usd) + " of kitchen cost off a week" : c.change.length ? "A little more" : "No change"} info={t === "Munchkins" ? [["How a change is chosen", HOW], COST, RANG] : [["Why so little", "We can't tell which flavors run out, so there is no general cut for donuts."], COST, RANG]}>
@@ -76,7 +82,7 @@ function Group({ R, t }: { R: Row[]; t: "Munchkins" | "Donuts" }) {
       : <p className="mt-1 text-[16px] leading-snug text-fu-body">{t === "Donuts" ? "Leave donuts as they are for now." : R.some((r) => r[9] === "one pack a kind") ? "It takes one pack of each kind already, or a pack would be more than a fifth of the order." : "It rings up enough of what comes."}</p>}
     {w ? <p className="mt-2 rounded-xl bg-fu-track px-4 py-3 text-[15px] leading-snug text-fu-body">{w}</p> : null}
     {t === "Munchkins" && all > usd + 0.5 ? <p className="mt-3 text-[14px] leading-snug text-muted-foreground">Without the limit of a fifth it would be {money(all)} a week. Not before somebody counts what is left.</p> : null}
-    {R.length ? <div className="mt-3"><Fold l="Last four of each weekday" start={!c.change.length && t === "Munchkins"}><table className="w-full text-[14px] tabular-nums"><thead className="text-[13px] text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="py-2 text-left font-medium">Day</th><th scope="col" className="py-2 text-right font-medium">Came</th><th scope="col" className="py-2 text-right font-medium">Rang up</th><th scope="col" className="w-14 py-2 text-right font-medium">Share</th></tr></thead><tbody>{[...R].sort((a, b) => a[1] - b[1]).flatMap((r) => r[10].map((x, i) => <tr key={x[0]} className={i === r[10].length - 1 ? "border-b border-border" : ""}><th scope="row" className="py-1 text-left font-normal text-foreground">{i ? "" : dayName(r[1]).slice(0, 3) + " "}<span className="text-muted-foreground">{md(x[0])}{x[3] ? ", raised" : ""}</span></th><td className="py-1 text-right">{num(x[1])}</td><td className="py-1 text-right">{num(x[2])}</td><td className="py-1 text-right text-muted-foreground">{pct((100 * x[2]) / x[1])}</td></tr>))}</tbody></table></Fold></div> : null}
+    {R.length ? <div className="mt-3"><Fold l="Last four of each weekday" start={!c.change.length && t === "Munchkins"}><Weeks R={R} /></Fold></div> : null}
   </Card>;
 }
 function Store({ d, code }: { d: Standing; code: string }) {
