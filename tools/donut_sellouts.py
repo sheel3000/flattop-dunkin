@@ -7,7 +7,7 @@ HOURS_FILE: one line an hour, store;YYMMDD;hour;visits;donuts;munchkins;flavor=p
 """
 import argparse, collections, csv, datetime as dt, json, sys
 import numpy as np
-P = argparse.ArgumentParser(); P.add_argument("lines"); P.add_argument("a"); P.add_argument("b"); P.add_argument("files", nargs="+"); P.add_argument("--own", action="store_true"); A = P.parse_args()
+P = argparse.ArgumentParser(); P.add_argument("lines"); P.add_argument("a"); P.add_argument("b"); P.add_argument("files", nargs="+"); P.add_argument("--own", action="store_true"); P.add_argument("--only"); P.add_argument("--without"); A = P.parse_args()
 NAMED = {"2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-31"}; UNREAD = {"Chocolate Frosted", "Strawberry Frosted", "Choc Frosted Cake", "Da Donut", "Bud's Special"}
 EARLY, LATE, FULL, EASY, SEED = 11, 15, 0.95, 0.70, 20270101
 H = collections.defaultdict(list); came = collections.defaultdict(lambda: collections.Counter())
@@ -15,7 +15,7 @@ for f in A.files:
     t = json.load(open(f))["result"]; s = json.JSONDecoder().raw_decode(t[t.index("[{"):])[0][0]["s"]
     for l in s.split("\n"):
         c, d, h, v, n, m, p = l.split(";"); d = "20%s-%s-%s" % (d[:2], d[2:4], d[4:])
-        if A.a <= d <= A.b and d not in NAMED: H[c, d].append((int(h), int(v), float(n), {k: float(x) for k, x in (y.split("=") for y in p.split("|") if y)}))
+        if A.a <= d <= A.b and d not in NAMED and (not A.only or c in A.only.split(",")) and (not A.without or c not in A.without.split(",")): H[c, d].append((int(h), int(v), float(n), {k: float(x) for k, x in (y.split("=") for y in p.split("|") if y)}))
 for c, _, d, _, p, pc, cat, st, ad, _, _, iv, pr, _ in csv.reader(open(A.lines)):
     if cat in ("Donuts", "Donuts: Custom", "Fancies") and float(iv) > 0 and A.a <= d <= A.b: came[c, d][p] += float(iv)
 D = {}
