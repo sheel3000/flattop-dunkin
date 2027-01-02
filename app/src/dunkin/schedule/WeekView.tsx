@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { hour, md, num } from "@/dunkin/core";
 import { DAY3, DAYS, clock, h1, hoursOf, type Shift } from "@/dunkin/schedule";
 import { Dot, HowGood, Mark, coarse, shiftLook, useSync } from "./bits";
+import { isFixed, plainNote } from "./draft";
 import { BEFORE_UNTIL, builtShort, dayNeeds, demandDay, onForecast, showBefore, lenWords, long, moveShift, notOnWeek, setCell, type At, type HourLine } from "./model";
 import type { Ctx } from "./ctx";
 
@@ -87,10 +88,10 @@ export function WeekView({ c }: { c: Ctx }) {
                 className={cn("group/cell relative flex min-h-[52px] cursor-pointer flex-col gap-1 border-b border-border p-[3px] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--fu-blue)]", d > 0 && "border-l", over ? "bg-fu-blue-soft shadow-[inset_0_0_0_2px_var(--fu-blue)]" : "hover:bg-fu-sunken")}>
                 {q.kind === "bad" ? <span data-unread className="flex min-h-[44px] flex-col justify-center rounded-[8px] border border-dashed border-foreground px-2 py-1 text-left"><span className="text-[13px] font-medium leading-tight text-foreground">Not read</span><span className="truncate text-[13px] leading-tight text-muted-foreground">{q.text}</span></span>
                   : q.shifts.map((x, k) => { const key = i + ":" + d + ":" + k, w = c.warns.shift[key];
-                    return <button key={k} type="button" tabIndex={-1} data-shift={key} aria-label={long(x) + ", " + lenWords(x) + (w ? ". " + w.map((y) => y.tag).join(", ") : "")} onPointerDown={(e) => begin(e, { i, d, k }, null, clock(x.s) + "-" + clock(x.e))} onClick={(e) => { e.stopPropagation(); click(() => { setAt([i, d]); c.edit({ i, d, k }); })(); }}
+                    return <button key={k} type="button" tabIndex={-1} data-shift={key} aria-label={long(x) + ", " + lenWords(x) + (isFixed(x) ? ", kept" : "") + (w ? ". " + w.map((y) => y.tag).join(", ") : "")} onPointerDown={(e) => begin(e, { i, d, k }, null, clock(x.s) + "-" + clock(x.e))} onClick={(e) => { e.stopPropagation(); click(() => { setAt([i, d]); c.edit({ i, d, k }); })(); }}
                       className={cn("flex min-h-[44px] w-full flex-col justify-center rounded-[8px] border py-1 pl-2.5 pr-1.5 text-left transition-[box-shadow,opacity] hover:shadow-[0_0_0_1px_var(--fu-axis)]", !touch && "cursor-grab active:cursor-grabbing", ghost?.from === key && !ghost.copy && "opacity-40")} style={shiftLook(col)}>
                       <span className="text-[13px] font-medium leading-[17px] tabular-nums text-foreground sm:text-[14px]">{clock(x.s)}-<wbr />{clock(x.e)}</span>
-                      <span className="flex w-full items-center justify-between gap-1 text-[13px] leading-4 text-fu-body"><span className="min-w-0 truncate tabular-nums">{h1(hoursOf(x))} h{x.note ? " " + x.note : ""}</span><Mark w={w} size={14} /></span>
+                      <span className="flex w-full items-center justify-between gap-1 text-[13px] leading-4 text-fu-body"><span className="min-w-0 truncate tabular-nums">{h1(hoursOf(x))} h{plainNote(x.note) ? " " + plainNote(x.note) : ""}</span><span className="flex shrink-0 items-center gap-0.5">{isFixed(x) ? <span role="img" aria-label="Kept when drafting again" data-kept className="text-foreground"><Icon name="lock" size={13} /></span> : null}<Mark w={w} size={14} /></span></span>
                     </button>; })}
                 {q.kind === "off" ? <span className="flex min-h-[44px] items-center justify-center text-[13px] text-muted-foreground">Off</span> : null}
                 {q.kind === "empty" ? <span aria-hidden="true" className={cn("flex min-h-[44px] items-center justify-center text-fu-faint", touch ? "opacity-50" : "opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100")}><Icon name="plus" size={16} /></span> : null}

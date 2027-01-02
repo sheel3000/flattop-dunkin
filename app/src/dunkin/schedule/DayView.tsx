@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { fmtD, md, money, num } from "@/dunkin/core";
 import { DAY3, DAYS, clock, h1, hoursOf, type Shift } from "@/dunkin/schedule";
 import { Dot, HowGood, Mark, NotSetUp, coarse, shiftLook, useSync } from "./bits";
+import { isFixed, plainNote } from "./draft";
 import { builtFrom, builtShort, dayNeeds, daySpan, demandDay, lenWords, long, nameKey, needLine, openHours, pullEnd, pullStart, removeShift, setShift, shiftsIn, showBefore, slide, snap, type At, type HourLine } from "./model";
 import type { Ctx } from "./ctx";
 
@@ -25,7 +26,7 @@ export function PerControl({ c }: { c: Ctx }) {
   const put = (x: number) => { if (isFinite(x) && x >= 0.5 && x <= 1000) c.setPer(Math.round(x * 10) / 10); };
   return <div className="flex flex-wrap items-center gap-x-5 gap-y-3" data-per>
     <div className="min-w-0 flex-1 basis-[260px]"><p className="text-[15px] font-medium text-foreground">Transactions one person handles in an hour</p>
-      <p className="text-[14px] leading-snug text-muted-foreground">{c.perOwn ? "Your number for this store. " : v ? "This starts at the store's usual. Change it to your own. " : "Type your number to see people needed. "}{u && u.checks_per_labor_hour > 0 ? "The store's usual is " + h1(u.checks_per_labor_hour) + " for each labor hour" + (u.from && u.to ? ", " + md(u.from) + " to " + md(u.to) : "") + ". " : ""}{c.perNote}</p></div>
+      <p className="text-[14px] leading-snug text-muted-foreground">{c.perOwn ? "Your number for this store. " : v ? "This starts where the week comes to the hours you usually work for these visits. Change it to your own. " : "Type your number to see people needed. "}{u && u.checks_per_labor_hour > 0 ? "Over every hour worked, quiet ones and cleaning included, it is " + h1(u.checks_per_labor_hour) + (u.from && u.to ? ", " + md(u.from) + " to " + md(u.to) : "") + ". " : ""}{c.perNote}</p></div>
     <div role="group" aria-label="Transactions one person handles in an hour" className="flex items-center gap-2">
       <button type="button" aria-label="One fewer" disabled={!v || v <= 1} onClick={() => put(Math.ceil(v!) - 1)} className={b}><Icon name="minus" size={18} /></button>
       <input inputMode="decimal" aria-label="Transactions one person handles in an hour" placeholder="Number" value={t ?? (v ? h1(v) : "")} onChange={(e) => setT(e.target.value.replace(/[^\d.]/g, "").slice(0, 5))} onBlur={() => { if (t != null && t.trim()) put(Number(t)); setT(null); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
@@ -132,7 +133,7 @@ export function DayView({ c, d, setD }: { c: Ctx; d: number; setD: (d: number) =
                 return <div key={k} data-bar={key} role="button" tabIndex={0} aria-label={c.name(i) + ", " + long(x) + ", " + lenWords(x) + (w ? ". " + w.map((y) => y.tag).join(", ") : "") + ". Left and Right move it, Shift moves the end, Enter opens"} onPointerDown={(e) => start(e, { i, d, k }, "move", x0)} onClick={(e) => { e.stopPropagation(); if (!skip.current) c.edit({ i, d, k }); }} onKeyDown={(e) => keys(e, { i, d, k }, x0)}
                   className={cn("group/bar absolute top-[7px] flex h-[34px] items-center overflow-hidden rounded-[8px] border outline-offset-1 transition-shadow", !touch && "cursor-grab active:cursor-grabbing", live ? "z-[1] shadow-fu-overlay" : "hover:shadow-[0_0_0_1px_var(--fu-axis)]")} style={{ left: X(x.s), width, ...shiftLook(col, live) }}>
                   {!touch ? <span onPointerDown={(e) => start(e, { i, d, k }, "s", x0)} aria-hidden="true" className="absolute inset-y-0 left-0 z-[1] w-2.5 cursor-ew-resize" /> : null}
-                  <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-1.5 pl-2.5 pr-1.5 text-[13px] leading-none tabular-nums text-foreground"><b className="truncate font-medium">{width >= 58 ? clock(x.s) + "-" + clock(x.e) : ""}</b>{width >= 104 ? <span className="shrink-0 text-fu-body">{h1(hoursOf(x))} h</span> : null}{x.note && width >= 150 ? <span className="truncate text-fu-body">{x.note}</span> : null}</span>
+                  <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-1.5 pl-2.5 pr-1.5 text-[13px] leading-none tabular-nums text-foreground"><b className="truncate font-medium">{width >= 58 ? clock(x.s) + "-" + clock(x.e) : ""}</b>{width >= 104 ? <span className="shrink-0 text-fu-body">{h1(hoursOf(x))} h</span> : null}{plainNote(x.note) && width >= 150 ? <span className="truncate text-fu-body">{plainNote(x.note)}</span> : null}{isFixed(x) && width >= 72 ? <Icon name="lock" size={13} className="shrink-0" /> : null}</span>
                   {w && width >= 30 ? <Mark w={w} size={14} className="pointer-events-none mr-1.5" /> : null}
                   {!touch ? <span onPointerDown={(e) => start(e, { i, d, k }, "e", x0)} aria-hidden="true" className="absolute inset-y-0 right-0 z-[1] flex w-2.5 cursor-ew-resize items-center justify-center"><i className="h-3.5 w-[3px] rounded-full bg-fu-axis opacity-0 group-hover/bar:opacity-100" /></span> : null}
                 </div>; })}

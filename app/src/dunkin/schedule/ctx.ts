@@ -21,4 +21,5 @@ export type Ctx = {
   edit: (s: Sel) => void; person: (i: number) => void; toDay: (d: number) => void; toSheet: (i?: number, d?: number) => void; addPeople: () => void; openRoster: () => void;
   name: (i: number) => string; member: (i: number) => RosterPerson | null; color: (i: number) => string;
   usual: (i: number, d: number) => Shift[];
+  /** the state the store is in, and whether school is out this week: what the legal lines turn on */ state: string | null; schoolOut: boolean;
 };

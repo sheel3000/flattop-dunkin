@@ -4,6 +4,7 @@
 import * as React from "react";
 import { R, db, set } from "@/dunkin/core";
 import { forSave, same, tidy, type Row } from "@/dunkin/schedule";
+import type { Rules } from "./draft";
 import { tidyActual, tidyDemand, tidyRoster, type Actual, type Demand, type Roster, type RosterPerson, type RosterSettings } from "./model";
 
 /** wait: asked, not back yet. none: the function isn't there or failed. no: this sign-in isn't let in */
@@ -30,11 +31,18 @@ export const lists = keep<Listed>("dunkin_schedule_list", (d) => (Array.isArray(
 export const demands = keep<Demand>("dunkin_schedule_demand", tidyDemand);
 export const actuals = keep<Actual>("dunkin_schedule_actual", tidyActual);
 export const rosters = keep<Roster>("dunkin_roster_get", tidyRoster);
+/** A store's own rules for a draft, as saved; what is missing is the default */
+export const ruled = keep<Partial<Rules>>("dunkin_schedule_rules_get", (d) => (d.rules && typeof d.rules === "object" ? d.rules : {}));
 export const wk = (store: string, week: string) => store + "|" + week;
 export const pullWeek = (store: string, week: string) => weeks.ask(wk(store, week), { p_store: store, p_week: week }, true);
 export const pullList = (store: string) => lists.ask(store, { p_store: store });
 export const pullDemand = (store: string, week: string) => demands.ask(wk(store, week), { p_store: store, p_week: week });
 export const pullActual = (store: string, week: string) => actuals.ask(wk(store, week), { p_store: store, p_week: week });
+export const pullRules = (store: string) => ruled.ask(store, { p_store: store });
+/** Keep a store's rules. Words when it didn't work */
+export async function saveRules(store: string, rules: Partial<Rules>): Promise<string> {
+  try { const { data, error } = await db.rpc("dunkin_schedule_rules_save", { p_store: store, p_rules: rules }), d = data as any; if (error || !d || d.allowed === false || !d.saved) return "Not saved. Kept for this visit."; ruled.put(store, rules); return ""; } catch { return "Not saved. Check your connection."; }
+}
 export const pullRoster = (store: string) => rosters.ask(store, { p_store: store });
 
 /** Save a store's roster and settings. The words to show when it didn't work, or nothing when it did */
@@ -53,7 +61,7 @@ export async function saveRoster(store: string, people: RosterPerson[], settings
 const DRAFT = "ft-sched:", dk = (store: string, week: string) => DRAFT + store + ":" + week;
 export const draftGet = (store: string, week: string): Row[] | null => { try { const t = localStorage.getItem(dk(store, week)); return t ? tidy(JSON.parse(t)) : null; } catch { return null; } };
 export const draftSet = (store: string, week: string, rows: Row[] | null) => { try { if (rows) localStorage.setItem(dk(store, week), JSON.stringify(rows)); else localStorage.removeItem(dk(store, week)); } catch { /* only this visit */ } };
-db.auth.onAuthStateChange((e) => { if (e !== "SIGNED_OUT") return; for (const k of [weeks, lists, demands, actuals, rosters]) k.drop(); try { for (const k of Object.keys(localStorage)) if (k.startsWith(DRAFT)) localStorage.removeItem(k); } catch { /* nothing kept */ } });
+db.auth.onAuthStateChange((e) => { if (e !== "SIGNED_OUT") return; for (const k of [weeks, lists, demands, actuals, rosters, ruled]) k.drop(); try { for (const k of Object.keys(localStorage)) if (k.startsWith(DRAFT)) localStorage.removeItem(k); } catch { /* nothing kept */ } });
 
 // ---- the week on screen: what is typed or dragged, every step of it kept so any of it can be undone
 type Step = { rows: Row[]; t: string; tag?: string; at: number };
