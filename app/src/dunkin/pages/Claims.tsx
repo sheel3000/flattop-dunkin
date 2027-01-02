@@ -2,7 +2,8 @@
 // A row opens a panel: what the bill says next to what it should say, one line on why it may still be right, and three buttons. "Ask the vendor" only makes words to copy: nothing is sent from here.
 // What a person presses is saved by dunkin_bill_mark with its history, and every press can be undone. The names and the words are in bills.ts.
 import * as React from "react";
-import { Card, Drawer, Fold, Page, Seg, Tag, Tile, Tiles, type Why } from "@/components/kit";
+import { Card, Drawer, Fold, Page, Seg, SortTh, Tag, Tile, Tiles, type Sort, type Why } from "@/components/kit";
+import { sortBy } from "@/dunkin/buyparts";
 import { Badge } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button-clean";
 import { Checkbox } from "@/components/ui/checkbox-clean";
@@ -45,9 +46,9 @@ function Short({ L, on, first = 8 }: { L: Group[]; on: (g: Group) => void; first
 // ---- one finding, side by side
 const HEAD: Partial<Record<Kind, [string, string]>> = { again: ["First bill", "Billed again"], twice: ["First bill", "Second bill"], more: ["Ordered", "Billed"], price: ["Other stores' price", "This bill"], jump: ["Price before and after", "This bill"] };
 function Lines({ f, rows }: { f: Flag; rows: Line[] }) {
-  const h = HEAD[f.kind] || ["First bill", "This bill"], x = f.facts, c = (q: number | null, v: number | null) => <><span className="block tabular-nums text-foreground">{q == null ? "–" : num(q)}</span>{v == null ? null : <span className="block text-[13px] tabular-nums text-muted-foreground">{usd(v)}</span>}</>, more = rows.length - 8, [all, setAll] = React.useState(false);
-  return <div><table data-lines className="w-full table-fixed text-[15px]"><thead><tr className="text-[14px] text-muted-foreground"><th className="w-[44%] pb-2 text-left font-normal">Item</th>{h.map((t, i) => <th key={t} className="pb-2 pl-2 text-right align-top font-normal leading-tight">{t}{i === 0 && x.first ? <span className="block text-[13px]">{x.first}</span> : i === 1 && f.bill ? <span className="block text-[13px]">{f.bill}</span> : null}</th>)}</tr></thead>
-    <tbody>{(all ? rows : rows.slice(0, more > 2 ? 8 : rows.length)).map((r, i) => <tr key={i} className="border-t border-border align-top"><td className="py-2 pr-2 leading-snug [overflow-wrap:anywhere]">{nice(r[0])}</td><td className="py-2 pl-2 text-right">{c(r[1], r[2])}</td><td className="py-2 pl-2 text-right">{c(r[3], r[4])}</td></tr>)}</tbody></table>
+  const h = HEAD[f.kind] || ["First bill", "This bill"], x = f.facts, c = (q: number | null, v: number | null) => <><span className="block tabular-nums text-foreground">{q == null ? "–" : num(q)}</span>{v == null ? null : <span className="block text-[13px] tabular-nums text-muted-foreground">{usd(v)}</span>}</>, more = rows.length - 8, [all, setAll] = React.useState(false), [by, setBy] = React.useState<Sort<"" | "l" | "a" | "b">>({ k: "", d: -1 }), /* the bill's own order until a heading is tapped, then every line, not only the ones showing */ T = by.k ? sortBy(rows, (r) => (by.k === "l" ? nice(r[0]) : by.k === "a" ? r[2] ?? r[1] : r[4] ?? r[3]), by.d) : rows;
+  return <div><table data-lines className="w-full table-fixed text-[15px]"><thead><tr className="text-[14px] text-muted-foreground"><SortTh f="l" l="Item" first={1} left by={by} on={setBy} c="w-[40%] pl-0" />{h.map((t, i) => <SortTh key={t} f={i ? "b" : "a"} l={t} by={by} on={setBy} c={"[&_button]:whitespace-normal [&_button]:text-right [&_button]:leading-tight" + (i ? " pr-0" : "")} />)}</tr>{x.first || f.bill ? <tr className="text-right text-[13px] text-muted-foreground"><td /><td className="px-2 pb-2">{x.first}</td><td className="pb-2 pl-2">{f.bill}</td></tr> : null}</thead>
+    <tbody>{(all ? T : T.slice(0, more > 2 ? 8 : T.length)).map((r, i) => <tr key={i} className="border-t border-border align-top"><td className="py-2 pr-2 leading-snug [overflow-wrap:anywhere]">{nice(r[0])}</td><td className="px-2 py-2 text-right">{c(r[1], r[2])}</td><td className="py-2 pl-2 text-right">{c(r[3], r[4])}</td></tr>)}</tbody></table>
     {!all && more > 2 ? <Button variant="ghost" size="lg" onClick={() => setAll(true)}>{"Show " + num(more) + " more items"}</Button> : null}</div>;
 }
 /** Says, should say, the difference: the whole story in one line of three */
@@ -130,7 +131,7 @@ export function Claims() {
         {now.length ? <Card title={on ? "To ask" : "Start with these"} sub={on ? undefined : "Three are enough for one week"}><List L={on ? now : now.slice(0, 3)} on={setOpen} /></Card> : null}
         {!on && now.length > 3 ? <Card title="After that" sub="By dollars and how sure we are" right={<Tag>{num(now.length - 3)}</Tag>}><Short L={now.slice(3)} on={setOpen} first={6} /></Card> : null}
         {owe.length ? <Card title="May still be owed" sub="Not money back: ask before it is drawn"><List L={owe} on={setOpen} /></Card> : null}
-        {old.length ? <Card><Fold l="Older than a year" n={old.length} start={!now.length}><p className="pb-2 text-[14px] leading-snug text-muted-foreground">It may be too late to claim these. Ask the vendor how far back it goes.</p><Short L={old} on={setOpen} /></Fold></Card> : null}</>
+        {old.length ? <Card><div className="-my-2 [&>div]:border-t-0"><Fold l="Older than a year" n={old.length} start={!now.length}><p className="pb-2 text-[14px] leading-snug text-muted-foreground">It may be too late to claim these. Ask the vendor how far back it goes.</p><Short L={old} on={setOpen} /></Fold></div></Card> : null}</>
       : <Card title={tab === "books" ? "Fix in Crunchtime" : tab === "asked" ? "Waiting for the vendor" : "Done"} sub={tab === "books" ? "No money back, but food cost reads wrong until they're fixed" : undefined}><Short L={A} on={setOpen} /></Card>}
     <Checked d={d} />
     {open ? <Panel key={open.grp + (open.state || "")} g={open} press={press} close={() => setOpen(null)} /> : null}

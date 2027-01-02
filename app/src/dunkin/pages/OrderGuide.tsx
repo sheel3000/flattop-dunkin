@@ -1,7 +1,8 @@
 // Buying > Orders > What to order: each store's usual National DCP order for the next truck. Tap a thing to say what's on the shelf, or the number you want; copy the list and order the usual way.
 // Nothing is ordered or sent from here. What a person puts in stays in this browser until the truck has come. The store picked is in the address (#/orders/guide?store=..).
 import * as React from "react";
-import { Card, Fold, Page, Seg, Tag, copy, type Why } from "@/components/kit";
+import { Card, Fold, Page, Seg, SortTh, Tag, copy, type Sort, type Why } from "@/components/kit";
+import { sortBy } from "@/dunkin/buyparts";
 import { Dumbbell } from "@/components/look";
 import { Button } from "@/components/ui/button-clean";
 import { Combobox } from "@/components/ui/combobox-clean";
@@ -27,11 +28,14 @@ const COUNTED: [string, string] = ["When you say what's on the shelf", "What get
 const CANT: [string, string] = ["What it can't see", "Nobody's shelf count is on file. Crunchtime's stock is a running book, not a count, and it runs high: half of these things show over 2.6 weeks on hand, milk over 3. So it isn't used."];
 
 /** The test, said plainly. Shut until somebody asks */
-const Tested = () => <Card><div className="-my-2 [&>div]:border-t-0"><Fold l="How good is the usual?">
+function Tested() {
+  const [by, setBy] = React.useState<Sort<"l" | "s" | "d">>({ k: "s", d: 1 }), T = by.k === "l" ? sortBy(TEST, (r) => r[0], by.d) : sortBy(TEST, (r) => (by.k === "s" ? r[1] : r[2]), by.d), th = "text-[13px] text-muted-foreground [&_button]:whitespace-normal [&_button]:text-right [&_button]:leading-tight";
+  return <Card><div className="-my-2 [&>div]:border-t-0"><Fold l="How good is the usual?">
   <p className="pb-3 text-[15px] leading-snug text-fu-body">Good enough to start from. Short about 5 times in 100, so look at the shelf too. Four ways were held against six weeks they hadn't seen:</p>
-  <table className="w-full text-[15px]"><thead className="text-[13px] text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="py-2 text-left font-medium">Way of ordering</th><th scope="col" className="w-16 py-2 text-right font-medium">Short, in 100</th><th scope="col" className="w-20 py-2 text-right font-medium">Left, each</th></tr></thead>
-    <tbody>{TEST.map(([l, s, d], i) => <tr key={l} className="border-b border-border last:border-b-0"><th scope="row" className={cn("py-2.5 pr-2 text-left leading-snug", i ? "font-normal text-fu-body" : "font-medium text-foreground")}>{l}{i ? "" : ", used here"}</th><td className="py-2.5 text-right tabular-nums text-foreground">{s.toFixed(1)}</td><td className="py-2.5 text-right tabular-nums text-foreground">{money(d)}</td></tr>)}</tbody></table>
+  <table className="w-full text-[15px]"><thead className="text-[13px] text-muted-foreground"><tr className="border-b border-border"><SortTh f="l" l="Way of ordering" first={1} left by={by} on={setBy} c="pl-0 text-[13px]" /><SortTh f="s" l="Short, in 100" first={-1} by={by} on={setBy} c={th + " w-24"} /><SortTh f="d" l="Left, each" by={by} on={setBy} c={th + " w-24 pr-0"} /></tr></thead>
+    <tbody>{T.map(([l, s, d]) => { const i = l === TEST[0][0] ? 0 : 1; return <tr key={l} className="border-b border-border last:border-b-0"><th scope="row" className={cn("py-2.5 pr-2 text-left leading-snug", i ? "font-normal text-fu-body" : "font-medium text-foreground")}>{l}{i ? "" : ", used here"}</th><td className="px-2 py-2.5 text-right tabular-nums text-foreground">{s.toFixed(1)}</td><td className="py-2.5 text-right tabular-nums text-foreground">{money(d)}</td></tr>; })}</tbody></table>
   <p className="pt-3 text-[14px] leading-snug text-muted-foreground">46 stores, trucks from November 22 to December 31, 2026, 61 steady food and paper items. What was used comes from the register and the recipes. Nobody counted a shelf, so short means the arithmetic ran under zero. It says nothing bad about the stores' own orders. With a shelf count, worked out on the same weeks: short about 2 in 100, with about a quarter less on the shelf.</p></Fold></div></Card>;
+}
 
 type Row = { code: string; next: string; usual: number; last: number; swing: number | null };
 const COLS: TC<Row>[] = [

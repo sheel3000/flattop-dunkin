@@ -10,7 +10,7 @@ import { BLUE } from "@/lib/palette";
 import { k } from "@/lib/format";
 import { H, S, count, go, mdY, money, num, scopeLabel, useAsk, usePeriod, useS, wd, where, type View } from "@/dunkin/core";
 import { None, Note, Pending, Ranked, SortTable, type TC } from "@/dunkin/parts";
-import { Moves, moveOf } from "@/dunkin/buyparts";
+import { Moves } from "@/dunkin/buyparts";
 import { OverLine } from "@/dunkin/foodparts";
 import { addDays, holding, monthEnd, view } from "@/dunkin/period";
 import { TableCard, Tags } from "@/dunkin/parts2";
@@ -56,13 +56,13 @@ function Over({ p }: { p: View }) {
   const v = wholeMonth(p), { d, err } = useAsk<Ans>("dunkin_food_between", v && v.have.length ? { ...scopedOf(v), p_by: byOf(v) } : null); if (!v) return null;
   return <OverLine m={v.from.slice(0, 7)} picked={p.k === "month" && p.from === v.from} wait={!err} rows={d ? d.stores.filter((r) => r[1]).map((r) => ({ code: r[0], food: per(r[2], r[1])!, both: per(r[2] + r[3], r[1])! })) : null} />;
 }
-const LINED = { v: LINE, n: "Owner's line" }, PAPERLINE = "#a6a6a6", move = (v: number | null) => moveOf(v, (x) => Math.abs(x).toFixed(1) + " pts");
+const LINED = { v: LINE, n: "Owner's line" }, PAPERLINE = "#a6a6a6", ptsT = (x: number) => Math.abs(x).toFixed(1) + " pts";
 function Body({ p }: { p: View }) {
   const [show, setShow] = React.useState(false), by = byOf(p), { d, err, again } = useAsk<Ans>("dunkin_food_between", p.have.length ? { ...scopedOf(p), p_by: by } : null); if (!d) return <Pending err={err} again={again} />;
   const T = d.total, a = d.held?.prev, y = d.held?.year, food = per(T.food, T.net), both = per(T.food + T.paper, T.net), all = per(T.purchases, T.net), info = why(p, d), short = p.days < SHORT, R = d.stores, over = (f: (r: Row) => number | null) => R.filter((r) => (f(r) || 0) > LINE).length, f1 = (r: Row) => per(r[2], r[1]), f2 = (r: Row) => per(r[2] + r[3], r[1]), o1 = over(f1), o2 = over(f2);
   if (!T.stores || !T.net) return <Card title="Food cost"><None icon="clock" t={"Not on file for " + p.label} s={d.first ? "Bills start on " + mdY(d.first) + "." : undefined} /></Card>;
   const held = (x: Two | undefined, f: (n: number, fo: number, pa: number, pu: number) => number | null) => (x ? ptsOf(f(x.net, x.food, x.paper, x.purchases), f(x.net0, x.food0, x.paper0, x.purchases0)) : null);
-  const both2 = (f: (n: number, fo: number, pa: number, pu: number) => number | null) => ({ prev: move(held(a, f)), year: move(held(y, f)) }), moves = [{ l: "Food", s: short ? undefined : money(T.food), now: sh(food), ...both2((n, f) => per(f, n)) }, { l: "Food and paper", s: "paper " + sh(per(T.paper, T.net)), now: sh(both), ...both2((n, f, q) => per(f + q, n)) }, { l: "All bills", s: short ? "with tax, fees" : sh(all) + ", with tax and fees", now: sh(all), ...both2((n, _f, _p, u) => per(u, n)) }];
+  const both2 = (f: (n: number, fo: number, pa: number, pu: number) => number | null) => ({ prev: held(a, f), year: held(y, f) }), moves = [{ l: "Food", s: short ? undefined : money(T.food), now: sh(food), nowV: food, ...both2((n, f) => per(f, n)) }, { l: "Food and paper", s: "paper " + sh(per(T.paper, T.net)), now: sh(both), nowV: both, ...both2((n, f, q) => per(f + q, n)) }, { l: "All bills", s: short ? "with tax, fees" : sh(all) + ", with tax and fees", now: sh(all), nowV: all, ...both2((n, _f, _p, u) => per(u, n)) }];
   const came = <p className="mt-3 text-[14px] leading-snug text-muted-foreground">{trucks(T.drops, T.stores)} distributor deliveries a store{a ? ", " + trucks(a.drops0, a.stores) + " in " + (p.k === "range" ? "the " : "") + prevName(p) : ""}{y ? ", " + trucks(y.drops0, y.stores) + " a year ago" : ""}.</p>, V = ([["The distributor", T.distributor], ["The donut kitchen", T.kitchen], ["Other vendors", T.others]] as [string, number][]), who = <div><p className="pb-2 text-[14px] text-muted-foreground">Who the bills came from</p>{V.filter((x) => x[1] > 0).length > 1 ? <Share label="All bills by vendor" parts={V.map(([l, v]) => ({ k: l, v, t: money(v) }))} /> : <Ranked word="vendors" whole={{ n: "All bills", v: T.purchases }} rows={V.map(([l, v]) => ({ k: l, name: l, t: money(v), v }))} />}</div>;
   const sub = p.label + (S.scope.type === "all" ? "" : ", " + scopeLabel()), /* the card above counts this very month */ own = wholeMonth(p)?.from === p.from && p.k === "month", hi = food != null && food > LINE, low = both != null && both <= LINE;
   return <>
@@ -72,10 +72,10 @@ function Body({ p }: { p: View }) {
       <Big v={money(T.food)} d={p.days === 1 ? "One day of bills. Too short to hold against 28%" : p.days + " days of bills. Too short to hold against 28%"} />
       <div className="mt-3"><Note about="short stretches" more={[["Why it swings", "Food is bought when a delivery comes and sold every day after. " + (p.k === "day" ? "On one day" : "Over " + p.days + " days") + " a store may have had one delivery more, or none at all."], "From four weeks on the deliveries even out and the share can be read next to the 28% line."]}>Food bought swings with delivery days: read under four weeks lightly.</Note></div>
       <div className="mt-4">{who}</div>
-      <div className="mt-3"><Fold l="Share of sales, and a year ago"><Moves p={p} rows={moves} now="Share of sales" />{came}<p className="mt-3 border-t border-border pt-3 text-[14px] leading-snug text-fu-body">Over the 28% line in these days: {o1} of {R.length} on food alone, {o2} of {R.length} with paper counted.</p></Fold></div></Card>
+      <div className="mt-3"><Fold l="Share of sales, and a year ago"><Moves p={p} rows={moves} t={ptsT} now="Share of sales" />{came}<p className="mt-3 border-t border-border pt-3 text-[14px] leading-snug text-fu-body">Over the 28% line in these days: {o1} of {R.length} on food alone, {o2} of {R.length} with paper counted.</p></Fold></div></Card>
     : <Card title={"Food cost, " + (S.scope.type === "all" ? "all stores together" : scopeLabel())} say={low ? "Under the 28% line, even with paper counted" : hi ? "Over the 28% line on food alone" : "Under 28% on food alone, over it with paper counted"} sub={sub} info={info}>
       <Two className="gap-x-10 gap-y-5"><div className="min-w-0"><Against un="28% line" judge={low || hi ? "down" : undefined} rows={[{ k: "food", name: "Food", v: food || 0, t: sh(food), was: LINE, wt: "" }, { k: "both", name: "Food and paper", v: both || 0, t: sh(both), was: LINE, wt: "" }]} /></div>
-        <div className="min-w-0 max-lg:border-t max-lg:border-border max-lg:pt-4"><Moves p={p} rows={moves} />{came}{own ? null : <p className="mt-2 text-[14px] leading-snug text-fu-body">Stores over the line in these days: {o1} of {R.length} on food alone, {o2} of {R.length} with paper counted.</p>}</div></Two>
+        <div className="min-w-0 max-lg:border-t max-lg:border-border max-lg:pt-4"><Moves p={p} rows={moves} t={ptsT} />{came}{own ? null : <p className="mt-2 text-[14px] leading-snug text-fu-body">Stores over the line in these days: {o1} of {R.length} on food alone, {o2} of {R.length} with paper counted.</p>}</div></Two>
       <div className="mt-4 border-t border-border pt-4">{who}</div></Card>}
     {by !== "month" && S.scope.type === "all" ? <ByMonth /> : null}
     {d.bars.length > 1 ? <Bars d={d} p={p} /> : null}

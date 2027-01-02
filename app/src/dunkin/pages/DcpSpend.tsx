@@ -8,7 +8,7 @@ import { Big, Card, Info, Key, Tag } from "@/components/kit";
 import { Share } from "@/components/look";
 import { lead } from "@/components/takeaway";
 import { k } from "@/lib/format";
-import { Moves, moveOf } from "@/dunkin/buyparts";
+import { Moves } from "@/dunkin/buyparts";
 import { Button } from "@/components/ui/button";
 import { soft } from "@/components/ui/chart-kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -54,7 +54,7 @@ export function StoreBought() {
       {!T || !T.deliveries ? <><None icon="truck" t={"No delivery to " + name + " in these days"} s={d.first && d.last ? "On file from " + mdY(d.first) + " to " + mdY(d.last) + "." : undefined} />{d.last && d.last < p.from ? <Button variant="outline" className="mb-4 min-h-11 self-center" onClick={() => set({ day: d.last! })}>Open {wd(d.last)}, {md(d.last)}</Button> : null}</> : <>
         <div className="grid gap-x-10 gap-y-5 lg:grid-cols-2"><div className="flex min-w-0 flex-col gap-3"><Big l="Delivered" v={money(T.delivered)} d={T.deliveries === 1 ? "1 delivery" : num(T.deliveries) + " deliveries"} />
           <Share label="Delivered, by kind" parts={[{ k: "Food", v: T.food, t: money(T.food), p: share(T.food, T.delivered) }, { k: "Paper", v: T.paper, t: money(T.paper), p: share(T.paper, T.delivered) }, { k: "Other", v: T.other, t: money(T.other), p: share(T.other, T.delivered), rest: true }]} /></div>
-          <div className="min-w-0"><Moves p={p} rows={([["Delivered", (x) => x.delivered], ["Food", (x) => x.food], ["Paper", (x) => x.paper], ["Other", (x) => x.other]] as [string, (x: Sums) => number][]).map(([l, f]) => { const h = held(f), t = (v: number) => chg(v).replace(/^[+−]/, ""); return { l, prev: moveOf(h.prev, t), year: moveOf(h.year, t) }; })} /></div></div>
+          <div className="min-w-0"><Moves p={p} t={(v) => chg(v).replace(/^[+−]/, "")} rows={([["Delivered", (x) => x.delivered], ["Food", (x) => x.food], ["Paper", (x) => x.paper], ["Other", (x) => x.other]] as [string, (x: Sums) => number][]).map(([l, f]) => ({ l, ...held(f) }))} /></div></div>
         {d.bars.length > 1 ? <div className="mt-5"><Stacks bars={d.bars} by={by} p={p} /><div className="pt-2"><Key items={[[BLUE, "Food"], [PAPER, "Paper"], [OTHER, "Other"]]} /></div></div> : null}
         {also.length ? <><h3 className="pb-2 pt-4 text-[14px] text-muted-foreground">Also on the invoices</h3><Facts items={also.concat([["All together", money(T.delivered + T.direct + T.charges - T.credits - T.returns)]])} /></> : null}</>}</Card>
     {d.categories.length && T ? <Card title="By category" say={lead(d.categories.map((c) => ({ k: c.category, v: c.total })), (t) => t.k + " cost the most")} sub={p.label}><Ranked wide first={5} whole={{ n: "All delivered", v: T.delivered }} word="categories" rows={d.categories.map((c) => ({ k: c.category, name: c.category, sub: c.basket ? c.basket.charAt(0).toUpperCase() + c.basket.slice(1) : undefined, more: [["Cases", num(c.cases)], ["Invoice lines", num(c.lines)], ["Share of delivered", share(c.total, T.delivered) || "Not in"]] as [string, string][], t: money(c.total), v: c.total }))} /></Card> : null}
