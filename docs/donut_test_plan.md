@@ -16,6 +16,16 @@ All of these are ours. Each one made the suggestion look better, or may have.
 
 No savings figure from before this plan may be used.
 
+## Three exams, one rule
+
+| | Days | Why |
+|---|---|---|
+| **Exam 1** | November 15 to December 2, 2026 | Never seen. One look |
+| **Exam 2** | Other seasons of 2026, when more item days are found | The same frozen rule, nothing changed in between. One look |
+| **Exam 3, the one that counts** | Live, from January 3, 2027, 28 days | Every morning's numbers are saved before the day, with a version mark and every rival beside them, and never rewritten. Nobody can peek at a day that hasn't happened |
+
+**A saving is claimed only if exams 1 and 2 both pass, and it is called proven only after exam 3.** A change to the rule after exam 1 makes a new version, and the count starts over.
+
 ## The questions, in order
 
 1. **Main: totals.** Donuts (with fancies), and Munchkins, a store and day. Would this order have made more money than the order as it came? What came, what it cost and what was rung up are all on file.
@@ -36,7 +46,7 @@ That leaves **14 exam days**. It is a small sample. They come before the days th
 
 ### What 14 days can show, said beforehand
 
-On December's 9 days the totals score of the old orders had a 95% range of about $5.84 a store and day either way (the checker's count). For 14 days that is roughly **$4.50 either way**. So a true gain of $3 or $4 a store and day on donuts will most likely come out "not shown". **Inside the noise means "not shown": not a small gain, not a near pass, and not proof that the rule fails.** A pass needs a gain of about $4.50 or more in these days; to show a $3 gain would take about 30 days or more of the same kind, and a $2 gain about 70.
+On December's 9 days the totals score of the old orders had a 95% range of about $5.84 a store and day either way (the checker's count). For 14 days that is roughly **$4.50 either way**. So a true gain of $3 or $4 a store and day on donuts will most likely come out "not shown". **Inside the noise means "not shown": not a small gain, not a near pass, and not proof that the rule fails.** With the bar raised for asking twice, a pass needs a gain of about $5.30 or more in these days; to show a $3 gain would take about 30 days or more of the same kind, and a $2 gain about 70.
 
 ## What is left out, decided now
 
@@ -66,7 +76,7 @@ One day ahead. Donuts go through `donut_kinds` and Munchkins through `donut_spli
 
 1. **As it came.** What the kitchen delivered.
 2. **Same weekday last week**, as it came (the week before that if last week's was a holiday).
-3. **The middle of the last 8 same weekdays sold, plus 20%**, in packs, at least one pack of each kind.
+3. **The middle of the last 8 same weekdays sold, plus a fixed spare**, in packs, at least one pack of each kind. No forecast. The spare is the one (0 to 80%, in steps of 5) that made the most money on the warm-up days, one for donuts and one for Munchkins. Beside it, for reading: the same with 20%.
 4. **The same cut everywhere**: the store's usual order less the share our rule takes off over the whole exam, the same for every store and day, not even rounded to packs. It is told that share after the fact, which favors it. **If we don't beat this one, the money comes from ordering less, not from knowing the day.**
 5. **The store's own share, no forecast** (the checker's rival): over all the days a store has on file through D minus 2, the share of what came that was rung up; of those shares the one that (price less cost) / price of the days stay under (about the 78th in a hundred for donuts), at most 1. The order is what came that day times that share, up to a full pack, never above what came. Munchkins the same way with their own price and cost, never under one pack of each kind. It sees the store's own order for the day, big pre-orders and all, which our rule doesn't. **If we don't beat it, the forecast isn't earning its place.**
 6. The usual order, unchanged (for reading only).
@@ -108,7 +118,7 @@ The money rule against the order as it came, totals, donuts and Munchkins each o
 
 **The headline says in so many words: "if everybody whose flavor is gone takes another."** A score of totals can't avoid that: it lets a smaller order lose only the donuts past the total. That is the kindest case. Right beside it, same size, the same figure if half do and if nobody does. Those two are estimates, because nobody knows what was wanted by flavor.
 
-Donuts and Munchkins are **two chances at a pass**. They are never added up, both are always reported, and the one that passes never leads alone. With two chances, one false pass is about twice as likely as with one.
+Donuts and Munchkins are **two separate questions**, each with its own pass line. They are never added up, both are always reported, and the one that passes never leads alone. Asking twice makes a lucky pass twice as likely, so the bar is raised: the range shown is 95%, but to pass, the low end of the wider **97.5% range** has to be above zero.
 
 **Named risks, right under it, never folded in:**
 
@@ -126,18 +136,19 @@ Days count because one snow day hits every store. With 14 days a range is rough,
 
 ## What counts as what, for donuts and for Munchkins each
 
-**Pass**: all seven hold.
-1. The low end of the range is above zero.
-2. It beats the same cut everywhere, and the store's own share.
+**Pass**: all eight hold.
+1. The low end of the 97.5% range is above zero.
+2. On average it beats the same cut everywhere, the store's own share, and the middle of the last 8 plus a fixed spare.
 3. It is better at more than half the stores.
 4. It is still above zero on average if the drink goes too.
 5. It is still above zero on average if only half take another flavor.
 6. It is still above zero on average with the visits forecast turned off (that forecast was tuned on 2026).
 7. The leak tests hold.
+8. It doesn't live in one corner: still above zero on average with any one week left out, and with the three biggest stores left out.
 
 **Fail**: any one holds.
 1. On average it makes less than the order as it came.
-2. It makes less than the same weekday last week, or than the middle of the last 8 plus 20%.
+2. It makes less than the same weekday last week, or than the middle of the last 8 plus a fixed spare.
 3. It is worse at half the stores or more.
 4. A leak test below fails.
 
@@ -152,6 +163,23 @@ If it beats the order as it came but not the same cut everywhere, we say: order 
 - Shown if nobody, half, or everybody takes another flavor.
 - **What this can't fix**: halves of the same picks still share the same lean. Boxes are half of all donuts and carry few picks. If boxes are filled differently, both halves are wrong together. Only a count can tell.
 - **The money with flavors in** (the "half" and "nobody" rows beside the headline): what sold that day is split by the half B shares, never more of a kind than came, adding up to what really sold. The order as it came loses nothing, because that is what it sold. A new order loses each kind it has too few of, less the share who take another. Kinds the register doesn't name are split as they came.
+
+## Is it solid? Shown every time
+
+None of these can rescue a result. Each is the gain a store and day for the money rule:
+
+- by weekday, by store size (three groups by what they take), by state
+- leaving out each week in turn, and the three biggest stores one at a time and together
+- kitchen cost 20% up and down; price 20% up and down
+- days that may have sold out, in and out
+- one day ahead and two
+- Munchkins held to a fifth, to 30%, and not held at all
+
+A gain that lives in one week or in three stores is not a gain.
+
+## The live test (exam 3)
+
+`donut_live_test` holds one line for each store, day, group, days ahead (1 and 2) and rule, written by the morning job at 7:52 Central. A line is **only ever added**: a second run the same morning changes nothing, and a day is never written on or after the day itself. Each line has the version (`2027-01-a`), the time it was made, how far the register and the orders it knew went, and the price and cost used. Saved beside the money rule: the page's rule, Munchkins at 30% and without a limit, last week's order, the middle of the last 8 plus the fixed spare and plus 20%, the store's own share, and the usual order. Scoring only reads it. First day: January 3 one day ahead, January 4 two days ahead. Nothing about it is shown before 28 days are in.
 
 ## Leak tests
 
@@ -181,3 +209,4 @@ Kept for the checker: one line for each store, day and rule with order, came, ru
 | Jan 1, 7:25 PM | The page says "Being retested" and shows no savings |
 | Jan 1, 7:30 PM | This plan. The load had reached the newest exam days; I have not looked at any result on them. Looked at so far: how many store-days were loaded, and which days have a holiday's name |
 | Jan 1, 7:50 PM | **The independent checker's objections, all taken**: the headline says what it assumes about flavors, with half and none beside it; passing needs the half row and the run without the visits forecast above zero; what 14 days can show is written down; the wider of two ranges; two chances, never added; the store's own share as a rival; how many same weekdays; without the best and worst days; part of "left" really wanted; nothing later than D minus 2. The checker's own December figures for our old orders, donuts a store and day: +$3.60 if everybody takes another flavor, -$5.65 if half do, -$14.90 if nobody does |
+| Jan 1, 8:10 PM | The owner asks for a sturdy test. Added: three exams, the raised bar, the simple rule with a fixed spare as a rival to beat, the list of slices, two more conditions to pass. December is still the only thing looked at |
