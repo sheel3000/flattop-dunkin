@@ -20,9 +20,10 @@ import { asStores, enough, foodWhole, type PData } from "@/dunkin/periodData";
 import { periodLooks } from "@/dunkin/periodLooks";
 import { DayLine, DayReasons } from "@/dunkin/weatherparts";
 import { HomeStreaks, SlipLine } from "@/dunkin/streakparts";
+import { AheadTab, HomeAhead, SurpriseLine } from "@/dunkin/forecastparts";
 import { BOOK, FOOD_ALL, FLOOR, KINDS, LINE, MISSING, chgOf, checkChg, checkOf, foodAt, foodRows, foodSum, headFor, holIn, laborPct, laborPct7, looks, middle, monthName, nameOf, otPremium, pc1, placeOf, signed, span, txChg, upDown, useWorth, whySales, yearChg, type Food, type FoodRow, type Head, type Look, type Side, type WStore, type Worth } from "@/dunkin/worth";
 
-const TABS = [{ k: "", l: "Overview" }, { k: "worth", l: "Worth a look" }, { k: "ranks", l: "Ranks" }, { k: "food", l: "Food cost" }];
+const TABS = [{ k: "", l: "Overview" }, { k: "ahead", l: "Next 7 days" }, { k: "worth", l: "Worth a look" }, { k: "ranks", l: "Ranks" }, { k: "food", l: "Food cost" }];
 const open = (code: string) => go("store", code);
 
 // ---- one thing worth a look: what, where, the dollars a week it is ranked by, and on a tap how it was worked out
@@ -88,7 +89,7 @@ function WorthTab({ L, ready, w, missing, busy, v, tags }: { /** a month or a ra
   return <><Card title={big.length ? big.length + (big.length === 1 ? " thing" : " things") + " worth a look" : "Worth a look"} sub={"Most dollars a week first, " + (v ? v.label : wd(w!.day!) + " " + md(w!.day!))} tags={tags} info={v ? periodRules(v) : RULES}>
       <div className="mb-2"><Chips label="Kind" o={["All"].concat(kinds.map((x) => KINDS[x]))} v={kind} on={(x) => { setKind(x); setSmall(false); setN(20); }} n={(x) => of(x).filter((r) => r.usdWeek >= FLOOR).length} /></div>
       {busy ? <p role="status" className="mb-1 flex items-center gap-2.5 rounded-lg bg-fu-track px-3 py-2 text-[14px] leading-snug text-fu-body"><i className="size-2 shrink-0 animate-pulse rounded-full" style={{ background: BLUE }} />{busy}</p> : null}
-      {kind === "All" ? <SlipLine /> : null}
+      {kind === "All" ? <><SurpriseLine /><SlipLine /></> : null}
       {big.length ? <ol>{big.slice(0, n).map((r) => <LookRow key={r.id} r={r} />)}</ol> : <None icon="check" t="Nothing over $100 a week here" />}
       {big.length > n ? <button type="button" onClick={() => setN(big.length)} className="h-11 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">Show all {big.length}</button> : null}
       {rest.length ? <div className="border-t border-border pt-1"><button type="button" aria-expanded={small} onClick={() => setSmall(!small)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[15px] text-muted-foreground hover:text-foreground"><span>{rest.length} smaller {rest.length === 1 ? "one" : "ones"}, under ${FLOOR} a week each</span><Icon name="chevron-down" size={18} className={cn("shrink-0 transition-transform", small && "rotate-180")} /></button>{small ? <ol>{rest.map((r) => <LookRow key={r.id} r={r} />)}</ol> : null}</div> : null}
@@ -196,6 +197,7 @@ export function Home() {
   const lede = day + ", " + mdY(S.day) + (all ? "" : ", " + scopeLabel());
   const waitFood = FOOD_ALL && !(fd.d && fd.d.stores) && !fd.err, waitPrices = all && !pr.d && !pr.err, busy = sub === "worth" && (waitFood || waitPrices) ? "Still working out " + [waitFood ? "food cost by store" : "", waitPrices ? "vendor prices" : ""].filter(Boolean).join(" and ") + " from the bills. They join the list when they are in." : "";
   const rest = [!asked.stores ? "Food cost by store" : "", all && !asked.prices ? "vendor prices" : ""].filter(Boolean).join(" and "), restLine = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) + (rest.includes(" and ") ? " are not in this short list." : (rest.startsWith("F") ? " is" : " are") + " not in this short list.") : "";
+  if (long && sub === "ahead") return <Page title="Home" sub={v.label + (all ? "" : ", " + scopeLabel())} tabs={tabs}><AheadTab /></Page>;
   if (long) {
     const at = P ? { v, min: enough(P) } : undefined, list = own ? PL : L, in7 = own ? undefined : <Fixed>7 days to {wd(S.day)}, {md(S.day)}</Fixed>, ready = own ? !!P : short;
     return <Page title="Home" sub={v.label + (all ? "" : ", " + scopeLabel())} tabs={tabs} info={[["Source", "Read from Crunchtime, added up over " + v.label + "."], ["No grades", "Only food cost has a target, and every other number is a store against its own history or against the middle store."]]}>
@@ -204,7 +206,8 @@ export function Home() {
         sub === "ranks" ? <RanksTab w={null} L={PS} fd={null} day={S.day} by={rankBy} setBy={setRankBy} P={P} /> : <>
           <PeriodHead v={v} d={P} codes={codes} />
           <PeriodLine v={v} d={P} />
-          <WorthCard L={list} ready={ready} err={own ? "" : w.err} again={w.again} rest={own ? "" : restLine} v={own ? v : undefined} top={<SlipLine />} tags={in7 || <Part v={v} d={P} labor />} />
+          <HomeAhead />
+          <WorthCard L={list} ready={ready} err={own ? "" : w.err} again={w.again} rest={own ? "" : restLine} v={own ? v : undefined} top={<>{own ? null : <SurpriseLine />}<SlipLine /></>} tags={in7 || <Part v={v} d={P} labor />} />
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"><Movers w={null} L={PS} at={at} /><FoodCard fd={fd.d} err={fd.err} day={S.day} on={on} all={all} /></div>
           <HomeStreaks />
           <PeriodGaps v={v} d={P} />
@@ -216,12 +219,14 @@ export function Home() {
   }
   return <Page title="Home" sub={lede} tabs={tabs} info={[["Source", "Read from Crunchtime, which has each day the morning after. Today as it happens is on the Today page."], ["No grades", "Only food cost has a target, and every other number is a store against its own history or against the middle store."]]}>
     {w.err && !d ? <Oops t={w.err} again={w.again} /> : !d || !h ? <><Wait h={innerWidth < 768 ? 520 : 330} /><Wait h={340} /></> :
+      sub === "ahead" ? <AheadTab /> :
       sub === "worth" ? <WorthTab L={L} ready={short} w={d} missing={missing} busy={busy} /> :
       sub === "ranks" ? <RanksTab w={d} L={St} fd={fd.d} day={S.day} by={rankBy} setBy={setRankBy} /> :
       sub === "food" ? <FoodTab fd={fd.d} err={fd.err} again={fd.again} day={S.day} on={on} all={all} /> : <>
         <DayLine ok={short} />
         <Changed h={h} w={d} ok={short} />
-        <WorthCard L={L} ready={short} err="" again={w.again} rest={restLine} top={<SlipLine />} />
+        <HomeAhead wait={!short} />
+        <WorthCard L={L} ready={short} err="" again={w.again} rest={restLine} top={<><SurpriseLine wait={!short} /><SlipLine /></>} />
         {all && short ? <TopInsights n={4} /> : null}
         <HomeQuestions wait={!short} />
         <HomeStreaks wait={!short} />

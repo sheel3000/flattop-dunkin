@@ -19,6 +19,7 @@ at the Chicago clock itself, or does no harm the second time.
 | 7:40 | `kept-answers` | Works out Find money and Delivered and rung up | Nothing |
 | 7:45 | `kept-donuts` | Works out the Donuts pages and the donut order finding | Nothing |
 | 7:47 | `kept-streaks` | Works out Streaks (Home, Stores > Streaks, each store's page) | Nothing |
+| 7:48 (again 8:48 and 9:48 when yesterday's sales came late) | `forecast-morning` | Keeps this morning's forecast of sales and checks for the days ahead, and scores the mornings so far. About 8 seconds. The suggested donut orders read it at 7:52 | Yesterday's sales |
 | 7:50 | `kept-moneyback` | Works out Donuts > Money back | Nothing |
 | 7:52 | `kept-suggest` | Donuts > Orders > Suggested: the test for the newest days, suggestions for the next six days, and the score of the days that are in. About 47 seconds. It orders and sends nothing | The register days from 7:45 |
 | Mondays 8:10 (9:10 in summer) | `weather-effects` | Works out again what weather and holidays moved with. About 8 seconds | Nothing |

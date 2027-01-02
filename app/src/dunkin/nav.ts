@@ -14,7 +14,7 @@ export type Group = { k: string; l: string; i: IconName; tabs: Tab[]; was: strin
 
 const one = (l: string, page: string, sub = "", words?: string): Tab => ({ l, parts: [{ l, at: [page, sub], words }] });
 export const GROUPS: Group[] = [
-  { k: "home", l: "Home", i: "home", was: ["Home"], tabs: [one("Overview", "home"), one("Worth a look", "home", "worth"), one("Ranks", "home", "ranks", "ranking best worst")] },
+  { k: "home", l: "Home", i: "home", was: ["Home"], tabs: [one("Overview", "home"), one("Next 7 days", "home", "ahead", "forecast expected sales ahead month lands"), one("Worth a look", "home", "worth"), one("Ranks", "home", "ranks", "ranking best worst")] },
   { k: "today", l: "Today", i: "calendar", was: ["Today"], tabs: [one("The day", "today", "", "overview yesterday sales"), one("Today so far", "today", "sofar", "live registers kitchen screen"), one("The counter", "today", "counter", "drive-thru quarter-hour")] },
   { k: "money", l: "Find money", i: "sparkle", was: ["Find money"], tabs: [one("Findings", "money", "", "insights savings"), one("Questions", "money", "questions", "ask answers notes floating managers")] },
   { k: "stores", l: "Stores", i: "store", was: ["Stores"], tabs: [one("Table", "stores", "", "every store"), one("Over time", "stores", "days"), one("Compare", "stores", "compare"), one("Years", "stores", "years", "months year ago same stores new stores comps"), one("Streaks", "stores", "streaks", "comp comps weeks in a row slipping same stores")] },

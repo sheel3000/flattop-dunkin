@@ -1,7 +1,7 @@
 // Every address the dashboard has had, and where it lands now. Read by nav.test.ts (the source) and nav.draw.ts (the built app).
 /** Where each old address lands: group > tab > part. A store or a finding sits in its group with no tab picked */
 export const WAS: Record<string, string> = {
-  "home": "Home > Overview", "home/worth": "Home > Worth a look", "home/ranks": "Home > Ranks", "home/food": "Buying > Food cost > Against 28%", "use": "Buying > Food cost > Should have used",
+  "home": "Home > Overview", "home/ahead": "Home > Next 7 days", "home/worth": "Home > Worth a look", "home/ranks": "Home > Ranks", "home/food": "Buying > Food cost > Against 28%", "use": "Buying > Food cost > Should have used",
   "money": "Find money > Findings", "money/labor": "Find money", "money/use": "Find money", "money/bacon": "Find money", "money/questions": "Find money > Questions", "today": "Today > The day", "today/counter": "Today > The counter", "today/sofar": "Today > Today so far", "sales": "Today > The day",
   "stores": "Stores > Table", "stores/table": "Stores > Table", "stores/days": "Stores > Over time", "stores/compare": "Stores > Compare", "stores/years": "Stores > Years", "stores/order": "Sales > How people order", "stores/100001": "Stores", "store/100001": "Stores",
   "labor": "Labor > Overview", "labor/week": "Labor > Overview", "labor/overtime": "Labor > Overtime", "labor/hours": "Labor > Busy hours", "schedule": "Labor > Schedule", "schedule/100001_2030-01-06": "Labor > Schedule",
