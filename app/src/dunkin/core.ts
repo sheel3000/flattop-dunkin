@@ -1,5 +1,5 @@
 // Sign-in, the database reads the pages use, the days and stores added up for them, and the little bit of state the shell keeps. Nothing in this file writes anything.
-// What the app writes is not written from here: a store's week (dunkin_schedule_save), bags typed in on Donuts > Money back (dunkin_moneyback_save), questions and answers (dunkin_question_save), payout files. Everything else is read-only.
+// What the app writes is not written from here: a store's week (dunkin_schedule_save), bags typed in on Donuts > Money back (dunkin_moneyback_save), questions and answers (dunkin_question_save), royalty, rent and taxes (dunkin_profit_number_save), payout files. Everything else is read-only.
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { host } from "@/lib/host";
