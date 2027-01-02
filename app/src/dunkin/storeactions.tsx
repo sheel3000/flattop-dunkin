@@ -43,9 +43,11 @@ export function Move({ code, a, d }: { code: string; a: Act; d: Ans }) {
 const Quiet = ({ icon, t, s }: { icon: IconName; t: string; s: string }) => <div className="flex items-start gap-3 border-t border-border py-3 first:border-t-0"><span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fu-track text-fu-body"><Icon name={icon} size={18} /></span><div className="min-w-0"><p className="text-[15px] font-medium leading-snug text-foreground">{t}</p><p className="text-[14px] leading-snug text-muted-foreground">{s}</p></div></div>;
 /** The top of a store's page */
 export function StoreDo({ code }: { code: string }) {
-  const q = useAsk<Ans>("dunkin_store_read", { p_store: code }), d = q.d, s = d?.stores?.[code], [all, setAll] = React.useState(false);
+  const q = useAsk<Ans>("dunkin_store_read", { p_store: code }), d = q.d, s0 = d?.stores?.[code], [all, setAll] = React.useState(false);
   if (!d) return q.err ? <Oops t={q.err} again={q.again} /> : <Wait h={260} />;
-  if (d.none || !d.allowed || !s) return null;
+  if (d.none || !d.allowed || !s0) return null;
+  // a move worth under $200 a year isn't worth a manager's morning. When that is all a store has, it still shows
+  const big = s0.acts.filter((a) => (a.usd_high ?? a.usd) >= 200), s = { ...s0, acts: big.length ? big : s0.acts };
   const p = people(s, d), L = all ? s.acts : s.acts.slice(0, FIRST), more = s.acts.length - FIRST;
   return <Card title="What we'd do here" sub={s.acts.length ? "Most dollars first. Tap one for the steps" : undefined} right={<See onClick={() => go("bystore")} label="What we'd do at every store">Every store</See>} info={ABOUT(d)} data-do={code}><div>
     {s.acts.length ? L.map((a) => <Move key={a.kind + (a.name || "")} code={code} a={a} d={d} />) : <Quiet icon="check" t="Nothing clear to change" s={looked(s)} />}
