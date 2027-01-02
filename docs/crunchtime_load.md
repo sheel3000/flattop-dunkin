@@ -309,8 +309,21 @@ check or one person.
 
 - One row a store, day, hour and way of ordering: checks with a drink, food, a donut, both; pieces; checks with one, two, three or more pieces; drinks by
   cup; amounts. About 55 rows a store a day.
-- A check comes as its own group with its items, linked by `checkNumber`. `revenueCenter` on the item says how it was ordered: a code (1, 3, 9, 10, 17, 18,
-  20, 21 seen so far). The names are not in this feed. Set them only after comparing a whole month with Oracle's order types by store.
+- A check comes as its own group with its items, linked by `checkNumber`. `revenueCenter` on the item says how it was ordered, as a code.
+  The codes are Oracle's order types: each store's November 2026 amount by code against Oracle's net by order type for the same month.
+
+  | `way` | Order type | Stores compared | Middle store is off by |
+  |---|---|---|---|
+  | 3 | Drive Thru | 42 | 0.03% |
+  | 10 | Mobile DT | 41 | 0.00% |
+  | 1 | Eat In | 46 | 0.08% |
+  | 9 | Mobile Walk In | 46 | 0.00% |
+  | 17, 18 | Kiosk Eat In, Kiosk Carry Out | 40, 40 | 0.00% |
+  | 21, 20, 19 | DoorDash, Uber Eats, Grubhub | 43, 46, 37 | 0.00% |
+  | 15 | Mobile Guest | 34 | 1.67% |
+  | 7, 6 | Online Order, Mobile Order | 6, 5 | 0.00% |
+
+  Any other code: not named yet. Show it as "other", don't guess.
 - What is a drink, food or a donut goes by the name on the register (`kindOf`). New names fall to `other`.
 - Proof on one busy store-day: the same checks as the hours read in every hour, and amounts that add up to net sales to the cent.
 - **Donuts by hour.** The same call also fills `ct_donut_hours` (`20270102113000_donut_hours.sql`): every donut, fancy and Munchkin line of the register by
