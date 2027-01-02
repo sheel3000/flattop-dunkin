@@ -1,0 +1,13 @@
+/* The Affect UI Pro components (components/ui/*-clean.tsx, the same files app.flattop uses) read --aui-*. Here those names point at this app's
+   own colors, so they look like the rest and turn dark with it. Change a color in ingot/loopo.css, never in a component. */
+:root, [data-system], [data-theme="dark"], .dark {
+  --aui-font: var(--fu-font);
+  --aui-ink: var(--fu-ink); --aui-muted: var(--fu-muted); --aui-placeholder: color-mix(in srgb, var(--fu-muted) 70%, transparent);
+  --aui-surface: var(--fu-surface); --aui-subtle: var(--fu-hover);
+  --aui-border: var(--fu-line); --aui-border-strong: var(--fu-line-strong);
+  --aui-primary: var(--fu-body); --aui-on-primary: var(--fu-surface);
+  --aui-blue: var(--fu-blue); --aui-focus: color-mix(in srgb, var(--fu-blue) 70%, transparent);
+  --aui-red: var(--fu-negative); --aui-danger: var(--fu-negative-text); --aui-green: var(--fu-positive); --aui-success: var(--fu-positive-text);
+  --aui-radius-sm: var(--fu-radius-xs); --aui-radius: var(--fu-radius-sm); --aui-radius-lg: var(--fu-radius-lg);
+  --aui-shadow-card: var(--fu-shadow-card); --aui-shadow-popover: var(--fu-shadow-overlay);
+}

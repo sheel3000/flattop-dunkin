@@ -2,7 +2,7 @@
 // Every name here is made up ("Person A"). Real names never go in this repo.
 import assert from "node:assert/strict";
 import { addUp, readCell, type Row, type Shift } from "../src/dunkin/schedule.ts";
-import { addShift, asPct, builtFrom, builtShort, canEdit, cellText, copyToDays, dayNeeds, daySpan, fit, hm, hmText, inWindow, laborOf, long, moveShift, needFor, needLine, notInRoster, notOnWeek, onForecast, openHours, people, plannedWorked, pullEnd, pullStart, removeShift, rolesOf, setCell, setOff, setShift, shiftText, showBefore, shiftsIn, short, slide, snap, tidyActual, tidyDemand, tidyRoster, timeText, usualShifts, warnLines, warnings, type RosterPerson } from "../src/dunkin/schedule/model.ts";
+import { addShift, asPct, builtFrom, builtShort, canEdit, cellText, copyToDays, dayNeeds, daySpan, fit, leastOf, hm, hmText, inWindow, laborOf, long, moveShift, needFor, needLine, notInRoster, notOnWeek, onForecast, openHours, people, plannedWorked, pullEnd, pullStart, removeShift, rolesOf, setCell, setOff, setShift, shiftText, showBefore, shiftsIn, short, slide, snap, tidyActual, tidyDemand, tidyRoster, timeText, usualShifts, warnLines, warnings, type RosterPerson } from "../src/dunkin/schedule/model.ts";
 
 let n = 0; const ok = (name: string, f: () => void) => { f(); n++; void name; };
 const R = (name: string, ...c: string[]): Row => ({ n: name, c: Array.from({ length: 7 }, (_, i) => c[i] || "") });
@@ -234,6 +234,18 @@ ok("planned next to worked", () => {
   // an overnight shift counts on the day it starts; a day not worked yet has nothing beside it
   assert.equal(P2[1].planned, 10); assert.equal(P2[1].worked, false); assert.equal(P2[1].clocked, null); assert.equal(P2[1].usualChecks, 100); assert.equal(P2[2].usualChecks, null);
   assert.equal(plannedWorked(W, WEEK, null, null).every((x) => !x.worked && x.usualSales == null), true);
+});
+ok("an open hour keeps the fewest people wanted, overnight with its own number at a store that never closes", () => {
+  const open = (from: number, to: number, all = false) => ({ from, to, all_day: all, days: 8, hours: Array.from({ length: to - from }, (_, i) => from + i) }), day = (o: any, by: Record<number, number>) => tidyDemand({ days: [{ day: "2027-01-04", n_days: 8, based_on: [], basis: "weekdays", hours: Object.entries(by).map(([h, c]) => ({ hour: Number(h), checks: c, sales: c * 8 })), open: o }] }).days[0], none = Array(24).fill(0);
+  // 2 AM has well under a visit: nobody was asked for before, one is now that the store is known to be open
+  const all = day(open(0, 24, true), { 2: 0.4, 7: 60, 14: 26, 23: 3 }), L = dayNeeds(all, none, 25); assert.deepEqual([2, 7, 14, 23].map((h) => L[h].need), [1, 2, 1, 1]); assert.equal(L[2].word, "thin"); assert.equal(L.every((x) => x.need! >= 1), true);
+  const M = dayNeeds(all, none, 25, leastOf({ checks_per_person_hour: null, least_night: 2 })); assert.deepEqual([2, 4, 5, 14, 21, 22].map((h) => M[h].need), [2, 2, 1, 1, 1, 2]);
+  const two = dayNeeds(all, none, 25, leastOf({ checks_per_person_hour: null, least_on: 2 })); assert.deepEqual([2, 7, 14].map((h) => two[h].need), [2, 2, 2]); assert.deepEqual(daySpan(all, []), { from: 0, to: 1440 });
+  // a store that closes: the night number never counts, and a shut hour asks for nobody
+  const shut = day(open(5, 20), { 5: 0.3, 7: 60, 19: 2 }), N = dayNeeds(shut, none, 25, { on: 1, night: 3 }); assert.deepEqual([4, 5, 7, 19, 20, 23].map((h) => N[h].need), [0, 1, 2, 1, 0, 0]); assert.deepEqual(openHours(shut), [5, 19]); assert.deepEqual(daySpan(shut, []), { from: 4 * 60, to: 21 * 60 });
+  // no hours on file, a holiday for one: as it was
+  const old = day(undefined, { 7: 60, 20: 0.5 }); assert.equal(old.open, undefined); assert.equal(dayNeeds(old, none, 25)[20].need, 0); assert.equal(dayNeeds(day(open(5, 20), { 7: 60 }), none, null)[7].need, null);
+  assert.deepEqual(tidyRoster({ settings: { least_on: 2, least_night: "3" } }).settings, { checks_per_person_hour: null, least_on: 2, least_night: 3 }); assert.deepEqual(tidyRoster({ settings: { least_on: 0, least_night: 99 } }).settings, { checks_per_person_hour: null });
 });
 ok("a person's usual shifts, this weekday first, then the store's most common", () => {
   const now = [R("Person A", "6am-2pm", "6am-2pm", "5am-1pm"), R("Person B", "2pm-10pm", "2pm-10pm", "2pm-10pm")], last = [R("person a", "5am-1pm", "6am-2pm"), R("Person C", "4:30am-11am")];

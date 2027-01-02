@@ -21,7 +21,7 @@ No savings figure from before this plan may be used.
 | | Days | Why |
 |---|---|---|
 | **Exam 1** | November 15 to December 2, 2026 | Never seen. One look |
-| **Exam 2** | **February 15 to March 28 and July 5 to August 15, 2026**, every store and day with a kitchen order on file | Other seasons, the same frozen rule, nothing changed in between. Named before I have seen any of them. One look. See below |
+| **Exam 2** | **February 15 to March 28 and July 5 to August 15, 2026**, every store and day with a kitchen order on file | Other seasons, the same frozen rule, nothing changed in between. Named before I have seen any of them. Meant as one look, scored twice: see the result |
 | **Exam 3, the one that counts** | Live, **January 4 to February 2, 2027**, read on February 5 | Every morning's numbers are saved before the day, with every rival beside them, and can't be rewritten without it showing. Nobody can peek at a day that hasn't happened |
 
 **A saving is claimed only if exams 1 and 2 both pass.** Exam 3 shows it on totals, live. Nothing here is ever called proven. A change to the rule after exam 1 makes a new version, and the count starts over.
@@ -31,7 +31,7 @@ No savings figure from before this plan may be used.
 - **Days**: February 15 to March 28 and July 5 to August 15, 2026, 84 days, set by the coordinator while they were being loaded. They take the place of the three shorter stretches named here earlier the same evening (June, March, August). Nobody had seen a result on either.
 - **The first 21 days of each stretch are to learn from and aren't scored**, as in exam 1. Scored: **March 8 to 28 and July 26 to August 15**, 42 days. Named days apart.
 - **Stores**: every store and day with a kitchen order on file. A store that started later simply has fewer days. A store-day without register pieces is left out and counted.
-- **What was rung up comes from Oracle** this time, not Crunchtime: pieces by button, a store and a day. Checked on December 7 to 13 (one store, equal on every line) and December 26 to 30 (all stores, within 5 pieces a day). It counts a free donut as sold, and it has no dollars.
+- **What was rung up comes from Oracle** this time, not Crunchtime: pieces by button, a store and a day. Checked on December 7 to 13 (one store: donuts equal every day, Munchkins equal on four days and 30 to 90 pieces under on three) and December 26 to 30 (all stores, within 5 pieces a day). It counts a free donut as sold, and it has no dollars.
 - **Price** is therefore each store's own net price a piece in exam 1's days (October 25 to December 2). **Cost** is what the kitchen charged on the day. The result is also shown with the price 20% up and down. If its sign turns on that, it is "not shown".
 - **The rule, the limits, claims A and B and every condition are those of exam 1.** Donuts are shown for reading. Version 2 isn't run: it needs flavors, and Oracle's are named differently.
 - **Whole answers only.** Missing lines at the register would look like a gain: less rung up, more packs off, fewer missed. So a store-week counts only if, each day, Oracle's own total for donuts and for fancies equals its lines and equals what was filed. Otherwise it is left out and counted. Left out too: days whose pieces of everything a check are under 0.6 or over 1.6 times the store's middle (Oracle sometimes doubles a day), decided on everything the store sold, never on donuts or Munchkins.
@@ -223,7 +223,7 @@ Kept for the checker: one line for each store, day and rule with order, came, ru
 
 **Redone by the independent checker from the raw rows with its own code: the same $5.82, the same 37 stores better and none worse, all 644 orders the same** (its ranges: $3.69 to $8.22 redrawn, $3.36 to $8.28 by day and store together). Run once, January 1, 2027, 10:31 PM Central, program a17ef93 (at commit a0dc2a7). 644 store-days, 46 stores, 14 days, November 15 to December 2 without Thanksgiving's four. One store-day left out (no register items). No store-day had too little history. Written down as it came out.
 
-**Munchkins, the main question. If everybody whose kind is gone takes another, it would have made at least $3.72 a store and day more, $5.82 on average, $8.19 at most (95%). Half take another: $3.99. Nobody does: $2.17.**
+**Munchkins, the main question. If everybody whose kind is gone takes another, it would have made at least $3.36 a store and day more, $5.82 on average, $8.28 at most (95%, the widest of the ranges worked out). Half take another: $3.99. Nobody does: $2.17.**
 
 | | Order | Left | Short | Gain a store and day | 95% range | Stores better, worse |
 |---|---|---|---|---|---|---|
@@ -237,18 +237,56 @@ Kept for the checker: one line for each store, day and rule with order, came, ru
 
 - **Claim A, "one pack less where two don't sell" makes more money: PASS.** All seven conditions hold. Low end at the raised bar $3.53. If the drink goes too $5.70. If a quarter of what wasn't rung up was wanted $5.70. Without any one week $4.66 or more, without the three biggest stores $5.00.
 - **Claim B, this is the rule to use: NO.** It beats nothing under the same limits: +$0.01, +$0.01 and +$0.19, low ends below zero. The gain comes from the limits. Any simple way does as well.
-- It changed 299 of the 644 store-days and made $12.54 on each of those. Every one of the 14 days was above zero ($1.33 to $11.17).
-- **Where the money is**: the third of the stores that take most $12.75, the middle third $3.74, the smallest $0.51. At nine stores nothing changed: one pack of each kind already, or a pack would be more than a fifth.
+- It would have changed 299 of the 644 store-days and made $12.54 on each of those. Every one of the 14 days would have been above zero ($1.33 to $11.17).
+- **Where the money is**: the third of the stores that take most would have made $12.75, the middle third $3.74, the smallest $0.51. At nine stores nothing changed: one pack of each kind already, or a pack would be more than a fifth.
 - Leak tests hold: 0 of 644 orders change when the future is left in.
 - Thanksgiving's four days, apart: +$6.73 to +$11.01.
 - **What could turn it: giveaways.** If part of what wasn't rung up had been handed out before it could be sold, the gain is smaller. The checker's figures for these days, with half handed out first: +$5.23 if everybody takes another kind, -$0.74 if half do, -$6.71 if nobody does. The gain is gone at 74%, 46% and 26% handed out. Our own sum, with flavors drawn a little wilder, says 74%, 41% and 16%. Munchkins handed out at close because they were left cost nothing to lose.
 - **It would have made this.** No store ordered fewer. It is worked out from what came and what was rung up.
 
-**Donuts, for reading, no claim.** The two small things we suggest made +$0.37 (-$0.07 to $0.98): nothing shown. Version 2 made +$1.31 if everybody takes another flavor (-$6.88 to $9.20), -$7.41 if half do, -$16.14 if nobody does. The program also prints donut orders trimmed by up to a fifth: +$15 on totals. **That isn't a result**: it assumes everybody whose flavor is gone takes another, nobody asked that question beforehand, and on December such trims lost money once half the people don't. It says how much is at stake in finding out which flavors run out.
+**Donuts, for reading, no claim.** The two small things we suggest would have made +$0.37 (-$0.07 to $0.98): nothing shown. Version 2 would have made +$1.31 if everybody takes another flavor (-$6.88 to $9.20), -$7.41 if half do, -$16.14 if nobody does. The program also prints donut orders trimmed by up to a fifth: +$15 on totals. **That isn't a result**: it assumes everybody whose flavor is gone takes another, nobody asked that question beforehand, and on December such trims lost money once half the people don't. It says how much is at stake in finding out which flavors run out.
 
 **Flavors, an estimate**: at the same total our split would miss 4.9 donuts a day fewer than the store's own (2.9 to 7.1), better at 44 of 46 stores. Both sides of that come from the same picks, which lean toward what sells one at a time.
 
 By the plan, no saving is claimed until exam 2 passes as well.
+
+## Exam 2: the result
+
+**Scored twice. Our loader had dropped 65 donut order lines and the sales of 48 store-days, one of which belonged in the result. Repaired, it gives $4.45 instead of $4.44, with the same verdicts. The first run stands.** First run January 1, 2027, 11:13 PM Central, both programs as cleared (e9a9be5). 1,615 store-days, 46 stores, 42 days: March 8 to 28 and July 26 to August 15, 2026. All 552 store-weeks on file and whole. Left out: 279 store-days without a kitchen delivery on file (mostly stores that weren't on the order sheet yet in spring), 38 without register items or doubled by Oracle. **The independent checker redid it from the raw rows with its own loader: +$4.45, 1,616 store-days, every order the same as in the repaired run** ($3.14 to $5.76 by day and store together; 36 stores better, 0 worse, 10 the same).
+
+**Munchkins, the main question. Ordering without the packs the rule takes off would have made $4.44 a store and day more, if everybody whose kind is gone takes another ($3.08 to $5.83, 95%). Half take another: $2.20. Nobody does: nothing (-$0.05).**
+
+| | Days | Order | Left | Gain a store and day | 95% range | Stores better, worse |
+|---|---|---|---|---|---|---|
+| **Both together, the result** | 42 | 583 (came: 649) | 247 | **+$4.44**; half +$2.20; nobody about nothing | $3.08 to $5.83 | 36, 0 |
+| Spring on its own | 21 | 590 | 242 | +$4.31 | $2.80 to $5.95 | 32, 0 |
+| Summer on its own | 21 | 578 | 252 | +$4.57 | $3.02 to $6.22 | 32, 0 |
+
+- **Claim A, "one pack less where two don't sell" makes more money: PASS**, in both seasons, all seven conditions. Low end at the raised bar $2.88. If the drink goes too $3.84. Price 20% down +$4.57, 20% up +$4.32: the sign doesn't turn.
+- **Claim B, this is the rule to use: NO**, as in exam 1. Every pack the limits allow does as well (+$4.45).
+- Leak tests hold: 0 of 1,615 orders change when the future is left in. Each of the 42 days is above zero.
+- The third of the stores that take most would have made $8.76, the middle third $3.08, the smallest $0.32. At 10 stores nothing changed.
+- Without store-days under half the store's usual Munchkins a check: +$4.61. Without the store-days that sold a sleeve with no number in its name: the same +$4.44 (half +$2.20, nobody about nothing). Claim A doesn't change.
+- **What could turn it.** Of what wasn't rung up, a quarter handed out before it could be sold: +$4.12 if everybody takes another, +$0.15 if half do, -$3.81 if nobody does. Half handed out: +$3.10, -$3.24, -$9.57. The gain is gone at 68%, 26% and 0% handed out. **That is thinner than in exam 1, and it is why this stays a test until stores count.**
+- **For reading only: the 24-hour stores.** Without them +$3.87 ($2.55 to $5.34; spring $3.71, summer $4.02). The four of the six that had kitchen orders on file here, by themselves: +$9.51 ($5.32 to $12.97). They are big. What they sell from midnight until the delivery comes from the day before's order.
+- 42 days here are two stretches: two seasons seen once each.
+
+**A fault in our loading program, found after the run.** It didn't close two files, so their last lines never reached the local copy: 65 of 71,765 order lines, all donuts, and the sales of 48 store-days. One of those belonged in the result (344422 on August 15). Repaired and run again beside the first: **+$4.45 ($3.09 to $5.84)**, 1,616 store-days, every other order the same, the same verdicts. The first run stands as the result. The loader now stops if a line is missing. Exam 1's loader had every line.
+
+**Donuts, for reading, no claim.** The two small things we suggest: +$0.27 (-$0.16 to $0.88), worse at 19 stores and better at 3. Nothing shown, again. Trims by up to a fifth print +$10 on totals. That isn't a result, for the reason given under exam 1.
+
+### What may be said
+
+Both exams passed and the checker redid both, so the claim may be made, in these words:
+
+> On 56 days in three seasons the rule had never seen, this would have been worth about $4 to $6 a store a day if people take another kind when theirs is gone, and about $2 to $4 if only half do. No store came out worse. Nobody has tried it in a store yet.
+
+Always beside it:
+
+- **Nobody takes another kind: no gain.** A quarter handed out during the day and only half take another: about nothing too. Nobody has counted either.
+- The 46 Illinois stores on the donut kitchen's sheet, where two packs or more of a kind come. It changes something at 42 of them. 18 stores bring 81% of it by the checker's count (82% by ours). They are marked "Start here" on the page, by store number only.
+- Any simple way of taking a pack off does as well. At most a fifth, whole packs, one pack of each kind kept.
+- **No yearly figure.** 56 days aren't a year.
 
 ## Log
 
@@ -271,3 +309,7 @@ By the plan, no saving is claimed until exam 2 passes as well.
 | Jan 1, 11:31 PM | **Exam 1 run, one look.** Claim A passes, claim B doesn't (above). Nothing was changed or run again. The old forecast's named days were worked out without the weather and holiday table, which that copy doesn't have; it touches only its own four Thanksgiving figures. The line-by-line output is kept for the checker, who hasn't redone it yet |
 | Jan 1, 11:45 PM | The checker redid exam 1 and it holds. Exam 2's program written and its rules settled with the checker's points, before any scored day was looked at. Not to be scored until the checker has cleared it |
 | Jan 1, 11:58 PM | Tried exam 2's program on the learning weeks (March 1 to 7, July 19 to 25). Gains were masked; the words of the verdicts there weren't, so I have seen that spring's learning week says pass and summer's says not shown. 7 days each, learning weeks, they count for nothing and nothing was changed for them. Every one of the 512 store-weeks loaded so far is whole |
+| Jan 2, 12:08 AM | **Written before exam 2 is run.** The checker has cleared the program as committed in e9a9be5: run once. Oracle's load ended by itself, "all read"; nothing is read or added after this. Added on the owner's word, **for reading only**: the result without the six stores that ring up all night (306321, 344422, 350816, 355183, 356841 and 358568). There, what sells from midnight until the delivery comes from the day before's order. Also decided: if a button with Munchkins in its name and no number was sold on a scored day, the result without those store-days is shown, and if claim A changes on it, or the sign turns with the price 20% up or down, it is "not shown" |
+| Jan 2, 12:09 AM | **Counted before the run, no result seen.** Store-weeks on file: 552 of 552 (46 stores, 12 weeks). Missing: none. Not whole: none. Left out as doubled by Oracle: 15 store-days, 9 of them in the scored days. Buttons with Munchkins in the name and no number: 5 sleeves in all, one each on five store-days in the scored summer days. Nothing is read or added from here |
+| Jan 2, 12:19 AM | **Exam 2 run, scored twice** (first at 12:13 AM, the repaired copy minutes later). Claim A passes in both seasons, claim B doesn't (above). Afterward a fault in the loader was found and repaired, and the repaired copy was run beside the first: one store-day more, one cent more, nothing else. Nothing in the rule, limits, days or conditions was touched |
+| Jan 2, 12:33 AM | The checker redid exam 2 and it holds. Both exams pass, so the claim is on the page in the checker's words, with what could erase it. "Run once" and "one look" are out of exam 2's result and log. Nothing in the rule or the live test was touched |
