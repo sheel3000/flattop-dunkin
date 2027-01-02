@@ -1,7 +1,7 @@
 // The one button in the top bar that says which days the page shows: a day, a week, a month or any range. A bottom sheet on a phone, a small panel on a laptop.
 // Only what is on file can be picked, and only the kinds the page can show: the rest are grayed out with a few words, so no page ever shows a number for the wrong days.
 import * as React from "react";
-import { Drawer, Seg } from "@/components/kit";
+import { Drawer, Info, Seg } from "@/components/kit";
 import { Icon } from "@/components/ui/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
@@ -59,6 +59,6 @@ export function PeriodPick() {
 }
 /** One quiet line under the top bar when the page shows something near what was picked, not the pick itself */
 /** On a screen whose numbers need weeks, with one day picked: how far back it looks, and why */
-export function SlowPick() { useS(); const s = slowNow(); if (!s) return null; const O: [number, string][] = (s.day ? [[1, label(S.per, H.LATEST)] as [number, string]] : []).concat(LENGTHS), at = O.find((x) => x[0] === s.n) || O[0];
-  return <div data-slow className="no-print flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-border bg-card px-4 py-2 sm:px-6"><p className="text-[14px] leading-snug text-muted-foreground">{s.why}. {s.n > 1 ? "Showing " + at[1] + " to " + label(S.per, H.LATEST) : "Showing one day"}</p><Seg className="max-sm:[&_button]:px-2" o={O.map((x) => x[1])} v={at[1]} on={(x) => setSlow(O.find((q) => q[1] === x)![0])} /></div>; }
+export function SlowPick() { useS(); const s = slowNow(); if (!s) return null; const O: [number, string][] = (s.day ? [[1, "1 day"] as [number, string]] : []).concat(LENGTHS), at = O.find((x) => x[0] === s.n) || O[0];
+  return <div data-slow className="no-print flex items-center gap-x-3 border-b border-border bg-card px-4 py-1.5 sm:px-6"><Seg className="max-sm:[&_button]:px-2" o={O.map((x) => x[1])} v={at[1]} on={(x) => setSlow(O.find((q) => q[1] === x)![0])} /><Info t="how far back this looks" b={[s.why + ".", "With one day picked at the top, this page looks back from it. Pick a week, a month or your own dates and it shows exactly those."]} className="-ml-1 sm:hidden" /><p className="text-[14px] leading-snug text-muted-foreground max-sm:hidden">{s.why}</p></div>; }
 export function Instead() { useS(); const v = H.LATEST ? view(S.per, H.all, canNow() || ["day"]) : null; return v?.instead ? <p role="status" data-instead className="no-print border-b border-border bg-fu-track px-4 py-2 text-[14px] leading-snug text-fu-body sm:px-6">{v.instead}</p> : null; }
