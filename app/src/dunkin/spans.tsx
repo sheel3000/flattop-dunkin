@@ -23,6 +23,9 @@ export const SidePick = ({ q }: { q: { side: Side | null; both: boolean; setPick
 /** "+3.2%" beside its arrow, and what it is held against */
 export const Against = ({ v, on }: { v: number | null; on: string }) => (v == null ? null : <><Move className="h-auto" v={v} t={chg(v)} /> <span>on {on}</span></>);
 
+/** "on Fri, Jan 2, 2026" for a day, "in Nov 2026" for anything longer, for the middle of a sentence */
+export const inOn = (vs: string) => (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(vs) && !/ to /.test(vs) ? "on " : "in ") + vs;
+
 /** "On file for 14 of 31 days", only when it isn't all of them */
 export const OnFile = ({ n, of }: { n: number; of: number }) => (n < of ? <Tag icon="calendar">On file for {num(n)} of {num(of)} days</Tag> : null);
 /** A stretch with nothing on file: says which days there are, and goes to the latest of them */
