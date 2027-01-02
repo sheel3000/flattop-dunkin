@@ -695,6 +695,23 @@ Every page under these three answers for the days in the top bar, next to the st
 - **Saved schedules** are never read or written by any of this. `forecast_hours()` is now `forecast_hours_between()` for one day; its numbers are the same.
 - Checks: `node app/test/schedule2.test.ts`, and `app/test/schedule.draw.ts` (flow "forecast").
 
+## Jan 2, 2027: add-ons, and what offers bring (branch `addons`, database files applied, not merged)
+
+- **Sales > Items > Add-ons** (`#/items/addons`, `pages/AddOns.tsx`, arithmetic in `addons.ts`, database `20270102220000` and `20270102220500`, `dunkin_addons(from, to)`): how often a drink goes out with food or a donut, by store, hour and way of ordering; which stores are below stores like them, the three hours they are furthest behind and what to ask for.
+  - **Like with like**: the store's rate less what all stores do in the same hours and ways of ordering (weekdays and weekends apart, stores with and without a drive-thru apart), then less the same number at the 12 stores nearest in visits. Under 8 alike, nothing is said: the five stores without a drive-thru have no number.
+  - **Window and counter only** are compared and given dollars. A store whose app guests add less too is tagged: that part is who comes or what it carries.
+  - **The dollars are estimates**: one more item at its average price; 28% food cost assumed for food, the kitchen's own price for donuts; labor, royalty and ad fund not taken off.
+  - **Which days**: the ones picked when 7 or more are on file (the last 63 at most), otherwise the last 28 on file, and a tag says so. New days and stores join by themselves. It works with and without `20270102112000_night_addons.sql`; tried with a made-up new day in a rolled-back transaction.
+  - **Checked**: gaps from odd weeks and even weeks agree (correlation 0.98 over 46 stores), so they are habits, not luck.
+- **Sales > Offers > What they bring** (`#/items/bring`, `pages/OffersBring.tsx`, `offersbring.ts`, `20270102221000`, `dunkin_offers_bring()`): the last 365 days, every offer, dollars given away, uses for 100 visits, and one of three answers.
+  - **How an offer is judged**: visits on its first 1 to 14 days against the forecast made the morning it started (`forecast_kept`), same stores. The line to pass is the top of what 95 of 100 mornings of the year show over as many days. Another big offer, a holiday or snow on its first days: can't tell. Used by too few to show: can't tell. All the rules are in `judge()`.
+  - **National Donut Day and National Coffee Day** are in the forecast from the year before, so last year's lift is taken back out. That part rests on one earlier year.
+  - Oracle cuts some offer names off at 24 letters and lists both: they are joined when only one whole name fits.
+  - `HALF` (how far two halves of the stores drift apart) was worked out once from 2026 and doesn't update.
+- **Moved**: Menu items today is the second part of Today > Today so far. Its address (`#/items/menu`) is the same.
+- **Not in Find money**: nobody has tried either, and the add-on gap may be who comes. A question for the owner is on Find money > Questions (`offers-sit-out`).
+- Checks: `node app/test/addons.test.ts`, `node app/test/offersbring.test.ts`, and `app/test/ops.draw.ts` with `items/addons items/bring`.
+
 ## Locked until February 5, 2027
 
 The live donut test watches these database functions: `donut_trim`, `donut_trim_off`, `donut_special`, `donut_group`, `holiday_on` and every `donut_live_` function. Do not edit or replace them before February 5: an edit stops the test and it cannot be restarted on the same days.
