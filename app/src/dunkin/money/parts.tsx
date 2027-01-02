@@ -2,7 +2,7 @@
 // Everything is read from dunkin_insights and dunkin_store_insights, which hand back kept answers. Nothing is worked out here but the words.
 import { useHours } from "@/dunkin/storehours";
 import * as React from "react";
-import { Card, Insight, See, Tag } from "@/components/kit";
+import { Card, Insight, Pager, See, Seg, Tag } from "@/components/kit";
 import type { IconName } from "@/components/ui/icons";
 import { k } from "@/lib/format";
 import { H, go, set, useAsk } from "@/dunkin/core";
@@ -18,6 +18,12 @@ type IStore = { allowed: boolean; refreshed: string | null; near: [string, numbe
 
 export const TAG: Record<IRow["tag"], string> = { cost: "Cost to cut", sales: "Lost sales", ask: "To ask about" };
 export const ICON: Record<Kind, IconName> = { visits: "user", broke: "trending-up", labor: "clock", opened: "map-pin", hour: "moon", fees: "truck", bacon: "chef-hat", prices: "invoice", munchkins: "star", orders: "calendar", cash: "wallet", use: "folder" };
+/** All the stores of a card together, or one at a time with arrows to step through them. No list to open. at: "all" or the store shown */
+export const OneByOne = ({ codes, at, on }: { codes: string[]; at: string; on: (at: string) => void }) => { const i = codes.indexOf(at), all = "All " + codes.length + " stores", step = (s: 1 | -1) => on(codes[(i + s + codes.length) % codes.length]); return <div data-one-by-one className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><Seg o={[all, "One store"]} v={i < 0 ? all : "One store"} on={(t) => on(t === all ? "all" : codes[Math.max(0, i)])} />{i < 0 ? null : <span className="flex min-w-0 items-center justify-between gap-2 max-sm:w-full"><b className="min-w-0 text-[15px] font-medium leading-snug text-foreground">{nm(at)}</b><Pager at={i} of={codes.length} on={step} what="store" /></span>}</div>; };
+/** Tiles that stand on the page itself and not in a card: on the gray of the page they need a card's own white and edge. <Tiles className={RAISED}> */
+export const RAISED = "gap-3 [&>*]:rounded-xl [&>*]:border [&>*]:border-border [&>*]:bg-card [&>*]:px-4 [&>*]:py-3 [&>*]:shadow-fu-card";
+/** Around a table on a phone: the name on a line of its own across the row, its numbers under it, so a long address never makes a tall row. Four columns on a phone: the name and three numbers */
+export const STACKED = "max-sm:[&_tr]:grid max-sm:[&_tr]:grid-cols-4 max-sm:[&_tr]:items-center max-sm:[&_tbody_td:first-child]:col-span-4 max-sm:[&_tbody_td:first-child]:pr-4 max-sm:[&_tbody_td:first-child]:pb-0 max-sm:[&_tbody_td:nth-child(2)]:col-start-2 max-sm:[&_tbody_td:not(:first-child)]:pb-2.5 max-sm:[&_tbody_td:not(:first-child)]:pt-1";
 /** A store by its street, or by its number when it isn't in the list of stores */
 export const nm = (c: string) => H.by[c]?.short || c;
 export const city = (c: string) => H.by[c]?.city || "";
@@ -46,7 +52,7 @@ export const linesOf = (rows: IRow[]): IRow[] => { const v = (r: IRow) => r.usd 
 /** How sure the finding is, as a small word. asks: on the finding's own page, where a tap says why */
 export function SureTag({ kind, asks }: { kind: string; asks?: boolean }) {
   const s = sureOf(kind); if (!s) return null; const two = s.w === "Checked two ways", c = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card px-2.5 py-0.5 text-[13px] font-medium leading-tight text-fu-body ", mark = <Icon name={two ? "check" : s.w === "Early" ? "clock" : "info"} size={13} className={two ? "shrink-0 text-fu-positive-text" : "shrink-0 text-muted-foreground"} />;
-  return asks ? <button type="button" data-sure={s.w} onClick={() => set({ info: { t: s.w, b: [s.t, ["The three words", "Checked two ways: worked out again from other records or other weeks, and it held. One source: the sum is right, and only one system says so. Early: too few weeks, or an assumption nobody has confirmed."]] } })} className={c + "min-h-7 hover:bg-accent"}>{mark}{s.w}<Icon name="chevron-right" size={14} className="-mr-1 shrink-0 text-muted-foreground" /></button> : <span data-sure={s.w} className={c + "min-h-6"}>{mark}{s.w}</span>;
+  return asks ? <button type="button" data-sure={s.w} onClick={() => set({ info: { t: s.w, b: [s.t, ["The three words", "Checked two ways: worked out again from other records or other weeks, and it held. One source: the sum is right, and only one system says so. Early: too few weeks, or an assumption nobody has confirmed."]] } })} className="group -my-2 inline-flex h-11 items-center"><span className={c + "min-h-7 group-hover:bg-accent"}>{mark}{s.w}<Icon name="chevron-right" size={14} className="-mr-1 shrink-0 text-muted-foreground" /></span></button> : <span data-sure={s.w} className={c + "min-h-6"}>{mark}{s.w}</span>;
 }
 const Row = ({ r, s }: { r: IRow; s?: string }) => { const [v, vs] = dollars(r); return <Insight icon={ICON[r.kind]} t={r.claim} sub={s} tag={<><Tag>{TAG[r.tag]}</Tag><SureTag kind={r.kind} /></>} v={v || undefined} vsub={vs || undefined} onClick={() => go("money", r.kind)} />; };
 export { Row as FindingRow };

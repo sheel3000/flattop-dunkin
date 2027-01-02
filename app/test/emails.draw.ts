@@ -98,7 +98,7 @@ async function ownerNoKey(look: Look) {
   const o = await open(look), { page, w } = o;
   await o.has("Your emails");
   let text = await o.shot("01-owner-no-key");
-  assert.equal(text.split(NO_KEY).length - 1, 1, "the key sentence, once"); assert.equal(NO_KEY, "Email isn't connected yet. Add RESEND_API_KEY under Edge Functions > Secrets in Supabase.");
+  assert.equal(text.split(NO_KEY).length - 1, 1, "the key sentence, once"); assert.equal(NO_KEY, "Email isn't connected yet. Whoever set up this dashboard has to add the key.");
   for (const t of ["Emails", "Email me the daily report (and the weekly one on Mondays)", "Send me a test", "Sending is off", "Who gets them", "0 of 3 switched on", "person.a@example.test", "person.b@example.test", "person.c@example.test", "Recent sends", "Nothing has been sent yet.", "Preview", "Subject: Dunkin' stores: daily report for Wednesday, March 5"]) assert.ok(text.includes(t), "owner, no key: " + t);
   assert.ok(!text.includes("person.d@example.test") && !text.includes("person.e@example.test"), "only members are listed");
   let m = await o.mail(); for (const t of ["Wednesday, March 5: $8,000 in net sales at 4 stores.", "What is and is not in", "Open Flattop"]) assert.ok(m.includes(t), "daily preview: " + t);
