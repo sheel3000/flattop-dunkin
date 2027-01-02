@@ -15,6 +15,7 @@ import { Meter, Move, None, Oops, Wait } from "@/dunkin/parts";
 import { StoreUse } from "@/dunkin/pages/Use";
 import { StoreDonutOrders } from "@/dunkin/pages/DonutOrders";
 import { StoreEarn } from "@/dunkin/pages/DonutMoney";
+import { StoreProfit } from "@/dunkin/pages/Profit";
 import { LaborTime } from "@/dunkin/LaborTime";
 import { ClockTag } from "@/dunkin/clock";
 import { StoreReviews } from "@/dunkin/reviews/parts";
@@ -114,6 +115,8 @@ export function Store() {
         <Four><Tile l="Food" v={fm0.food == null ? "Not in yet" : pc1(fm0.food)} /><Tile l="Food and paper" v={pc1(fm0.both)} /><Tile l="All bills" v={fm0.all == null ? "Not in yet" : pc1(fm0.all)} /><Tile l="The owner's line" v={LINE + "%"} /></Four>
         <div className="mt-4"><FoodBar food={fm0.food} both={fm0.both} /><div className="mt-2"><Legend items={[[BLUE, "Food"], ["color-mix(in srgb, " + BLUE + " 38%, transparent)", "Paper on top"], ["var(--fu-ink)", "28% line", "line"]]} /></div></div>
         {months.length > 2 ? <div className="mt-4 border-t border-border pt-3"><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-[14px] text-muted-foreground">Month by month</p><Legend items={[[BLUE, "Food"], ["#a6a6a6", "With paper"], ["var(--fu-ink)", "28%", "dash"]]} /></div><Trend height={170} labels={months.map((q) => monthName(q.mo, false).replace(" 20", " '"))} fmt={(v) => v.toFixed(0) + "%"} exact={(v) => v.toFixed(1) + "%"} series={[{ n: "Food", v: months.map((q) => q.food) }, { n: "With paper", v: months.map((q) => q.both), color: "#a6a6a6" }, { n: "The 28% line", v: months.map(() => LINE), dash: true, thin: true, color: "var(--fu-ink)" }]} /></div> : null}</> : <Later s="This store has no month with whole sales and bills on file." />}</Part>
+
+    <StoreProfit key={"pf" + id} code={id} ok={!!mq.d || !!mq.err} />
 
     <StoreUse key={"us" + id} code={id} ok={!!mq.d || !!mq.err} />
 

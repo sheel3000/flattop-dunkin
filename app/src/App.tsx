@@ -25,6 +25,7 @@ import { Use } from "@/dunkin/pages/Use";
 import { Prices } from "@/dunkin/pages/Prices";
 import { Delivery } from "@/dunkin/pages/Delivery";
 import { qualitySlot } from "@/dunkin/pages/Quality";
+import { Profit } from "@/dunkin/pages/Profit";
 import { Reviews } from "@/dunkin/pages/Reviews";
 import { FoodReviews } from "@/dunkin/reviews/parts";
 
@@ -38,6 +39,7 @@ P.delivery = Delivery;
 /** Food cost kept the address it had as a tab of Home (#/home/food) when it moved to Buying */
 P.home = () => (S.sub === "food" ? <Food /> : <Home />);
 P.money = Money;
+P.profit = Profit;
 P.store = Store;
 P.reviews = Reviews; qualitySlot.reviews = FoodReviews;
 /** The page's group, its tabs and the parts of the open one. Nothing when the address names one store or one finding: that screen has its own title and its own way back */
