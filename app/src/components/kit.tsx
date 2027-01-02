@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Spark } from "@/components/charts";
 import { host } from "@/lib/host";
-import { PlaceCtx, Places, TabLine } from "@/components/places";
+import { CheckCtx, PlaceCtx, Places, TabLine } from "@/components/places";
 const go = (p: string, s?: string) => host.go(p, s), set = (x: any) => host.set(x);
 
 /** What sits behind an "i": plain lines, or a pair of a small heading and its line. Empty ones are left out, so a line can be written as a condition */
@@ -15,11 +15,11 @@ export type Why = string | [string, string] | false | null | undefined;
 /** The longest a line under a title should be. Anything more belongs behind the "i" */
 export function Page({ title, sub, info, tags, right, tabs, children }: { title: React.ReactNode; /** one short line */ sub?: React.ReactNode; /** the rest of it, behind an "i" next to the title */ info?: Why[]; tags?: React.ReactNode; right?: React.ReactNode; tabs?: React.ReactNode; children: React.ReactNode }) {
   // in a group the page goes by the group's name, and its tabs are the group's
-  const here = React.useContext(PlaceCtx), name = here && typeof title === "string" && here.was.includes(title) ? here.title : title;
+  const here = React.useContext(PlaceCtx), name = here && typeof title === "string" && here.was.includes(title) ? here.title : title, check = React.useContext(CheckCtx);
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 pb-28 pt-5 sm:px-6 lg:pb-12 lg:pt-7">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 flex-1 basis-[260px]"><div className="flex items-center gap-1"><h1 className="min-w-0 text-[30px] font-medium leading-tight tracking-[-0.03em] text-foreground sm:text-[30px]">{name}</h1>{info ? <Info t={typeof title === "string" ? title : "this page"} b={info} /> : null}</div>{sub ? <p className="mt-1 max-w-[125ch] text-pretty text-[15px] leading-snug text-muted-foreground">{sub}</p> : null}{tags ? <div className="mt-2 flex flex-wrap gap-1.5">{tags}</div> : null}</div>
+        <div className="min-w-0 flex-1 basis-[260px]"><div className="flex items-center gap-1"><h1 className="min-w-0 text-[30px] font-medium leading-tight tracking-[-0.03em] text-foreground sm:text-[30px]">{name}</h1>{info ? <Info t={typeof title === "string" ? title : "this page"} b={info} /> : null}</div>{sub ? <p className="mt-1 max-w-[125ch] text-pretty text-[15px] leading-snug text-muted-foreground">{sub}</p> : null}{tags || check ? <div className="mt-2 flex flex-wrap gap-1.5">{check}{tags}</div> : null}</div>
         {right ? <div className="flex flex-wrap items-center gap-2">{right}</div> : null}
       </header>
       {tabs || (here ? <Places here={here} /> : null)}{children}
