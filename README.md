@@ -691,3 +691,7 @@ Every page under these three answers for the days in the top bar, next to the st
 - **The test** (`TEST` in `schedule/model.ts`): every store and day of the weeks from Nov 1 to Dec 31, 2026, seen from the Sunday each week starts, both lines on the same count. A day's transactions missed by 6.5%, before 8.3%. Holidays and Christmas weeks 8.7% and 13.7%, ordinary days 5.8% and 6.5%. By the hour 18.6% and 20.0%.
 - **Saved schedules** are never read or written by any of this. `forecast_hours()` is now `forecast_hours_between()` for one day; its numbers are the same.
 - Checks: `node app/test/schedule2.test.ts`, and `app/test/schedule.draw.ts` (flow "forecast").
+
+## Locked until February 5, 2027
+
+The live donut test watches these database functions: `donut_trim`, `donut_trim_off`, `donut_special`, `donut_group`, `holiday_on` and every `donut_live_` function. Do not edit or replace them before February 5: an edit stops the test and it cannot be restarted on the same days.
