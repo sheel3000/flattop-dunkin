@@ -21,8 +21,8 @@ No savings figure from before this plan may be used.
 | | Days | Why |
 |---|---|---|
 | **Exam 1** | November 15 to December 2, 2026 | Never seen. One look |
-| **Exam 2** | Other seasons of 2026, when more item days are found | The same frozen rule, nothing changed in between. One look |
-| **Exam 3, the one that counts** | Live, from January 3, 2027, 28 days | Every morning's numbers are saved before the day, with a version mark and every rival beside them, and never rewritten. Nobody can peek at a day that hasn't happened |
+| **Exam 2** | **June 14 to 27, March 15 to 28 and August 16 to 29, 2026**, each with the 21 days before it to learn from | The same frozen rule, nothing changed in between. Named before any of them is loaded. All three together if they can be had; if not, in this order, and the result says which. One look |
+| **Exam 3, the one that counts** | Live, **January 4 to February 2, 2027**, read on February 5 | Every morning's numbers are saved before the day, with every rival beside them, and can't be rewritten without it showing. Nobody can peek at a day that hasn't happened |
 
 **A saving is claimed only if exams 1 and 2 both pass.** Exam 3 shows it on totals, live. Nothing here is ever called proven. A change to the rule after exam 1 makes a new version, and the count starts over.
 
@@ -83,7 +83,7 @@ As it came. Same weekday last week. Last 8 plus a fixed spare and plus 20%, with
 
 For a store and day: **dollars rung up less dollars paid to the kitchen**, against the order as it came.
 
-- Cost: what the kitchen charged that store that day, a piece. Delivery fees are left out (about 11.6% on top, mostly per delivery, so a smaller order doesn't save them).
+- Cost: what the kitchen charged that store that day, a piece. Delivery fees are left out (about 11.6% on top; in December a set $160, $210 or $360 a store and week, so a smaller order saves none of it).
 - Price: that store's net dollars a piece over the exam days, after free donut offers.
 - An order smaller than what sold loses the difference at the full net price.
 - An order bigger than what came earns nothing extra, even on a day that may have sold out: what more would have sold can't be seen. That counts against us.
@@ -106,7 +106,7 @@ Shown for each rule: order, left, short, share of days short, dollars paid, doll
 | Someone who finds their flavor gone takes another | **Assumed**, so a range: none, half, all |
 | What people wanted by flavor | **Estimated** from picks, about one donut in three |
 | What a kind of donut that started in those weeks was planned at | From Supplyit's template as read on January 1 |
-| Orders known to the day before yesterday | **Better than real life**: Supplyit is still read by hand |
+| Orders known to the day before yesterday | **Better than real life** until Supplyit's daily read, due January 3, has run for a week. Each saved morning says how far its orders went |
 
 ## The headline
 
@@ -132,7 +132,7 @@ Days count because one snow day hits every store. With 14 days a range is rough,
 
 ## Two claims, written beforehand
 
-**A. "Ordering fewer Munchkins makes more money."** Against the order as it came. **Pass** needs all seven:
+**A. "Ordering fewer Munchkins makes more money, where a store takes two packs or more of a kind and rings up well under what comes: whole packs, a fifth of the order at most, one pack of each kind kept."** Against the order as it came. The short form on a page is "One pack less where two don't sell". **Pass** needs all seven:
 1. The low end of the 97.5% range is above zero.
 2. Better at more of the stores it changes than worse.
 3. Above zero on average if the drink goes too.
@@ -143,11 +143,11 @@ Days count because one snow day hits every store. With 14 days a range is rough,
 
 **Fail** if it makes less than the order as it came, or is worse at as many stores as it is better, or a leak test fails. **Anything else: not shown.**
 
-**B. "This is the rule to use."** Only if A passes and it also beats, on average, the share rule, every pack the limits allow, and the same packs off at random. If not, we say: **order less, any simple way does as well**, and keep the simplest.
+**B. "This is the rule to use."** Only if A passes and the low end of the 95% range is above zero over each of these: the share rule, every pack the limits allow, and the same packs off at random (200 draws, seed 20270101). If not, we say: **order less, any simple way does as well**, and keep the simplest.
 
 **Donuts**: no claim. Whatever comes out is "shown on totals" at most, never "proven", and it says nothing about flavors.
 
-Changed on January 1 after seeing December: the first version of this page asked for beating the simple rule in order to pass at all. On December our own rule lost to it. So the simple rule became the main rule, and the claim was split in two. No condition was dropped for it.
+Changed on January 1 after seeing December: the first version of this page asked for beating the simple rule in order to pass at all. On December our own rule lost to it. So the simple rule became the main rule, and the claim was split in two. Two conditions were changed for it: beating the simple rule went from claim A to claim B, and "better at more than half the stores" became "better at more of the stores it changes than worse", because many stores take one pack of each kind and can't change at all.
 
 ## Flavors, the second question
 
@@ -177,7 +177,12 @@ Off until the checker has tried to break it and couldn't.
 - Every morning at 8:05 Central each rule's order for the next day, and at 8:10 for the day after, goes into `donut_live_test`. Rows can only be added. The database sets the clock and refuses a day that has begun.
 - Each run has a print over its rows, the rule, its settings and the print before it. `donut_live_check()` works the whole chain out again and names any row that doesn't fit, and every morning missed. A missed morning stays missing.
 - If the rule or its scoring isn't word for word the frozen one, nothing is saved and the log says so. If only something that feeds the rules changed, it is saved with a note.
-- The scoring (`donut_live_score`) is written and frozen before the first day. It refuses to run before the day it may be read. **One read, after 30 days.** Martin Luther King Day, January 18, is reported apart.
+- **The verdict, written now.** Claims A and B with the same conditions as exam 1, one day ahead. Two days ahead is shown beside it and decides nothing. `donut_live_score` works out every order and its dollars; `tools/donut_exam.py live` and `score` work out the ranges, half and nobody taking another kind, the drink, the quarter really wanted, random packs (seed 20270101) and the slices, with the code that runs exam 1. If the two disagree on one order, that is said first.
+- **Dates**: January 4 to February 2, 30 days. Read on February 5, once. The first reading is the result. Martin Luther King Day, January 18, is reported apart.
+- A missed morning doesn't make the test longer. **Under 25 days scored is "not shown".** The store-days expected, scored and left out, and why, are printed with the result, and any day missing at most stores.
+- If something that feeds the rules changed on the way (how buttons are read, how prices are worked out), the result is shown for all days and again for the days before the change. If they disagree on above or below zero, it is "not shown".
+- The price and cost are the ones saved that morning. In exam 1 they are the exam days' own.
+- The print of the scores is copied out of the database on the day of the read.
 - **The limit of all this**: every helper here works as the owner of the database, and an owner can switch any lock off. So each day's print is also kept outside it, committed to the repo by the coordinator when it is at work and at least once a week. That wouldn't stop a rewrite. It would show it.
 
 ## Leak tests
@@ -213,3 +218,4 @@ Kept for the checker: one line for each store, day and rule with order, came, ru
 | Jan 1, 8:35 PM | Changed in the scoring after seeing December: the shuffle runs over all stores and days; the rivals in claim B work under the same limits; too little history is no change for every rule |
 | Jan 1, 8:35 PM | Leak test on December: version 2 changed 34 of 414 donut orders when the future was left in, so its December figures had a small leak. The main rule: see the exam |
 | Jan 1, 8:40 PM | One repair to the frozen function before the exam, found with the live save: stores that raise every one of some weekday got no line at all. Now their latest order is the sheet. The rule as written doesn't change. `donut_trim` was 57fe5e0c, is 4f37acf6. Item days loading; no result looked at |
+| Jan 1, 9:10 PM | The checker's second attack, all taken: bounds in claim A, claim B needs a range clearly above zero, exam 2's days named, the live test's verdict, dates and missing days written down, fees are weekly. The rule didn't change |
