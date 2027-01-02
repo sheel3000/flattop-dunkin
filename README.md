@@ -730,6 +730,7 @@ Every page under these three answers for the days in the top bar, next to the st
 - **Kept each morning at 8:17 AM Central** (`kept-itemprofit`, about 8 seconds). By hand after loading items, recipes or bills: `select public.keep_item_profit();`.
 - **Checked**: items, extras, offers and what is left out add up to the register's net to the dime. Units used by recipe match Crunchtime's own book at 43 to 46 stores for most products. Recipes explain 92% of a month's food and drink bills, 96% of cups and boxes, 59% of donuts.
 - **Not in it**: labor, royalty, rent, napkins, bags and straws. About 70 register buttons with no recipe or a wrong one are left out and listed on the page.
+- **The kitchen's rise** comes from `menu_kitchen(month)`: kinds bought both July 5 to 31 and in the month, $48,491 for December 2026. Kinds new since July are apart (about $18,000 more than July's specials at the same count). The first version put the rise on every kind and said $73,000; July's specials did not go up in August, so that was wrong.
 - **Not added to the findings**: who sells more is an estimate from four weeks at 46 stores, and the kitchen's rise is a question before it is money. Question added: `kitchen-august`.
 - Checks: `node app/test/itemprofit.test.ts`, `app/test/itemprofit.draw.ts`.
 
