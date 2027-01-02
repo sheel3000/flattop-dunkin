@@ -62,11 +62,11 @@ export function ActionRow({ a, today, show, store }: { a: Action; today: string;
 const FIRST = 2;
 function AreaPart({ x, today, show }: { x: ReturnType<typeof order>[number]; today: string; show: (a: Action) => void }) {
   const [all, setAll] = React.useState(false), L = all ? [...x.acts, ...x.maybe] : x.acts.slice(0, FIRST), more = x.acts.length + x.maybe.length - Math.min(FIRST, x.acts.length), only = !x.acts.length;
-  return <section data-area={x.k} aria-label={NAME[x.k]} className="border-t border-border py-3.5 first:border-t-0 first:pt-0 last:pb-0">
+  return <div role="group" data-area={x.k} aria-label={NAME[x.k]} className="border-t border-border py-3.5 first:border-t-0 first:pt-0 last:pb-0">
     <div className="flex items-center gap-2.5"><Icon name={ICON[x.k]} size={18} className="shrink-0 text-muted-foreground" /><h3 className="min-w-0 flex-1 text-[16px] font-medium text-foreground">{NAME[x.k]}</h3><StateBadge s={x.s} /></div>
     <p className="mt-1 text-[15px] leading-snug text-fu-body">{x.say}.</p>
     {L.length ? <ul className="mt-1.5 flex flex-col">{L.map((a) => <ActionRow key={a.id} a={a} today={today} show={show} />)}</ul> : null}
-    {more > 0 ? <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="min-h-11 text-left text-[15px] font-medium text-fu-body underline decoration-fu-line-strong underline-offset-4 hover:text-foreground">{all ? "Show fewer" : only ? more + " worth checking" : more + " more"}</button> : null}</section>;
+    {more > 0 ? <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="min-h-11 text-left text-[15px] font-medium text-fu-body underline decoration-fu-line-strong underline-offset-4 hover:text-foreground">{all ? "Show fewer" : only ? more + " worth checking" : more + " more"}</button> : null}</div>;
 }
 export const usePlan = (code: string) => useAsk<Plan>("dunkin_superstar", { p_store: code });
 /** The top of a store's page */
