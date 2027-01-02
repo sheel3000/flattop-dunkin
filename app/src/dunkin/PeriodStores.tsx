@@ -1,6 +1,6 @@
 // Stores, for a week, a month or a range: stores against each other, the stretch against a year before store by store, and one store's own page of numbers.
 import * as React from "react";
-import { Corner, CornerList, cornerOf } from "@/dunkin/storecorner";
+import { CornerBody, SIDES, cornerOf } from "@/dunkin/storecorner";
 import { Button } from "@/components/ui/button";
 import { Big, Card, Empty, Insight, Pager, Seg, Tag, Tile, Tiles, Two } from "@/components/kit";
 import { H, cents, otOnly, chg, count, go, hrs, ids, md, mdY, money, num, set, useAsk, wd, where, type View } from "@/dunkin/core";
@@ -21,12 +21,12 @@ function Now({ v, d, id, at, of, step }: { v: View; d: PData; id: string; at: nu
     <Button variant="outline" className="mt-4 self-start" onClick={() => go("stores", id)}>Open store</Button></Card>;
 }
 export function PeriodCompare({ v, d }: { v: View; d: PData }) {
-  const words = d.noPrev ? ["On a year ago"] : ["On a year ago", prevWord(v)], [b, setB] = React.useState(words[0]), k: Against = words.indexOf(b) === 1 ? "prev" : "year", on = words[k === "prev" ? 1 : 0], [pick, setPick] = React.useState(""), min = enough(d), all = inView(d), L = all.map((c) => ({ c, g: change(d, [c], k), t: total(d, [c])! })).filter((q) => q.g && q.g.days >= min && q.t.pct != null && q.t.net > 0).sort((p, q) => q.t.net - p.t.net), worst = cornerOf(L.map((q) => ({ id: q.c, n: "", x: q.g!.net, y: q.t.pct!, r: q.t.net }))).L.sort((p, q) => p.x - q.x)[0]?.id, cur = L.find((q) => q.c === (pick || worst)) || L[0], at = cur ? L.indexOf(cur) : 0, seg = words.length > 1 ? <Seg o={words} v={on} on={setB} /> : null;
+  const words = d.noPrev ? ["On a year ago"] : ["On a year ago", prevWord(v)], [b, setB] = React.useState(words[0]), k: Against = words.indexOf(b) === 1 ? "prev" : "year", on = words[k === "prev" ? 1 : 0], [pick, setPick] = React.useState(""), min = enough(d), all = inView(d), L = all.map((c) => ({ c, g: change(d, [c], k), t: total(d, [c])! })).filter((q) => q.g && q.g.days >= min && q.t.pct != null && q.t.net > 0).sort((p, q) => q.t.net - p.t.net), [side, setSide] = React.useState(SIDES[0]), best = side === SIDES[1], seg = words.length > 1 ? <Seg o={words} v={on} on={setB} /> : null;
   if (!L.length) return <Card title="Sales change against labor" right={seg}><Empty icon="store" t="Nothing to compare" s={"It needs sales and labor for " + v.label + " and sales for " + v[k].label} /></Card>;
-  const Q = L.map((q) => ({ id: q.c, n: H.by[q.c].short, x: q.g!.net, y: q.t.pct!, r: q.t.net })), C = cornerOf(Q);
+  const Q = L.map((q) => ({ id: q.c, n: H.by[q.c].short, x: q.g!.net, y: q.t.pct!, r: q.t.net })), C = cornerOf(Q), turn = cornerOf(Q, best).L.sort((p, q) => (best ? q.x - p.x : p.x - q.x)).map((p) => p.id), me = pick || turn[0] || L[0].c, T = turn.includes(me) ? turn : L.map((q) => q.c), at = Math.max(0, T.indexOf(me)), cur = T[at];
   return <><Card title="Sales change against labor" say={C.L.length ? C.L.length + " of " + L.length + " stores have weaker sales and higher labor than the middle store" : null} sub={v.label + ", " + (k === "year" ? "on " + v.year.label : "on " + v.prev.label)} tags={<><Part v={v} d={d} labor />{all.length > L.length ? <Tag>{L.length} of {all.length} stores</Tag> : null}</>} right={seg} info={["Each dot is a store. Right means sales did better, higher means labor took a bigger share of sales. Tap one to see its own numbers below.", ["The black lines", "The middle store on each: half the stores are on either side. They are not targets."], all.length > L.length && ["Left out", count(all.length - L.length, "store") + " without at least " + min + " days on both sides, or with no labor on file."], ...why(v, d, all), "Nothing is judged: no targets are set."]}>
-    <div className="grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"><Corner pts={Q} xn={on} sel={cur.c} onPick={setPick} /><div className="min-w-0"><h3 className="mb-2 text-[15px] font-medium text-foreground">Weaker sales, higher labor</h3><div className="-mx-4 sm:-mx-5 lg:mx-0"><CornerList pts={Q} xn={on} /></div></div></div></Card>
-    <Now v={v} d={d} id={cur.c} at={at} of={L.length} step={(n) => setPick(L[(at + n + L.length) % L.length].c)} /></>;
+    <div className="mb-4 flex"><Seg o={SIDES} v={side} on={(x) => { setSide(x); setPick(""); }} /></div><CornerBody pts={Q} xn={on} side={side} sel={cur} onPick={setPick} /></Card>
+    <Now v={v} d={d} id={cur} at={at} of={T.length} step={(n) => setPick(T[(at + n + T.length) % T.length])} /></>;
 }
 
 // ---- Years: the stretch picked against a year before, store by store. A day counts too: the same weekday
