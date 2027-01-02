@@ -281,6 +281,24 @@ Checked January 1, 2027, evening: commit `bc80480`, on local copies. It is still
 | The score leaves out store-days without saying so | Done on the copy |
 | Scores aren't in the chain | Read |
 
+### Verdict on `bc80480`: not yet
+
+Also tried, with the real rule on real December rows in a local copy:
+
+- **The rule matches the checker's own code** on all 1,564 store-days, one and two days ahead.
+- **No leak**: deleting the day before, the day itself and everything later changed none of 10 mornings.
+- **The limits are the real ones**: a fifth, whole packs of 120, never the last pack of a kind, applied to the order that comes.
+- **Late data**: the register two days behind changed nothing. The kitchen's orders a week behind changed the packs at 5 of 46 stores. Each row says how far it knew, and a later run doesn't replace it.
+
+It may be switched on when these four are done:
+
+1. A changed rule logs "STOPPED" instead of crashing.
+2. A later version can't stop the running one.
+3. A store with no earlier same weekday gets a "no change" row. Today it gets none and is left out, against the plan.
+4. The live verdict is written first: one day ahead as the headline, the pass conditions, the random comparison with its seed, the program that works out the ranges, the exact dates, and what happens when mornings are missed.
+
+Exam 2's days must be named before they are loaded. And the plan's line on fees is wrong: each weekly bill carries a set $160, $210 or $360, not a fee per delivery.
+
 **If something that feeds the rule changes** during the test, saving with a note is right, as long as the result is shown both for all days and for the days before the change. If they disagree on above or below zero, it is "not shown".
 
 **Exam 1, before it runs**: the claim "this is the rule to use" passes on any difference above zero, though the rules tie. It should need a range above zero. And the claim on Munchkins should name its limits: at most a fifth, whole packs, one of each kind kept, where a store has room.
