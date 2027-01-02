@@ -4,7 +4,7 @@
 // It uses the same made-up dice every time, so the same week in gives the same week out. What it may never do is in `room`; everything
 // else is a price. Names pass through and go nowhere else. No screen in it: app/test/draft.test.ts checks every rule on its own.
 import { DAY3, clock, hoursOf, readCell, type Row, type Shift } from "../schedule.ts";
-import { SCHOOL, isUnder16, noDayOff, youngRule, type YoungRule } from "./law.ts";
+import { SCHOOL, isUnder16, stretches, youngRule, type YoungRule } from "./law.ts";
 import { JOB, LEAST, cellText, dayNeeds, demandDay, hm, nameKey, overnight, shiftsIn, type Demand, type Least, type RosterPerson } from "./model.ts";
 
 const Q = 15, DQ = 96, NQ = 8 * DQ, WEEKQ = 7 * DQ, DAY = 1440;
@@ -53,6 +53,12 @@ export function buildGrid(D: Demand | null, ds: string[], per: number | null, le
   const e = Math.round(rules.early / Q), l = Math.round(rules.late / Q), was = open.slice();
   for (let q = 1; q < NQ; q++) { if (was[q] && !was[q - 1]) for (let k = 1; k <= e && q - k >= 0 && !was[q - k]; k++) need[q - k] = low[q - k] = Math.max(need[q - k], low[q]); if (!was[q] && was[q - 1] && q !== WEEKQ + 32) for (let k = 0; k < l && q + k < NQ && !was[q + k]; k++) need[q + k] = low[q + k] = Math.max(need[q + k], low[q - 1]); }
   let sum = 0; for (let q = 0; q < WEEKQ; q++) sum += need[q]; return { need, least: low, open, hours: sum / 4, from };
+}
+/** Visits one person handles in an hour, set so the week comes to the hours this store usually works for that many visits. Its plain average can't be used hour by hour:
+ *  it already holds the slow hours with one person on, setting up and cleaning up, so with those added on top again a week came out 4 to 10% too long at five real stores */
+export function evenPer(D: Demand | null, ds: string[], usual: number | null): number | null {
+  if (!D || !usual || usual <= 0) return usual; const visits = ds.reduce((t, d) => t + (demandDay(D, d)?.checks || 0), 0), goal = visits / usual; if (!goal) return usual;
+  const at = (v: number) => buildGrid(D, ds, v, LEAST, RULES).hours; let lo = usual * 0.7, hi = usual * 2; if (at(hi) > goal) return Math.round(hi * 10) / 10; for (let n = 0; n < 12; n++) { const m = (lo + hi) / 2; if (at(m) > goal) lo = m; else hi = m; } return Math.round(hi * 10) / 10;
 }
 /** People on, by quarter hour, from the sheet and last Saturday night. Minors are counted in both and apart */
 export function onGrid(rows: Row[], before: Row[], minor: (name: string) => boolean = () => false): { on: Int16Array; young: Int16Array } {
@@ -113,8 +119,17 @@ function room(p: Pers, mine: Put[], d: number, rules: Rules): { lo: number; hi: 
   return hi - lo >= Math.min(rules.short, 3) * 60 ? { lo, hi, left } : "rest";
 }
 
-/** Seven days with no full day off, last week counted. Nights can do it with a date skipped, so the hours themselves are looked at, once a person has six shifts in the two weeks */
-const tooLong = (p: Pers, mine: Put[], d: number, s: number, e: number) => p.was.length + mine.length >= 5 && !!noDayOff(p.was.concat(mine.map((x) => ({ a: x.d * DAY + x.s, z: x.d * DAY + x.e })), [{ a: d * DAY + s, z: d * DAY + e }]));
+/** The unbroken stretch of work on each side of a day, never a full 24 hours off in it: where the one before began and ended, and the one after. Minutes from this Sunday's midnight */
+type Side = [number, number, number, number];
+const FREE: Side = [0, -Infinity, Infinity, 0];
+function sides(p: Pers, mine: Put[], d: number): Side {
+  if (p.was.length + mine.length < 5) return FREE; const S = stretches(p.was.concat(mine.filter((x) => x.d !== d).map((x) => ({ a: x.d * DAY + x.s, z: x.d * DAY + x.e })))), at = d * DAY;
+  // the day's own shift goes between two stretches, or inside one that a day off would have split
+  const L = S.filter((x) => x.a < at), R = S.filter((x) => x.a >= at), l = L[L.length - 1], r = R[0], inside = l && l.z > at + DAY ? l : null;
+  return inside ? [inside.a, at, at + DAY, inside.z] : [l ? l.a : 0, l ? l.z : -Infinity, r ? r.a : Infinity, r ? r.z : 0];
+}
+/** Seven days with no full day off, last week counted. Nights can do it with a date skipped, so the hours themselves are looked at */
+const tooLong = (k: Side, d: number, s: number, e: number) => { const a = d * DAY + s, z = d * DAY + e; return (k[2] - z < DAY ? k[3] : z) - (a - k[1] < DAY ? k[0] : a) > 6 * DAY; };
 
 // ---- the prices, for an hour. Only how they compare matters
 const SHORT1 = 10, SHORT2 = 3, OVER1 = 6, OVER2 = 2, NOBODY = 150, ALONE = 60, SHIFT = 3, FAIR = 0.2;
@@ -133,7 +148,7 @@ export function draftWeek(a0: Ask): Drafted {
   rows.forEach((r, i) => { const p = by.get(nameKey(r.n) || "#" + i)!; if (p == null) return; r.c.forEach((t, d) => { const kind = readCell(t).kind; if (kind === "off" || kind === "bad") P[p].win[d] = null; const all = shiftsIn(t), keep = all.filter((x) => mode === "gaps" || mode === "open" || d < from || isFixed(x)); for (const x of keep) L.push({ p, d, s: x.s, e: x.e, kept: true }); if (kind === "work" && keep.length < all.length) r.c[d] = cellText(keep); }); });
   for (const p of P) for (let d = 0; d < from; d++) p.win[d] = null;
   // last week's shifts as the start, each only if it breaks nothing this week
-  if (mode === "last") for (const r of a.before) { const p = by.get(nameKey(r.n)) ?? (nameKey(r.n) && !SLOT.test(r.n.trim()) && !a.roster.length ? by.get(nameKey(r.n)) : undefined); if (p == null) continue; r.c.forEach((t, d) => { if (d < from) return; for (const x of shiftsIn(t)) { const two = L.find((y) => y.p === p && y.d === d && !y.kept), m = daysOf(L, p), v = two ? null : room(P[p], m, d, { ...rules, short: 2, days: 6 }); if (!two && v && typeof v === "object" && x.s >= v.lo && x.e <= v.hi && (x.e - x.s) / 60 <= v.left && !tooLong(P[p], m, d, x.s, x.e)) L.push({ p, d, s: x.s, e: x.e, kept: false }); } }); }
+  if (mode === "last") for (const r of a.before) { const p = by.get(nameKey(r.n)) ?? (nameKey(r.n) && !SLOT.test(r.n.trim()) && !a.roster.length ? by.get(nameKey(r.n)) : undefined); if (p == null) continue; r.c.forEach((t, d) => { if (d < from) return; for (const x of shiftsIn(t)) { const two = L.find((y) => y.p === p && y.d === d && !y.kept), m = daysOf(L, p), v = two ? null : room(P[p], m, d, { ...rules, short: 2, days: 6 }); if (!two && v && typeof v === "object" && x.s >= v.lo && x.e <= v.hi && (x.e - x.s) / 60 <= v.left && !tooLong(sides(P[p], m, d), d, x.s, x.e)) L.push({ p, d, s: x.s, e: x.e, kept: false }); } }); }
   const locked = L.length;
 
   const cost = prices(grid, from), on = new Int16Array(NQ), kids = new Int16Array(NQ), { on: on0, young: kid0 } = onGrid([], a.before, (n) => !!a.roster.find((p) => nameKey(p.name) === nameKey(n))?.minor);
@@ -166,9 +181,9 @@ export function draftWeek(a0: Ask): Drafted {
     const pay = new Float64Array(K);
     for (let p = 0; p < P.length; p++) { const me = P[p], mine = own1[p], n = mine.length; if (me.slot && !n) { if (empty) continue; empty = true; } let h0 = 0, s0 = 0, e0 = 0; for (const x of mine) { h0 += (x.e - x.s) / 60; s0 += x.s / n; e0 += x.e / n; }
       const was = own(me, h0, n), T = me.minor ? tableKid : table, high = me.minor ? peakKid : peak; for (let k = 0; k < K; k++) pay[k] = was - own(me, h0 + lens[k], n + 1) - SHIFT - Math.abs(lens[k] - usualLen) * 0.15;
-      for (let d = from; d < 7; d++) { let may = false; for (let k = 0; k < K; k++) if (high[d][k] + pay[k] > top) { may = true; break; } if (!may) continue; const r = room(me, mine, d, rules); if (typeof r === "string") continue; const S = starts[d], V = T[d];
+      for (let d = from; d < 7; d++) { let may = false; for (let k = 0; k < K; k++) if (high[d][k] + pay[k] > top) { may = true; break; } if (!may) continue; const r = room(me, mine, d, rules); if (typeof r === "string") continue; const S = starts[d], V = T[d], near = sides(me, mine, d);
         for (let j = 0; j < S.length; j++) { const s = S[j]; if (s < r.lo) continue; if (s > r.hi) break;
-          for (let k = 0; k < K; k++) { const h = lens[k], e = s + h * 60; if (h > r.left + 1e-9 || e > r.hi) break; const v = V[j * K + k] + pay[k]; if (v <= top || (h < rules.short && me.young[d]?.maxDay !== 3)) continue; const w = v - fits(me, s, e, d) - (n ? sway(me, s, e, s0, e0) : 0); if (w > top && !tooLong(me, mine, d, s, e)) { top = w; pick = { p, d, s, e, kept: false }; } } } } }
+          for (let k = 0; k < K; k++) { const h = lens[k], e = s + h * 60; if (h > r.left + 1e-9 || e > r.hi) break; const v = V[j * K + k] + pay[k]; if (v <= top || (h < rules.short && me.young[d]?.maxDay !== 3)) continue; const w = v - fits(me, s, e, d) - (n ? sway(me, s, e, s0, e0) : 0); if (w > top && !tooLong(near, d, s, e)) { top = w; pick = { p, d, s, e, kept: false }; } } } } }
     return pick;
   };
   const price = (M: Put[]) => {
@@ -192,7 +207,7 @@ export function draftWeek(a0: Ask): Drafted {
   // the same shifts, better shared out: two people trade a day, or one gives a shift to somebody who is off. The store's cover doesn't move, so this is quick
   const dear = (p: number, mine: Put[]) => { const me = P[p], k = mine.length; let h = 0, s0 = 0, e0 = 0, t = 0; for (const x of mine) { h += (x.e - x.s) / 60; s0 += x.s / k; e0 += x.e / k; if (!x.kept) t += fits(me, x.s, x.e, x.d); } if (k > 1) for (const x of mine) t += sway(me, x.s, x.e, s0, e0); return t + own(me, h, k); };
   const pinned = new Set(top.slice(0, movable)), loose = top.slice(movable), hands = P.map((_, p) => top.filter((x) => x.p === p)), people1 = P.map((_, i) => i).filter((i) => !P[i].slot);
-  const takes = (p: number, mine: Put[], x: Put) => { const v = room(P[p], mine, x.d, rules); return typeof v === "object" && ((x.e - x.s) / 60 >= rules.short || P[p].young[x.d]?.maxDay === 3) && x.s >= v.lo && x.e <= v.hi && (x.e - x.s) / 60 <= v.left + 1e-9 && !tooLong(P[p], mine, x.d, x.s, x.e); }, TRADES = 9000;
+  const takes = (p: number, mine: Put[], x: Put) => { const v = room(P[p], mine, x.d, rules); return typeof v === "object" && ((x.e - x.s) / 60 >= rules.short || P[p].young[x.d]?.maxDay === 3) && x.s >= v.lo && x.e <= v.hi && (x.e - x.s) / 60 <= v.left + 1e-9 && !tooLong(sides(P[p], mine, x.d), x.d, x.s, x.e); }, TRADES = 9000;
   if (people1.length > 1 && loose.length) for (let n = 0; n < TRADES; n++) { const x = loose[Math.floor(roll() * loose.length)], q = people1[Math.floor(roll() * people1.length)], p = x.p; if (q === p || P[p].minor !== P[q].minor || P[p].slot) continue; const y = hands[q].find((z) => z.d === x.d); if (y && pinned.has(y)) continue;
     const A = hands[p].filter((z) => z !== x), B = hands[q].filter((z) => z !== y); if (!takes(q, B, x) || (y && !takes(p, A, y))) continue; const x2 = { ...x, p: q }, y2 = y ? { ...y, p } : null, A2 = y2 ? A.concat([y2]) : A, B2 = B.concat([x2]);
     const gain = dear(p, hands[p]) + dear(q, hands[q]) - dear(p, A2) - dear(q, B2); if (gain < -1.5 * Math.max(0, 0.7 - n / TRADES) * roll()) continue; hands[p] = A2; hands[q] = B2; loose[loose.indexOf(x)] = x2; if (y && y2) loose[loose.indexOf(y)] = y2; }

@@ -2,7 +2,7 @@
 // Run: node app/test/draft.test.ts   (MANY=2000 for a longer run, SAY=1 to print the numbers). Every name is made up.
 import assert from "node:assert/strict";
 import { addDays, addUp, hoursOf, readCell, type Row } from "../src/dunkin/schedule.ts";
-import { RULES, SLOT, buildGrid, cover, draftWeek, gapWords, isFixed, learn, plainNote, setFixed, shareHours, tidyRules, whyGap, type Ask, type Rules } from "../src/dunkin/schedule/draft.ts";
+import { RULES, SLOT, buildGrid, cover, draftWeek, evenPer, gapWords, isFixed, learn, plainNote, setFixed, shareHours, tidyRules, whyGap, type Ask, type Rules } from "../src/dunkin/schedule/draft.ts";
 import { breakLines, laborDay, lawWarnings, noDayOff, schoolOutGuess, summer, withLaw, youngRule } from "../src/dunkin/schedule/law.ts";
 import { cellText, hm, nameKey, shiftsIn, tidyDemand, tidyRoster, warnLines, warnings, type Demand, type RosterPerson } from "../src/dunkin/schedule/model.ts";
 
@@ -55,6 +55,10 @@ ok("the need: visits over the number, never under the smallest crew in an open h
   // no hours on file: a plain day is assumed and said
   const u = buildGrid(null, ds(), null, { on: 1, night: 1 }, RULES); assert.equal(u.from, "guess"); assert.equal(u.hours, 7 * 17);
   assert.equal(buildGrid(demand(DAYT), ds(), null, { on: 1, night: 1 }, RULES).from, "hours");
+});
+ok("the starting number: a week comes to the hours the store usually works for its visits, not more; asking for two at a time then adds hours in plain sight", () => {
+  for (const [curve, k] of [[DAYT, 1], [DAYT, 0.5], [ALLT, 1]] as [number[], number][]) { const D = demand(curve, k, WEEK, curve === ALLT), visits = D.days.reduce((t, x) => t + x.checks, 0), usual = 9.4, per = evenPer(D, ds(), usual)!, plain = buildGrid(D, ds(), usual, { on: 1, night: 1 }, RULES).hours, even = buildGrid(D, ds(), per, { on: 1, night: 1 }, RULES).hours, goal = visits / usual; say("usual hours " + goal.toFixed(0) + ", by the plain average " + plain.toFixed(0) + ", by the starting number " + even.toFixed(0) + " (" + per + ")"); assert.ok(Math.abs(even - goal) < goal * 0.03, even + " for " + goal); assert.ok(Math.abs(even - goal) <= Math.abs(plain - goal)); assert.ok(buildGrid(D, ds(), per, { on: 2, night: 2 }, RULES).hours > even); }
+  assert.equal(evenPer(null, ds(), 9.4), 9.4); assert.equal(evenPer(demand(DAYT), ds(), null), null); assert.equal(evenPer(tidyDemand({ days: [] }), ds(), 9), 9);
 });
 ok("hours are shared toward what each person usually gets, never past what they can work", () => {
   assert.deepEqual(shareHours(100, [{ cap: 40, usual: null }, { cap: 40, usual: null }, { cap: 20, usual: null }]), [40, 40, 20]); assert.deepEqual(shareHours(60, [{ cap: 40, usual: 30 }, { cap: 40, usual: null }]), [30, 30]); assert.deepEqual(shareHours(30, [{ cap: 40, usual: 40 }, { cap: 40, usual: 20 }]), [20, 10]);
@@ -141,14 +145,14 @@ ok("the store's own rules are kept to, and nonsense becomes the default", () => 
 // ---- many made-up stores
 const MANY = Number(process.env.MANY || 300); let worst = 0, sum = 0, sayers = 0; const pcts: number[] = [];
 ok(MANY + " made-up stores and crews: no rule broken, nothing the page would warn about, and every shortfall said", () => {
-  for (let t = 0; t < MANY; t++) {
+  for (let t = Number(process.env.START || 0), end = t + MANY; t < end; t++) {
     const d = dice(t + 1), pick = <T,>(L: T[]) => L[Math.floor(d() * L.length)], hh = (h: number) => String(h % 24).padStart(2, "0") + ":00", all = d() < 0.25, k = 4 + Math.floor(d() * 27), week = pick([WEEK, "2027-07-11", "2026-12-27", "2027-09-05"]), state = pick(["IL", "IN", "MI"]);
     const roster = team(k, () => ({ role: pick(["Opener", "Closer", "Shift lead", "Crew", "Baker", ""]), max_hours: pick([null, null, 40, 32, 28, 20, 12]), ...(d() < 0.15 ? { minor: true, ...(d() < 0.4 ? { under16: true } : {}) } : {}), usual_hours: pick([undefined, undefined, 15, 25, 38]), over40: d() < 0.05, avail: Array.from({ length: 7 }, () => { const x = d(); if (x < 0.6) return null; if (x < 0.78) return OFF; const f = pick([0, 4, 5, 6, 9, 12, 14, 16, 20]); return { from: hh(f), to: pick([hh(f + 6), hh(f + 9), "24:00"]) }; }) }));
     for (const p of roster) for (const w of p.avail) if (w && w !== OFF && w.from === w.to) w.to = "24:00";
     const rules = tidyRules({ short: pick([3, 4, 5]), long: pick([6, 8, 9, 10]), days: pick([4, 5, 5, 6]), rest: pick([8, 10, 12]) }), word = () => (d() < 0.5 ? "" : d() < 0.2 ? "OFF" : d() < 0.2 ? "nights" : pick(["5am-1pm", "2pm-10pm", "6am-11am", "9pm-5am"]) + (d() < 0.5 ? " fixed" : ""));
     const before = d() < 0.5 ? roster.slice(0, 3 + Math.floor(d() * 8)).map((p) => R(p.name, ...Array.from({ length: 7 }, () => (d() < 0.35 ? "" : pick(["5am-1pm", "2pm-10pm", "6am-11am", "9pm-5am"]))))) : [], rows = d() < 0.4 ? roster.slice(0, 1 + Math.floor(d() * 4)).map((p) => R(p.name, ...Array.from({ length: 7 }, word))) : [];
     const a: Ask = { rows, before, sheets: before.length ? [before] : [], roster, D: demand(all ? ALLT : DAYT, 0.5 + d() * 1.4, week, all), ds: ds(week), per: 8 + d() * 4, least: { on: pick([1, 1, 2]), night: pick([1, 2]) }, rules, state, schoolOut: schoolOutGuess(week), from: d() < 0.15 ? Math.floor(d() * 7) : 0, mode: pick(["week", "week", "week", "gaps", "last"]) };
-    const t0 = performance.now(), r = draftWeek(a), ms = performance.now() - t0; worst = Math.max(worst, ms); sum += ms;
+    const t0 = performance.now(), r = draftWeek(a), ms = performance.now() - t0; if (ms > 400) say("slow: store " + t, ms.toFixed(0) + " ms", k + " people", a.mode); worst = Math.max(worst, ms); sum += ms;
     const fixed = rows.map((q) => ({ n: q.n, c: q.c.map((x, i) => (a.mode === "gaps" || i < a.from! || shiftsIn(x).some(isFixed) ? x : "")) })), bad = broken(r.rows, a, fixed); assert.deepEqual(bad, [], "store " + t + " (" + a.mode + "): " + bad.slice(0, 4).join("; "));
     // whatever the page warns about has to be there already in what the manager fixed or last week left, never something the draft made. A long shift is a setting
     const said = spoken(r.rows, a).filter((x) => x.kind !== "long"), mine = said.filter((x) => { const was = new Set(spoken(fixed, a).map((y) => y.kind + nameKey(fixed[y.i].n))); return !was.has(x.kind + nameKey(r.rows[x.i].n)); }); assert.deepEqual(mine.map((x) => x.text), [], "store " + t); if (said.length) sayers++;

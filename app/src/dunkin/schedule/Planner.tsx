@@ -14,7 +14,7 @@ import { Button as Main } from "@/components/ui/button-clean";
 import { DAY3, DAYS, addDays, addUp, forSave, h1, hw, readCell, readPaste, sundayFor, weekOf, type Row } from "@/dunkin/schedule";
 import { NotSetUp, RedoButton, Toast, UndoButton, roleColor } from "./bits";
 import { DraftSheet, Hero, Stands, draftWords, type Drafting, type LastWeek } from "./DraftView";
-import { buildGrid, cover, draftWeek, learn, onGrid, tidyRules, type Ask, type Mode, type Rules } from "./draft";
+import { buildGrid, cover, evenPer, draftWeek, learn, onGrid, tidyRules, type Ask, type Mode, type Rules } from "./draft";
 import { READ_ON, breakLines, lawWarnings, schoolOutGuess, withLaw } from "./law";
 import { DayView } from "./DayView";
 import { demandDay, findPerson, laborOf, leastOf, onForecast, people as peopleOf, plannedWorked, rolesOf, shiftsIn, usualShifts, warnLines, warnings, type Labor } from "./model";
@@ -125,7 +125,7 @@ export function Planner({ store, week, got, before: before0 }: { store: Store; w
 
   // the manager's own number: the roster's, or the one just typed, or the store's usual until he sets one
   const [perLocal, setPerLocal] = React.useState<number | null>(null), [perNote, setPerNote] = React.useState(""), perTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const usualPer = demand && demand.usual && demand.usual.checks_per_labor_hour > 0 ? Math.round(demand.usual.checks_per_labor_hour * 10) / 10 : null, own = perLocal ?? (roster ? roster.settings.checks_per_person_hour : null), per = own ?? usualPer;
+  const usualPer = React.useMemo(() => evenPer(demand, ds, demand && demand.usual && demand.usual.checks_per_labor_hour > 0 ? demand.usual.checks_per_labor_hour : null), [demand, ds]), own = perLocal ?? (roster ? roster.settings.checks_per_person_hour : null), per = own ?? usualPer;
   const setPer = (v: number) => { setPerLocal(v); if (perTimer.current) clearTimeout(perTimer.current); if (!roster) { setPerNote(part(rG) === "wait" ? "" : "Kept for this visit only: the roster isn't set up, so it can't be saved yet."); return; } setPerNote("Saving"); perTimer.current = setTimeout(async () => { const r = rosters.get(code); if (!have(r)) return; const why = await saveRoster(code, r.people, { ...r.settings, checks_per_person_hour: v }); setPerNote(why ? "Not saved: " + why : "Saved for this store."); }, 700); };
   // the fewest people he wants on, kept with the roster the same way
   const [leastLocal, setLeastLocal] = React.useState<{ least_on?: number; least_night?: number }>({}), leastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), least = React.useMemo(() => leastOf({ checks_per_person_hour: null, ...(roster?.settings || {}), ...leastLocal }), [roster, leastLocal]);

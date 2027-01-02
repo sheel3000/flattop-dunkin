@@ -135,7 +135,7 @@ export function warnings(rows: Row[], W: Week, roster: RosterPerson[] = [], befo
   for (const w of people(rows, W)) {
     const who = named(w), p = findPerson(roster, w.name);
     if (w.hours > OVER) { over.push({ name: who, hours: w.hours, over: w.hours - OVER }); for (const i of w.rows) list.push({ kind: "over40", i, d: null, k: null, tag: "Over 40", text: who + ": " + hw(w.hours) + " this week, " + h1(w.hours - OVER) + " over 40." }); }
-    else if (w.hours >= NEAR) { near++; for (const i of w.rows) list.push({ kind: "near40", i, d: null, k: null, tag: "Close to 40", text: who + ": " + hw(w.hours) + " this week, close to 40." }); }
+    else if (w.hours >= NEAR && !JOB.test(w.name)) { near++; for (const i of w.rows) list.push({ kind: "near40", i, d: null, k: null, tag: "Close to 40", text: who + ": " + hw(w.hours) + " this week, close to 40." }); }
     if (p && p.max_hours != null && p.max_hours > 0 && w.hours > p.max_hours) for (const i of w.rows) list.push({ kind: "max", i, d: null, k: null, tag: "Over maximum", text: who + ": " + hw(w.hours) + " this week, over their maximum of " + h1(p.max_hours) + "." });
     const all: { i: number; d: number; k: number; a: number; z: number; x: Shift }[] = [];
     for (const i of w.rows) rows[i].c.forEach((t, d) => shiftsIn(t).forEach((x, k) => all.push({ i, d, k, a: d * 1440 + x.s, z: d * 1440 + x.e, x })));
