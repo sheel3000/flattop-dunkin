@@ -23,7 +23,9 @@ export type Span = { on_file?: { first: string | null; last: string | null; days
   /** [item, category, sold, dollars, dollars on matching days, dollars then, sold on matching days, sold then, stores, best day, its dollars a store] */ items: [string, string, number, number, number, number, number, number, number | null, string | null, number | null][];
   /** [category, dollars, sold, dollars on matching days, dollars then, items] */ kinds: [string, number, number, number, number, number][]; parts: [string, number, number][] };
 /** What sold over the stretch picked, beside the one before or a year before */
-export const useSold = () => { const p = usePeriod(), q = useSides<Span>("dunkin_items_span", p, { p_state: stateArg() }, (d) => fair(d.cmp?.days, d.days.length)); return { p, q }; };
+/** About as many stores traded on both sides. Christmas Day had 32 stores open: an average of those against an average of 100 says nothing about what sells */
+const alike = (c: Span["cmp"]) => !!c && c.cmp_store_days > 0 && c.store_days / c.cmp_store_days > 0.8 && c.store_days / c.cmp_store_days < 1.25;
+export const useSold = () => { const p = usePeriod(), q = useSides<Span>("dunkin_items_span", p, { p_state: stateArg() }, (d) => fair(d.cmp?.days, d.days.length) && alike(d.cmp)); return { p, q }; };
 /** The days some stores have no item lines for: "46 of 103 stores on 14 days" */
 export const someStores = (d: Span) => { const L = d.days.filter((x) => x[1] < 0.95 * x[2]); if (!L.length) return ""; const a = Math.min(...L.map((x) => x[1])), z = Math.max(...L.map((x) => x[2])); return num(a) + " of " + num(z) + " stores" + (d.days.length > 1 ? " on " + (L.length === d.days.length ? "these days" : count(L.length, "day")) : ""); };
 export const SoldTags = ({ d, of }: { d: Span; of: number }) => { const s = someStores(d); return d.days.length < of || s ? <Tags><OnFile n={d.days.length} of={of} />{s ? <Tag icon="store">Items from {s}</Tag> : null}</Tags> : null; };
