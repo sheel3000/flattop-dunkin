@@ -7,7 +7,8 @@ import { Icon } from "@/components/ui/icons";
 import { H, S, count, go, md, mdY, money, num, street, useAsk, useS, wd, where } from "@/dunkin/core";
 import { None, NotLoaded, SortTable, Stats, Wait, type TC } from "@/dunkin/parts";
 import { TableCard, Tags } from "@/dunkin/parts2";
-import { asking, byStore, changes, dayName, dayWords, listText, off, packsOff, proof, risk, type Row, type SRow, type Standing } from "@/dunkin/donutstanding";
+import { AllDay, useHours } from "@/dunkin/storehours";
+import { asking, byStore, changes, dayName, dayWords, listText, off, packsOff, proof, risk, startSet, subLine, type Row, type SRow, type Standing } from "@/dunkin/donutstanding";
 
 const store = () => new URLSearchParams(location.hash.split("?")[1] || "").get("store"), open = (c: string | null) => { location.hash = "#/donuts/suggest" + (c ? "?store=" + c : ""); };
 const inView = (c: string) => S.scope.type === "all" || (H.by[c]?.state || "No state") === S.scope.value, pct = (v: number) => Math.round(v) + "%";
@@ -15,6 +16,15 @@ const Head = () => <Tags><Tag icon="info">Suggestion. Nothing is sent.</Tag><Tag
 const HOW = "For each weekday: the middle of what was rung up the last 8 times, plus 5%. Packs come off down to that. Whole packs, a fifth of the order at most, and one pack of each kind stays.";
 const COST: [string, string] = ["Kitchen cost off", "What those packs cost at the kitchen's price. It is money not spent, not a saving: what it does to sales is being tested. The kitchen's weekly fees don't change with the order."];
 const RANG: [string, string] = ["Rang up", "Pieces on the register, against pieces that came. The rest isn't all thrown out: some is given away, eaten, moved, or sold and not rung up. Nobody counts it."];
+
+/** The stores that brought most of the two tests' result. Store numbers only, no dollars */
+const useStart = () => { const q = useAsk<{ stores?: string[] }>("dunkin_donut_start", {}); return q.d?.stores || []; };
+const WORTH = "On 56 days in three seasons the rule had never seen, this would have been worth about $4 to $6 a store a day if people take another kind when theirs is gone, and about $2 to $4 if only half do. No store came out worse. Nobody has tried it in a store yet.";
+const Worth = ({ n }: { n: number }) => <Card title="What it would be worth" sub="Munchkins, worked out on past days" info={["Worked out from what came and what was rung up: 14 days in November, 21 in March and 21 in July and August. 46 Illinois stores that order from the donut kitchen. A second check, made from the raw records, agrees.", ["Any simple way does as well", "The gain comes from ordering a little less, a fifth at most, with one pack of each kind kept."], ["No yearly figure", "56 days aren't a year, and nobody has counted what is given away."]]}>
+  <p className="mt-1 text-[16px] leading-snug text-foreground">{WORTH}</p>
+  <h3 className="mt-4 text-[15px] font-medium text-foreground">What could erase it</h3>
+  <ul className="mt-1 list-disc pl-5 text-[15px] leading-snug text-fu-body"><li>Nobody takes another kind when theirs is gone.</li><li>A quarter of what isn't rung up is given away during the day, and only half the people take another kind.</li></ul>
+  {n ? <p className="mt-3 text-[15px] leading-snug text-fu-body">{num(n)} stores brought about four fifths of it. Those with a change now say Start here in the list below.</p> : null}</Card>;
 
 const COLS: TC<SRow>[] = [
   { k: "packs", l: "Packs off a week", s: "Packs", get: (r) => r.packs, fmt: (v) => (v ? "−" + num(v) : "0"), phone: true, adds: true },
@@ -35,15 +45,16 @@ function Donuts({ d, name }: { d: Standing; name: (c: string) => string }) {
     </div></Card>;
 }
 function Every({ d }: { d: Standing }) {
-  const name = (c: string) => H.by[c]?.short || street(d.names[c] || c), T = byStore(d, inView), M = d.rows.filter((r) => r[2] === "Munchkins" && inView(r[0])), ch = T.filter((r) => r.packs > 0), came = T.reduce((t, r) => t + r.came, 0), rang = T.reduce((t, r) => t + r.rang, 0), N = d.named || [];
+  const name = (c: string) => H.by[c]?.short || street(d.names[c] || c), T = byStore(d, inView), M = d.rows.filter((r) => r[2] === "Munchkins" && inView(r[0])), ch = T.filter((r) => r.packs > 0), came = T.reduce((t, r) => t + r.came, 0), rang = T.reduce((t, r) => t + r.rang, 0), N = d.named || [], night = useHours().all, tested = useStart(), start = startSet(tested, T);
   return <><Head />
     <Stats items={[["Munchkin packs, a week", packsOff(M) ? "−" + num(packsOff(M)) : "0", "off the standing orders"], ["Kitchen cost off, a week", money(off(M)), "not bought"], ["Stores with a change", ch.length + " of " + T.length, "tap one for its list"], ["Munchkins rung up", came ? pct((100 * rang) / came) : "-", "of what came, 4 weeks"]]} />
-    <TableCard title="Munchkins" sub="Nearly any second pack of the same kind isn’t rung up" info={[["How a change is chosen", HOW], ["Is this the best way?", "Any simple way of trimming does as well. The limits decide, not the formula."], COST, RANG, ["What it knows", "The register to " + (d.register_to ? md(d.register_to) : "the last load") + ", orders to " + (d.orders_to ? md(d.orders_to) : "the last load") + ". Named days are left out."]]}
+    <Worth n={tested.length} />
+    <TableCard title="Munchkins" sub="Nearly any second pack of the same kind isn’t rung up" info={[["How a change is chosen", HOW], ["Is this the best way?", "Any simple way of trimming does as well. The limits decide, not the formula."], COST, RANG, ["Start here", "The stores that brought most of the result in the two tests on past days. Only those with a change now are marked."], ["Open 24 hours", "What sells from midnight until the delivery comes is from the day before's order, so read those stores with care."], ["What it knows", "The register to " + (d.register_to ? md(d.register_to) : "the last load") + ", orders to " + (d.orders_to ? md(d.orders_to) : "the last load") + ". Named days are left out."]]}
       tools={<p className="text-[15px] leading-snug text-fu-body">{HOW}</p>}>
-      <SortTable rows={T} cols={COLS} id={(r) => r.code} name={(r) => name(r.code)} sub={(r) => (r.packs ? changes(M.filter((x) => x[0] === r.code)).change.slice(0, 1).map((c) => dayWords(c.days) + ": " + c.lines[0]).join("") : "No change")} nameL="Store" first="usd" show={15} word="stores" onPick={(r) => open(r.code)} /></TableCard>
+      <SortTable rows={T} cols={COLS} id={(r) => r.code} name={(r) => name(r.code)} sub={(r) => subLine(M.filter((x) => x[0] === r.code), start.has(r.code), night.has(r.code))} nameL="Store" first="usd" show={15} word="stores" onPick={(r) => open(r.code)} /></TableCard>
     <Donuts d={d} name={name} />
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Card title="What could go wrong" sub="Said before it's tried"><dl className="text-[15px]">{[["A kind runs out", "With one pack instead of two, a kind can be gone by evening. Some people take another, some don't."], ["It wasn't all left over", "What isn't rung up also holds what is given away or not rung up. If half of it is, this can lose money."], ["No savings shown yet", "It passed two tests on past days it had never seen, 14 and 42 of them. No store has ordered fewer yet. A live test runs January 4 to February 2, read on February 5."]].map(([a, b]) => <div key={a} className="border-b border-border py-2.5 last:border-b-0"><dt className="font-medium text-foreground">{a}</dt><dd className="leading-snug text-fu-body">{b}</dd></div>)}</dl></Card>
+      <Card title="What could go wrong" sub="Said before it's tried"><dl className="text-[15px]">{[["A kind runs out", "With one pack instead of two, a kind can be gone by evening. Some people take another, some don't."], ["It wasn't all left over", "What isn't rung up also holds what is given away or not rung up. If half of it is, this can lose money."], ["Not tried in a store yet", "It passed two tests on past days. A live test runs January 4 to February 2, read on February 5."]].map(([a, b]) => <div key={a} className="border-b border-border py-2.5 last:border-b-0"><dt className="font-medium text-foreground">{a}</dt><dd className="leading-snug text-fu-body">{b}</dd></div>)}</dl></Card>
       <Card title="Days on their own" sub="These changes are for normal weeks"><div>{N.map(([x, n]) => <L key={x} t={n} s={wd(x, "long") + ", " + md(x)} v="By hand" />)}<L t="Snow, a big pre-order, a free donut day" v="By hand" /></div></Card></div>
     <div><See onClick={() => go("money", "questions")}>Questions for the stores</See></div></>;
 }
@@ -58,10 +69,11 @@ function Group({ R, t }: { R: Row[]; t: "Munchkins" | "Donuts" }) {
   </Card>;
 }
 function Store({ d, code }: { d: Standing; code: string }) {
-  const [done, setDone] = React.useState(false), name = H.by[code]?.short || street(d.names[code] || code), M = d.rows.filter((r) => r[0] === code && r[2] === "Munchkins"), D = d.rows.filter((r) => r[0] === code && r[2] === "Donuts"), own = (d.stores || []).filter((s) => s[0] === code).reduce((t, s) => Math.max(t, s[6] || 0), 0);
-  return <><div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" onClick={() => open(null)}><Icon name="chevron-right" size={16} className="rotate-180" />Every store</Button><Head /></div>
+  const [done, setDone] = React.useState(false), first = useStart().includes(code), night = useHours().all.has(code), name = H.by[code]?.short || street(d.names[code] || code), M = d.rows.filter((r) => r[0] === code && r[2] === "Munchkins"), D = d.rows.filter((r) => r[0] === code && r[2] === "Donuts"), own = (d.stores || []).filter((s) => s[0] === code).reduce((t, s) => Math.max(t, s[6] || 0), 0);
+  return <><div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" onClick={() => open(null)}><Icon name="chevron-right" size={16} className="rotate-180" />Every store</Button><Head />{first && M.some((r) => r[6] > 0) ? <Tag icon="star">Start here</Tag> : null}<AllDay code={code} /></div>
     <div><h2 className="text-[22px] font-medium leading-tight text-foreground">{name}</h2><p className="text-[15px] text-muted-foreground">What to change on the standing order{H.by[code] ? ". " + where(H.by[code]) : ""}</p></div>
     {M.length || D.length ? <><div className="grid items-start gap-4 lg:grid-cols-2"><Group R={M} t="Munchkins" /><Group R={D} t="Donuts" /></div>
+      {night ? <p className="text-[15px] text-fu-body">Open 24 hours. What sells from midnight until the delivery comes is from the day before's order, so check a change here with the manager.</p> : null}
       {own ? <p className="text-[15px] text-fu-body">This store raised its own order {count(own, "time")} in four weeks. What it adds by hand stays on top.<Info t="raised by the store" b={["A day counts as raised when the store's own change was a tenth of its standing order or more."]} /></p> : null}
       <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => copy(listText(name, M, D), () => { setDone(true); setTimeout(() => setDone(false), 2000); })}>{done ? "Copied" : "Copy this list"}</Button><Button size="sm" variant="outline" onClick={() => { location.hash = "#/donuts/orders?store=" + code; }}>What it ordered</Button></div></> : <Card><None icon="calendar" t="Nothing on file for this store" s="It needs ten days of orders and register items." /></Card>}</>;
 }

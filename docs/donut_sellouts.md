@@ -57,7 +57,7 @@ On days when more of a store's flavors are tight, late donuts as a whole should 
 
 Looked at once, January 1, 2027, 11:20 PM Central: November 15 to December 6 and December 11 to 20 without Thanksgiving's four days. 1,094 store-days, 44 stores, 28 days.
 
-**For the owner: sales by hour can't tell us reliably that donuts ran out. On days when nearly everything rang up, evenings are weaker, but so are many evenings with plenty left, and by flavor the hours show no sell-outs at all. So donut orders stay as they are until stores tap in the flavor they sell or count what is left at close.**
+**For the owner: sales by hour can't tell us reliably that donuts ran out. On days when nearly everything rang up, evenings are weaker, but so are many evenings with plenty left, and by flavor, the hours can't tell us either way. So donut orders stay as they are until stores tap in the flavor they sell or count what is left at close.**
 
 | | Needed | All stores | Without the 24-hour stores | Only the four 24-hour stores |
 |---|---|---|---|---|
@@ -67,7 +67,7 @@ Looked at once, January 1, 2027, 11:20 PM Central: November 15 to December 6 and
 | **2. Flavors**: tightest fifth weaker in the evening than the loosest | 20% | **the wrong way: 38% stronger** | 34% stronger | 44% stronger |
 
 - **Question 1 fails.** There is something in it: the more of the case rings up, the weaker the evening, step by step (1.18 of its usual where under half rang up, 0.69 where all of it did). It holds on average. For one store on one day it is wrong too often to order by.
-- **Question 2 fails.** Flavors that came tight had stronger evenings, not weaker. That doesn't show that they never run out. One likely reason is the measure: a flavor that sells well but had a slow morning tends to catch up in the evening, and that can hide a tray going empty. Not checked. Another measure would need other days, because these have now been seen.
+- **Question 2 fails, and gives no answer either way.** Flavors that came tight had stronger evenings, not weaker. That doesn't show that they never run out. On the look days the measure's own check had already failed (a 17% gap where under 5% was allowed), so it was known to be off. One likely reason is the measure: a flavor that sells well but had a slow morning tends to catch up in the evening, and that can hide a tray going empty. Not checked. Another measure would need other days, because these have now been seen.
 - **Question 3 isn't asked**, as written: it needed question 2. Whether people take another flavor is still not known.
 - Two of the six 24-hour stores (350816, 356841) have no kitchen orders on file, so they aren't in this. Left out for good: December 7 to 10, hours not on file.
 - No donut order is built from this.
@@ -95,3 +95,4 @@ from v full join g on g.c=v.c and g.d=v.d and g.h=v.h
 | Jan 2, 12:08 AM | **Written before the judge days are opened.** Six stores ring up all night and never close: 306321, 344422, 350816, 355183, 356841 and 358568. The measure takes a store's evening up to its own last hour with 3 visits, but it has no closing time for these six, and their hours from midnight count as early. It isn't changed now. It is run as fixed, and the same is shown with and without those six beside it. The pass lines are read on all stores |
 | Jan 2, 12:20 AM | Judge days with hours on file, settled before opening them: November 15 to December 6 and December 11 to 20, Thanksgiving's four days apart. December 7 to 9 have no hours yet and December 10 only 14 stores, so those four are left out and won't be added later |
 | Jan 2, 12:20 AM | **Judge days looked at, once.** Both questions fail on all stores, and with and without the 24-hour stores. Nothing was changed after |
+| Jan 2, 12:33 AM | The checker's reading taken in: question 2 says nothing about flavors either way, and the owner's sentence says so |

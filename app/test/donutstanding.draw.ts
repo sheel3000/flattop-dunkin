@@ -1,5 +1,5 @@
 // Draws Donuts > Orders > Suggested (the standing orders) from the built app on a phone and a laptop, light and dark: every store, a store with changes, one without, and the function missing.
-// Nothing reaches the real project: every request is answered here from a folder of saved answers, never kept in this repo (dunkin_history.json and donut_standing.json).
+// Nothing reaches the real project: every request is answered here from a folder of saved answers, never kept in this repo (dunkin_history.json, donut_standing.json, dunkin_donut_start.json and dunkin_store_hours.json).
 // Run, from the repo: (cd app && npm run build) && NODE_PATH=$(npm root -g) npx tsx app/test/donutstanding.draw.ts <answers folder> <pictures folder> [built app folder]
 import fs from "node:fs";
 import path from "node:path";
@@ -35,11 +35,11 @@ for (const [w, phone, dark] of LOOKS) {
     await page.setViewportSize({ width: w, height: phone ? 844 : 800 });
   };
   const at = async (hash: string) => { await page.goto("about:blank"); await page.goto(ORIGIN + "/" + hash); await page.locator("#main h1").first().waitFor({ timeout: 15000 }); await sleep(600); }, text = () => page.locator("#main").innerText(), say = (t: string) => problems.push(name + ": " + t);
-  await at("#/donuts/suggest"); await page.getByText("Nearly any second pack", { exact: false }).first().waitFor(); let t = await text(); await shot("0-every"); for (const w of ["Nothing is sent", "Early: being tested", "any second pack", "Leave them as they are", "What could go wrong", "February 5", "By hand"]) if (!t.includes(w)) say("missing: " + w);
+  await at("#/donuts/suggest"); await page.getByText("Nearly any second pack", { exact: false }).first().waitFor(); let t = await text(); await shot("0-every"); for (const w of ["Nothing is sent", "Early: being tested", "any second pack", "Leave them as they are", "What could go wrong", "February 5", "By hand", "What it would be worth", "about $4 to $6 a store a day", "Nobody has tried it in a store yet", "What could erase it", "Start here", "Open 24 hours"]) if (!t.includes(w)) say("missing: " + w);
   if (/\bwaste\b|you (would )?save|savings of|a year/i.test(t)) say("a word it may not use: " + /.{0,20}(\bwaste\b|you (would )?save|savings of|a year).{0,20}/i.exec(t)?.[0]);
   for (const f of ["Worth asking", "A dozen more", "A tenth less"]) await page.getByText(f, { exact: false }).first().click().catch(() => say("no " + f)); await shot("1-open");
   await page.locator("#main tbody tr").first().click(); await sleep(400); if (!/store=\d+/.test(await page.evaluate(() => location.hash))) say("a store didn't open");
-  for (const c of CODES) { await at("#/donuts/suggest?store=" + c); await page.getByText("What to change on the standing order", { exact: false }).first().waitFor(); await page.getByText("Last four of each weekday").first().click(); await sleep(200); await shot("2-store-" + c); t = await text(); if (!/Nothing is sent/.test(t) || !/Rang up/.test(t)) say(c + ": words missing"); }
+  for (const c of CODES) { await at("#/donuts/suggest?store=" + c); await page.getByText("What to change on the standing order", { exact: false }).first().waitFor(); await page.getByText("Last four of each weekday").first().click(); await sleep(200); await shot("2-store-" + c); t = await text(); if (!/Nothing is sent/.test(t) || !/Rang up/.test(t)) say(c + ": words missing"); if (c === "306321" && !(/Start here/.test(t) && /Open 24 hours/.test(t))) say(c + ": a mark is missing"); }
   gone = true; await at("#/donuts/suggest"); if (!/couldn't be read/.test(await text())) say("nothing said when the answer is missing");
   await ctx.close();
 }
