@@ -20,6 +20,8 @@ export const TAG: Record<IRow["tag"], string> = { cost: "Cost to cut", sales: "L
 export const ICON: Record<Kind, IconName> = { visits: "user", broke: "trending-up", labor: "clock", opened: "map-pin", hour: "moon", fees: "truck", bacon: "chef-hat", prices: "invoice", munchkins: "star", orders: "calendar", cash: "wallet", use: "folder" };
 /** Tiles that stand on the page itself and not in a card: on the gray of the page they need a card's own white and edge. <Tiles className={RAISED}> */
 export const RAISED = "gap-3 [&>*]:rounded-xl [&>*]:border [&>*]:border-border [&>*]:bg-card [&>*]:px-4 [&>*]:py-3 [&>*]:shadow-fu-card";
+/** Around a table on a phone: the name on a line of its own across the row, its numbers under it, so a long address never makes a tall row. Four columns on a phone: the name and three numbers */
+export const STACKED = "max-sm:[&_tr]:grid max-sm:[&_tr]:grid-cols-4 max-sm:[&_tr]:items-center max-sm:[&_tbody_td:first-child]:col-span-4 max-sm:[&_tbody_td:first-child]:pr-4 max-sm:[&_tbody_td:first-child]:pb-0 max-sm:[&_tbody_td:nth-child(2)]:col-start-2 max-sm:[&_tbody_td:not(:first-child)]:pb-2.5 max-sm:[&_tbody_td:not(:first-child)]:pt-1";
 /** A store by its street, or by its number when it isn't in the list of stores */
 export const nm = (c: string) => H.by[c]?.short || c;
 export const city = (c: string) => H.by[c]?.city || "";

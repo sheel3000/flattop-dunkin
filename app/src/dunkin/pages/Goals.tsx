@@ -12,6 +12,7 @@ import { H, S, db, go, ids, md, num, reread, useAsk, useS, where } from "@/dunki
 import { Against } from "@/components/look";
 import { Oops, SortTable, Wait, type TC } from "@/dunkin/parts";
 import { TableCard } from "@/dunkin/parts2";
+import { STACKED } from "@/dunkin/money/parts";
 import { TALL, who } from "@/dunkin/money/mark";
 import { PaceTag, headText, monthOf } from "@/dunkin/goalparts";
 import { DAYS, FAIL, NAME, PACE, WHATS, because, goalOf, group, heading, pace, setOf, write, type GAns, type Pace, type Raw, type What } from "@/dunkin/goals";
@@ -60,7 +61,7 @@ export function Goals() {
       {G ? <Against un={gn} rows={[{ k: w, name: "Heading for", v: G.v, t: write(w, G.v), was: G.goal, wt: write(w, G.goal) }]} /> : <p className="text-[15px] text-fu-body">Heading for: not in yet</p>}
       <p className="mt-1 text-[14px] leading-snug text-muted-foreground">{(real && w !== "food" ? num(nSet) + " of " + num(rows.length) + " stores set" : num(rows.length) + " stores") + (w === "food" && G?.both != null ? ". " + write(w, G.both) + " with paper" : "")}</p></Card>
     <TableCard title="Every store" sub={judged ? (["behind", "on", "ahead", "paper"] as Pace[]).filter((p) => tally(p)).map((p) => tally(p) + " " + (p === "paper" ? "depend on paper" : PACE[p].toLowerCase())).join(", ") : real ? "Ahead or behind shows from day " + DAYS[w] : "Suggested. Nothing is judged until you use them"} tools={judged ? <div><Chips label="Pace" o={FILTER.filter((x) => x === "All" || rows.some((r) => { const p = pc(r); return p && PACE[p] === x; }))} v={f} on={setF} n={(x) => (x === "All" ? rows.length : rows.filter((r) => { const p = pc(r); return p && PACE[p] === x; }).length)} /></div> : undefined}>
-      <SortTable key={w + f + d.month + judged} rows={show} cols={COLS} id={(r) => r[0]} name={(r) => H.by[r[0]]?.short || r[0]} sub={(r) => (judged && innerWidth < 640 && pc(r) ? PACE[pc(r)!] : H.by[r[0]] ? (innerWidth < 640 ? H.by[r[0]].city || "" : where(H.by[r[0]])) : "") + (!none && of(r).how === "suggested" ? ". Suggested" : "")} nameL="Store" first={judged ? "gap" : "goal"} up={judged && !L} show={innerWidth < 640 ? 10 : 20} word="stores" onPick={(r) => setAt(r[0])} /></TableCard>
+      <div className={judged ? undefined : STACKED}><SortTable key={w + f + d.month + judged} rows={show} cols={COLS} id={(r) => r[0]} name={(r) => H.by[r[0]]?.short || r[0]} sub={(r) => (judged && innerWidth < 640 && pc(r) ? PACE[pc(r)!] : H.by[r[0]] ? where(H.by[r[0]]) : "") + (!none && of(r).how === "suggested" ? ". Suggested" : "")} nameL="Store" first="gap" up={!L} show={innerWidth < 640 ? 10 : 20} word="stores" onPick={(r) => setAt(r[0])} /></div></TableCard>
     {pick ? <StorePanel key={at} d={d} r={pick} can={can} close={() => setAt("")} /> : null}{S.scope.type === "all" ? null : <p className="px-1 text-[14px] text-muted-foreground">Only the stores in view.</p>}</>, months);
 }
 const count2 = (L: Item[]) => { const n = new Set(L.map((x) => x.code)).size; return num(L.length) + (L.length === 1 ? " goal isn't" : " goals aren't") + " set yet, at " + num(n) + (n === 1 ? " store" : " stores"); };

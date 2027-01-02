@@ -18,7 +18,7 @@ type State = { configured: boolean; sending_on: boolean; me: { reports: boolean;
 type Preview = { kind: Kind; report_date: string | null; ready: boolean; why: string; subject: string; html: string };
 type Plan = { kind: Kind; report_date: string; subject: string; opted_in: number; already: number; would_send: number };
 
-const NO_KEY = "Email isn't connected yet. Add RESEND_API_KEY under Edge Functions > Secrets in Supabase.";
+const NO_KEY = "Email isn't connected yet. Whoever set up this dashboard has to add the key.", HOW = "For them: add RESEND_API_KEY under Edge Functions > Secrets in Supabase.";
 const wrap = "[overflow-wrap:anywhere]";
 const day = (d: string | null | undefined, long = false) => (d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: long ? "long" : "short", month: long ? "long" : "short", day: "numeric", timeZone: "UTC" }) : "");
 const stamp = (t: string) => { const x = new Date(t); return Number.isNaN(x.getTime()) ? "" : x.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
@@ -97,7 +97,7 @@ export function Emails() {
   const name = (id: string | null) => { const x = list.find((y) => y.user_id === id); return x ? (x.me ? "you" : x.email || "a member") : "someone no longer on the list"; };
 
   return <Page title="Emails" sub="The daily and weekly reports, as they land in an inbox" info={["Drawn from what is on file right now.", ["When they go out", "There is no morning timer yet. With sending on, they go when an owner presses Send now."]]} right={<Seg o={["Daily", "Weekly"]} v={tab} on={setTab} />}>
-    {!st.configured ? <Note>{owner ? NO_KEY : "Email isn't connected yet, so nothing can be sent until an owner connects it."}</Note> : null}
+    {!st.configured ? <Note more={owner ? [HOW] : undefined} about="connecting email">{owner ? NO_KEY : "Email isn't connected yet, so nothing can be sent until an owner connects it."}</Note> : null}
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
       <div className="flex min-w-0 flex-col gap-4 lg:order-2">
         <Card title="Your emails" sub={who ? <span className={wrap}>Go to {who}</span> : undefined}>
