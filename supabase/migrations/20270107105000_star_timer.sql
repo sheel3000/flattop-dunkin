@@ -1,0 +1,2 @@
+-- Superstar stores: worked out at 8:28 each morning Central, after the answers it reads (store read 8:23, to do 8:25, reviews 8:26). Then the day's messages go in the outbox, held. Our own tables only: nothing is called and nothing leaves.
+select cron.schedule('kept-superstar', '28 13,14 * * *', $$ select case when extract(hour from now() at time zone 'America/Chicago') = 8 then public.star_morning() end; select case when extract(hour from now() at time zone 'America/Chicago') = 8 then public.star_queue() end $$);
