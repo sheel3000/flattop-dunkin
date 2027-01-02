@@ -53,6 +53,19 @@ On days when more of a store's flavors are tight, late donuts as a whole should 
 - A flavor can also go quiet because the tray looks poor, or because it is moved or taken off.
 - A case filled again during the day from another store.
 
+## The query
+
+One store and its dates in, one line an hour out: store;YYMMDD;hour;visits;donut pieces;Munchkin pieces;flavor=picks|flavor=picks. All stores and three weeks fit one call.
+
+```sql
+with h as materialized (select location_code c, day d, hour h, grp, flavor, sum(rung) r, sum(pieces) p from donut_hours(FROM, TO) group by 1,2,3,4,5),
+v as (select location_code c, day d, hour::int h, sum(checks) v from ct_addons_hour where day between FROM and TO group by 1,2,3),
+g as (select c,d,h, coalesce(sum(p) filter (where grp='Donuts'),0) n, coalesce(sum(p) filter (where grp='Munchkins'),0) m, coalesce(string_agg(f,'|'),'') f
+      from (select c,d,h,grp,sum(p) p, string_agg(flavor||'='||r::float8,'|') filter (where flavor is not null and r>0) f from h group by 1,2,3,4) z group by 1,2,3)
+select string_agg(concat_ws(';', coalesce(v.c,g.c), to_char(coalesce(v.d,g.d),'YYMMDD'), coalesce(v.h,g.h), coalesce(v.v,0), coalesce(g.n,0)::float8, coalesce(g.m,0)::float8, coalesce(g.f,'')), E'\n') s
+from v full join g on g.c=v.c and g.d=v.d and g.h=v.h
+```
+
 ## Log
 
 | When (Eastern) | What |
