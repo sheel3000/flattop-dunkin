@@ -34,6 +34,8 @@ Each line in Find money carries one of three words.
 - **One source**: the sum is right, and only one system says so.
 - **Early**: too few weeks, or an assumption nobody has confirmed. Ask before you act.
 
+The dollars follow the same care. A finding measured on some days shows those days, never a year. One nobody has tried shows no dollars until it is tried. Where luck alone would put stores on a list, that much is taken off.
+
 ## Why a number can change after you saw it
 
 1. **Late facts.** A bill, a clock-out or a correction arrives days later. The morning check lists the days that moved, and by how much.
