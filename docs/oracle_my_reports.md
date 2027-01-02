@@ -116,6 +116,26 @@ The full library (420 reports, 262 open to this login) is listed by name in `ora
 - One answer holds net sales for every store for the seven days ending on the chosen date (one column per weekday). Fast.
   Net only, no checks.
 
+### Menu Item Quantity Sold by Weekday (report 315) : pieces by item for seven days, load READY, NOT STARTED
+
+- Asked for ONE store and one calendar date, its main part (`MenuItemQtyByWeekday_MainRpt`) gives every item's pieces for each of the seven
+  days ending on that date, grouped by family, and each item again by part of day. About 0.4 MB. Column headings are the weekdays.
+- Asked for all stores it adds the stores together (no split by store), about 1.2 MB. So by store it is one request per store and week.
+- In it: 1, 6 and 12 Donuts, every Munchkin size, specialty donuts, fancies, and the flavor lines picked inside a box (family Bakery
+  Modifier). Not in it: offers and money off, and dollars. A free donut is counted as a donut sold.
+- Checked on Jan 1, 2027 against Crunchtime's items: one store, Dec 7 to 13, 2026: every donut and Munchkin line equal on all seven days, and
+  all pieces together equal on every day once "Mobile DT Placeholder" (not an item; Crunchtime leaves it out) is taken off. All stores
+  together, Dec 26 to 30: the donut and Munchkin sizes are within 5 pieces a day. No doubled day in either.
+- Oracle's names are not Crunchtime's for the flavors ("Boston Kreme Donut" is "D-Variety, Boston Kreme"), and a few are old names on a
+  reused button ("Chocolate Frosted Cake Donut" is Crunchtime's "D-Variety, Red Velvet"). Sizes have the same name in both.
+- The load (`20270102180000_orc_items_load.sql`): Feb 15 to Mar 28 and Jul 5 to Aug 15, 2026, 46 stores, 552 requests in 92 looks of six.
+  `select orc_items_start();` starts it, `select orc_items_status();` says where it stands and which days look doubled or missing,
+  `select orc_items_end('by hand');` ends it. Tables `orc_items_day` and `orc_items_week`. It goes through the night read's own queue and limits,
+  ends by itself by 3:05 AM Central, and does not start between 3:05 and 8:15 AM. Two looks that fall short end it; they are not asked again.
+  A refusal, a sign-in page or a captcha ends it for good, and, as with every look in that queue, also stops the 6:00 AM read until a
+  person clears it. Don't read Supplyit while it is on.
+- The reader keeps only the first 1,500 characters of what it sent, so that text is matched by pattern, never read as JSON.
+
 ### Service by Weekday, quick service (report 187) : not loaded
 
 - Check count, average spend per check and average speed of service by day part for each of seven days, all stores together
