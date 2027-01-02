@@ -333,6 +333,14 @@ check or one person.
 - Two sample weeks for every open store would be about 5,800 requests, near 3 hours, one call at a time. Days whose items are already on file have to be
   asked again for this, because single checks are never kept.
 
+## Known gaps in the items on file (checked Jan 1, 2027)
+
+- Nov 3, 2026, stores 346262, 352059, 352513 and 359605: the item lines come to 1.4% to 1.9% less than net sales. The cause is not known; the pieces may be
+  a little short. At the other donut-kitchen stores every store-day from Oct 25 to Dec 6 agrees with net sales within 1%.
+- Nov 26, 2026, store 345176: closed for Thanksgiving, so nothing is there. Not the same as zero sold.
+- Nov 4, 2026, store 363934 (no donut kitchen): noted as read by an early test, but its items were not kept.
+- A note in `ct_history_log` is not proof that item lines are on file. Count the stores in `ct_items_day` as well.
+
 ## Stop rules
 
 1. A 429 from Crunchtime: the function stops at once and says `limited` above 0, the script ends with code 3. Do not start it
