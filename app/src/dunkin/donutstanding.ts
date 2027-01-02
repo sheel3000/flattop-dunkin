@@ -50,3 +50,7 @@ export function listText(name: string, M: Row[], D: Row[]) {
   const part = (t: string, R: Row[]) => { const c = changes(R); return c.change.length ? [t, ...c.change.map((x) => dayWords(x.days) + ": " + x.lines.join(". ") + "."), ...(c.same.length ? [dayWords(c.same) + ": no change."] : [])] : [t, "No change."]; };
   return [name + ", standing order", "A suggestion, being tested. Nothing was sent.", "", ...part("Munchkins", M), "", ...(changes(D).change.length ? part("Donuts", D) : ["Donuts", "Leave them as they are."])].join("\n");
 }
+/** the stores to start with: on the tests' list, and with a pack to take off now */
+export const startSet = (list: string[], T: SRow[]) => new Set(T.filter((r) => r.packs > 0 && list.includes(r.code)).map((r) => r.code));
+/** the quiet line under a store's name */
+export function subLine(M: Row[], start: boolean, night: boolean) { const c = packsOff(M) ? changes(M).change[0] : undefined; return [start ? "Start here" : "", night ? "Open 24 hours" : "", c ? dayWords(c.days) + ": " + c.lines[0] : "No change"].filter(Boolean).join(". "); }

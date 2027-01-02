@@ -46,16 +46,17 @@ def prices(p):
     return {k: (v[0] / v[1], v[2] / v[3]) for k, v in u.items() if v[1] and v[3]}
 def load():
     D = tempfile.mkdtemp(); os.chmod(D, 0o755); dd = lambda s: "20%s-%s-%s" % (s[:2], s[2:4], s[4:]); j, g, r = (raw(f) for f in A.files[:3]); K = {str(x[0]): x[1:] for x in j["k"]}; pr = prices(A.price)
-    w = csv.writer(open(D + "/ol.csv", "w")); n = 0
+    wf = open(D + "/ol.csv", "w"); w = csv.writer(wf); n = 0
     for l in j["s"].split(";"): c, d, k, st, ad, iv, up = l.split(","); pc, p, cat = K[k]; w.writerow([c, "", dd(d), "", p, pc, cat, st, ad, 0, 0, iv, up, "2027-01-01"]); n += 1
     G = {(x[0], x[1], x[2]): x for x in g["a"]["gd"]}; csv.writer(open(D + "/gd.csv", "w")).writerows(g["a"]["gd"]); whole = collections.defaultdict(bool)
     for c, e, yes in (y for f in A.files[3:] for y in raw(f)["a"]["weeks"] or []): whole[c, e] = whole[c, e] or bool(yes)
     end = lambda d: (dt.date.fromisoformat(d) + dt.timedelta((5 - dt.date.fromisoformat(d).weekday()) % 7)).isoformat(); R = r["a"]["reg"]; torn = [x for x in R if not whole[x[0], end(x[1])]]; odd = [x for x in R if x[4] and whole[x[0], end(x[1])]]; ok = [x for x in R if not x[4] and whole[x[0], end(x[1])]]
     use = collections.defaultdict(list)
     for x in ok: use[x[0], x[1] > "2026-06-01"].append(x[3] / x[5] if x[5] else 0)
-    mid = {k: sorted(v)[len(v) // 2] for k, v in use.items()}; json.dump(["|".join(x[:2]) for x in ok if x[5] and x[3] / x[5] < 0.5 * mid[x[0], x[1] > "2026-06-01"]], open(A.low, "w")); csv.writer(open(D + "/reg.csv", "w")).writerows([c, d, a, b, 0, "{}"] for c, d, a, b, *_ in ok); z = csv.writer(open(D + "/sell.csv", "w"))
+    mid = {k: sorted(v)[len(v) // 2] for k, v in use.items()}; json.dump(["|".join(x[:2]) for x in ok if x[5] and x[3] / x[5] < 0.5 * mid[x[0], x[1] > "2026-06-01"]], open(A.low, "w")); csv.writer(open(D + "/reg.csv", "w")).writerows([c, d, a, b, 0, "{}"] for c, d, a, b, *_ in ok); zf = open(D + "/sell.csv", "w"); z = csv.writer(zf)
     for c, d, a, b, *_ in ok:
         q = pr.get(c) or pr["all"]; x, y = G.get((c, d, "Donuts")), G.get((c, d, "Munchkins")); z.writerow([c, d, a * q[0], a, b * q[1], b, x[5] if x else 0, x[8] if x else 0, y[5] if y else 0, y[8] if y else 0])
+    zf.close(); wf.close()   # without this the last lines of both files never reach the copy (found after exam 2's first run)
     subprocess.run(PG + ["-c", "drop database if exists " + A.db, "-c", "create database %s template %s" % (A.db, A.template)], check=True, stderr=subprocess.DEVNULL)
     subprocess.run(PG + ["-d", A.db], text=True, check=True, input="""truncate sup_order_lines, ct_addons_hour, fdt, donut_expects, donut_tests, donut_suggestions, donut_register_days, sell, donut_group_days;
 \\copy sup_order_lines from '%(D)s/ol.csv' csv
@@ -64,6 +65,7 @@ def load():
 \\copy sell from '%(D)s/sell.csv' csv
 update donut_register_days set picks_a = '{}', picks_b = null;
 analyze;""" % dict(D=D))
+    got = subprocess.run(PG + ["-d", A.db, "-c", "select (select count(*) from sup_order_lines), (select count(*) from donut_register_days), (select count(*) from sell), (select count(*) from donut_group_days)"], check=True, capture_output=True, text=True).stdout.strip(); assert got == "%d|%d|%d|%d" % (n, len(ok), len(ok), len(G)), "the copy is not whole: " + got
     print("lines", n, "| kitchen store-days", len(G), "| register store-days", len(ok), "| left out: odd", len(odd), "store-days, week not whole", len(torn), "| buttons with Munchkins in the name and no number:", r["a"].get("unread") or "none", "| stores", len({x[0] for x in ok}), "| days", len({x[1] for x in ok}), "| stores with a price of their own", len(set(pr) & {x[0] for x in ok}))
 def join():
     X, Y = (json.load(open(f)) for f in A.files); assert X["prints"] == Y["prints"]; X["args"]["b"] = Y["args"]["b"]

@@ -2,7 +2,7 @@
 
 Written Jan 1, 2027. **It only shows. Nothing places, changes or sends an order, and nobody is written to.**
 
-**Changed the same evening.** Donuts are now ordered kind by kind and the score counts a flavor running out: `docs/donut_types.md`. **The savings in the tables below look at the day's total only. They were too good: with flavors counted, the version they describe saved about nothing. Don't quote them.** The corrected score was wrong too (`docs/donut_test_plan.md` says how). The page shows no savings until the new test is in.
+**Changed the same evening.** Donuts are now ordered kind by kind and the score counts a flavor running out: `docs/donut_types.md`. **The savings in the tables below look at the day's total only. They were too good: with flavors counted, the version they describe saved about nothing. Don't quote them.** The corrected score was wrong too (`docs/donut_test_plan.md` says how). The new test is in: what may be said is in `docs/donut_test_plan.md`, for Munchkins only.
 
 ## How a number is made
 

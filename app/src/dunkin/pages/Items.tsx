@@ -12,8 +12,10 @@ import { open } from "@/dunkin/pages/Today";
 import { Categories, Paid } from "@/dunkin/pages/Mix";
 import { MenuToday } from "@/dunkin/pages/Menu";
 import { OffersTab } from "@/dunkin/pages/Offers";
+import { AddOns } from "@/dunkin/pages/AddOns";
+import { OffersBring } from "@/dunkin/pages/OffersBring";
 
-const TABS = [{ k: "", l: "Items" }, { k: "menu", l: "Menu items today" }, { k: "categories", l: "Categories" }, { k: "paid", l: "How it was paid" }, { k: "offers", l: "Offers" }];
+const TABS = [{ k: "", l: "Items" }, { k: "menu", l: "Menu items today" }, { k: "categories", l: "Categories" }, { k: "paid", l: "How it was paid" }, { k: "offers", l: "Offers" }, { k: "addons", l: "Add-ons" }, { k: "bring", l: "What they bring" }];
 
 export type Span = { on_file?: { first: string | null; last: string | null; days: number } | null; /** [day, stores with item lines, stores that traded, item dollars] */ days: [string, number, number, number][]; store_days: number; stores: number; sales: { net: number | null; checks: number | null; average: number | null; days: number };
   all: { amount: number; qty: number; items: number }; cmp: { days: number; store_days: number; cmp_store_days: number; same_days: boolean; stores: number; amount: number; was: number } | null;
@@ -28,14 +30,16 @@ export const MATCH: [string, string] = ["How a change is worked out", "For one s
 
 /** Menu items today is a live reading of today, so it has no picker. Everything else answers for the days picked */
 export function Items() {
-  useS(); if (S.sub !== "menu") return <Dated />;
+  useS(); if (S.sub === "bring") return <Page title="Items" sub="What each offer gave away in a year, and whether more people came" info={["Oracle's offers day by day, beside Crunchtime's visits. All stores together.", "It doesn't follow the days picked: it takes a year to say anything."]} tabs={<SubTabs page="items" tabs={TABS} cur="bring" />}><OffersBring /></Page>;
+  if (S.sub !== "menu") return <Dated />;
   return <Page title="Items" sub="Menu items sold today so far" info={["Read from Oracle, one reading at a time. It is not a running count.", ["Another day", "Past days, weeks and months are on Items. This reading is only ever for today."], ["All stores together", "Oracle's sales mix isn't split by store in this reading. Nothing is judged."]]} tabs={<SubTabs page="items" tabs={TABS} cur="menu" />}><MenuToday /></Page>;
 }
 function Dated() {
-  const p = usePeriod(), sub = S.sub === "categories" || S.sub === "paid" || S.sub === "offers" ? S.sub : "", tabs = <SubTabs page="items" tabs={TABS} cur={sub} />, mine = S.scope.type === "all" ? "" : scopeLabel() + ". ", all = <Tags><Tag icon="store">All stores together</Tag></Tags>, to = p.partial && p.k !== "day" ? ", through " + md(p.last || p.to) : "";
+  const p = usePeriod(), sub = S.sub === "categories" || S.sub === "paid" || S.sub === "offers" || S.sub === "addons" ? S.sub : "", tabs = <SubTabs page="items" tabs={TABS} cur={sub} />, mine = S.scope.type === "all" ? "" : scopeLabel() + ". ", all = <Tags><Tag icon="store">All stores together</Tag></Tags>, to = p.partial && p.k !== "day" ? ", through " + md(p.last || p.to) : "";
   if (sub === "offers") return <Page title="Items" sub={"Offers given away at the register, " + p.label + to} tags={all} info={["Read from Oracle's Discounts report, one business day at a time.", ["All stores together", "The report isn't split by store or by state here."]]} tabs={tabs}><OffersTab /></Page>;
   if (sub === "paid") return <Page title="Items" sub={"How guests paid, " + p.label} tags={all} tabs={tabs}><Paid /></Page>;
   if (sub === "categories") return <Page title="Items" sub={mine + "Sales by menu category, " + p.label + to} tabs={tabs}><Categories /></Page>;
+  if (sub === "addons") return <Page title="Items" sub={mine + "How often a drink goes out with food or a donut"} info={["Read from the register's single checks and kept as totals: nothing about one guest or one person.", "For the days picked when a week or more of them is on file."]} tabs={tabs}><AddOns p={p} /></Page>;
   return <List tabs={tabs} />;
 }
 const INFO = ["Read from Crunchtime, for the stores in view. Totals are for the days on file only.", MATCH];
