@@ -333,6 +333,24 @@ check or one person.
 - Two sample weeks for every open store would be about 5,800 requests, near 3 hours, one call at a time. Days whose items are already on file have to be
   asked again for this, because single checks are never kept.
 
+## What is planned for every store, and its size (Jan 2, 2027)
+
+All of it is made and "ready" (`20270102200000_history_rest.sql`). Start one at a time with `ct_history_go`, in this order. About 480 store-days an hour when
+nothing else calls out of the database; add an hour for each refusal (about one in 1,400 to 11,000 requests so far).
+
+| Load | Store-days | Requests | Hours | Size |
+|---|---|---|---|---|
+| `items other stores 2026-12-01 to 2026-12-25`: items, add-on totals, donut lines, the stores without a donut kitchen | 1,369 | about 5,600 | about 3 | about 85 MB |
+| `hours week of ...`, nine weeks: sales by hour, add-on totals, donut lines, every open store. No item lines | 6,419 | about 27,500 | about 13.5 | about 85 MB |
+
+The nine weeks, Monday to Sunday, chosen without a holiday in them: Jan 5, Feb 23, Mar 9, Apr 13, May 11, Jun 8, Jul 13, Aug 10 and Sep 14, 2026 (the first day
+of each; the February week ends on Mar 1). Newest first. Of the September week the donut-kitchen stores are on file already, without add-on totals.
+A store that had not opened yet answers 404, one request a day.
+
+**Book stock every Monday.** `ct_monday_stock()`, timer `ct-monday-stock`: last Saturday's book stock at every open store, after both morning passes are over
+(7:50, 8:05, 8:25 or 8:50 AM Central, whichever comes first). About 4 requests a store, near 400 in all, 8 minutes, 2 to 3 MB a week. It goes through `ct_load`, so the
+morning's own stop rules hold, and a long load waits for it. First time: Monday, Jan 4, 2027. Book quantities, not shelf counts.
+
 ## Known gaps in the items on file (checked Jan 1, 2027)
 
 - Nov 3, 2026, stores 346262, 352059, 352513 and 359605: the item lines come to 1.4% to 1.9% less than net sales. The cause is not known; the pieces may be
