@@ -45,7 +45,7 @@ function Every({ d }: { d: Standing }) {
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card title="What could go wrong" sub="Said before it's tried"><dl className="text-[15px]">{[["A kind runs out", "With one pack instead of two, a kind can be gone by evening. Some people take another, some don't."], ["It wasn't all left over", "What isn't rung up also holds what is given away or not rung up. If half of it is, this can lose money."], ["No savings shown yet", "A live test runs January 4 to February 2 and is read on February 5."]].map(([a, b]) => <div key={a} className="border-b border-border py-2.5 last:border-b-0"><dt className="font-medium text-foreground">{a}</dt><dd className="leading-snug text-fu-body">{b}</dd></div>)}</dl></Card>
       <Card title="Days on their own" sub="These changes are for normal weeks"><div>{N.map(([x, n]) => <L key={x} t={n} s={wd(x, "long") + ", " + md(x)} v="By hand" />)}<L t="Snow, a big pre-order, a free donut day" v="By hand" /></div></Card></div>
-    <div><See onClick={() => go("questions")}>Questions for the stores</See></div></>;
+    <div><See onClick={() => go("money", "questions")}>Questions for the stores</See></div></>;
 }
 function Group({ R, t }: { R: Row[]; t: "Munchkins" | "Donuts" }) {
   const c = changes(R), usd = off(R), all = off(R, true), w = t === "Munchkins" ? risk(R) : "";
