@@ -1,10 +1,12 @@
 import { Money } from "@/dunkin/pages/Money";
+import { DRIVES, Drivers } from "@/dunkin/pages/Drivers";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { H, R, S, boot, signOut, useS } from "@/dunkin/core";
 import { placeOf, type At } from "@/dunkin/nav";
 import { PlaceCtx, type Here } from "@/components/places";
 import { Shell } from "@/dunkin/Shell";
+import { Toaster } from "@/components/ui/toaster-clean";
 import { SignIn, Splash } from "@/dunkin/SignIn";
 import { Settings } from "@/dunkin/pages/Settings";
 import { Emails } from "@/dunkin/pages/Emails";
@@ -20,14 +22,19 @@ import { Labor } from "@/dunkin/pages/Labor";
 import { Schedule } from "@/dunkin/pages/Schedule";
 import { Stock } from "@/dunkin/pages/Stock";
 import { Orders } from "@/dunkin/pages/Orders";
+import { OrderGuide } from "@/dunkin/pages/OrderGuide";
 import { Data } from "@/dunkin/pages/Data";
 import { Use } from "@/dunkin/pages/Use";
+import { ItemProfit } from "@/dunkin/pages/ItemProfit";
 import { Prices } from "@/dunkin/pages/Prices";
 import { Claims } from "@/dunkin/pages/Claims";
 import { Delivery } from "@/dunkin/pages/Delivery";
 import { qualitySlot } from "@/dunkin/pages/Quality";
+import { Profit } from "@/dunkin/pages/Profit";
 import { Reviews } from "@/dunkin/pages/Reviews";
 import { FoodReviews } from "@/dunkin/reviews/parts";
+import { Goals } from "@/dunkin/pages/Goals";
+import { Results } from "@/dunkin/pages/Results";
 
 const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, dcp: Dcp, donuts: Donuts, items: Items, labor: Labor, schedule: Schedule, stock: Stock, orders: Orders, data: Data };
 boot();
@@ -36,11 +43,18 @@ P.emails = Emails;
 P.prices = Prices;
 P.claims = Claims;
 P.use = Use;
+/** Buying > Orders: what came (Orders) and what to order (OrderGuide), under one address */
+P.orders = () => (S.sub === "guide" ? <OrderGuide /> : <Orders />);
+P.itemprofit = ItemProfit;
 P.delivery = Delivery;
 /** Food cost kept the address it had as a tab of Home (#/home/food) when it moved to Buying */
 P.home = () => (S.sub === "food" ? <Food /> : <Home />);
-P.money = Money;
+/** What drives sales sits in Find money, on a page of its own */
+P.money = () => (DRIVES.includes(S.sub) ? <Drivers /> : <Money />);
+P.profit = Profit;
 P.store = Store;
+P.goals = Goals;
+P.results = Results;
 P.reviews = Reviews; qualitySlot.reviews = FoodReviews;
 /** The page's group, its tabs and the parts of the open one. Nothing when the address names one store or one finding: that screen has its own title and its own way back */
 function hereOf(page: string, sub: string): { k: string; here: Here | null } {
@@ -62,5 +76,5 @@ export function App() {
   if (!R.over.allowed) return <Splash title="You're signed in" err="Your sign-in hasn't been added to this page yet. Tell Sheel, then reload." onOut={signOut} />;
   // Home is where the app opens: an address with no page in it, or a page that isn't one
   const page = !/^#\/[a-z]/.test(location.hash) || !P[S.page] ? "home" : S.page, C = P[page], { k, here } = hereOf(page, page === S.page ? S.sub : "");
-  return <Shell page={page} group={k}><PlaceCtx.Provider value={here}><Guard key={page + (page === "stores" || page === "store" ? S.sub : "") + S.scope.type + S.scope.value}><C key={page + (page === "store" ? S.sub : "") + S.scope.type + S.scope.value} /></Guard></PlaceCtx.Provider></Shell>;
+  return <Shell page={page} group={k}><PlaceCtx.Provider value={here}><Guard key={page + (page === "stores" || page === "store" ? S.sub : "") + S.scope.type + S.scope.value}><C key={page + (page === "store" ? S.sub : "") + S.scope.type + S.scope.value} /></Guard></PlaceCtx.Provider><Toaster position={innerWidth < 640 ? "top-center" : "bottom-right"} /></Shell>;
 }

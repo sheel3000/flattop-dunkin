@@ -3,7 +3,7 @@
 Where: Buying > Prices > To claim.
 
 ## The chore it replaces
-Somebody reading about 130 National DCP bills and 700 donut kitchen orders a week, line by line, and remembering which credits never came. We don't know who does that today, or whether anyone does. That is our first question.
+Somebody reading about 160 National DCP bills and credits and 700 donut kitchen orders a week, line by line, and remembering which credits never came. We don't know who does that today, or whether anyone does. That is our first question.
 
 ## How it works
 1. Each morning at 8:24 the bills on file are checked 15 ways: against the vendor's other bills, its credits, what was ordered, the other stores, the register and Crunchtime.
