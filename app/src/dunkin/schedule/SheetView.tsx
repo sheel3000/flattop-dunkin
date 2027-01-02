@@ -37,7 +37,8 @@ export function SheetView({ c, at, paste }: { c: Ctx; /** the box to put the cur
   const add = () => { c.act(rows.concat([blankRow()]), "Added a line"); focus(rows.length, -1); };
   const keys = (e: React.KeyboardEvent, i: number, j: number) => { if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); if (i + 1 < rows.length) focus(i + 1, j); else if (e.key === "Enter") { c.act(rows.concat([blankRow()]), "Added a line"); focus(i + 1, j); } } else if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); focus(i - 1, j); } };
   const th = "border-b border-border bg-fu-sunken px-1 py-2 text-[14px] font-medium text-muted-foreground", foot = "border-t border-border bg-fu-sunken px-1 py-2 text-center text-[14px] tabular-nums text-foreground";
-  return <Card className="overflow-hidden p-0 sm:p-0" data-view="sheet">
+  return <Card className="overflow-hidden p-0 sm:p-0" data-view="sheet" data-nosort>
+    {rows.length ? <p className="border-b border-border px-4 py-2.5 text-[14px] leading-snug text-muted-foreground sm:px-5 lg:hidden">Swipe sideways for the rest of the week</p> : null}
     {rows.length ? <div ref={box} className="relative overflow-x-auto overscroll-x-contain" onPaste={(e) => { const t = e.clipboardData.getData("text"); if (/[\t\n]/.test(t.trim())) { e.preventDefault(); paste(t); } }}>
       <table className="w-[1076px] table-fixed border-separate border-spacing-0 sm:w-full sm:min-w-[976px]">
         <colgroup><col className="w-[112px] sm:w-[13%]" />{ds.map((d) => <col key={d} className="w-[124px] sm:w-[11.1%]" />)}<col className="w-[56px] sm:w-[4.8%]" /><col className="w-[40px] sm:w-[44px]" /></colgroup>
@@ -70,7 +71,7 @@ function Paper({ store, week, lines }: { store: Store; week: string; lines: Line
   const td: React.CSSProperties = { border: "1px solid #000", padding: pad, textAlign: "center", verticalAlign: "middle" };
   return <div style={{ color: "#000", background: "#fff", fontSize: fs, fontFamily: "var(--fu-font)" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}><b style={{ fontSize: 17 }}>{store.short}{store.no ? ", #" + store.no : ""}</b><span style={{ fontSize: 13 }}>Week of {fmtD(week, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span></div>
-    <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
+    <table data-nosort style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
       <thead><tr><th style={{ ...td, width: "15%", textAlign: "left" }}>Name</th>{weekOf(week).map((d, j) => <th key={d} style={td}>{DAYS[j]}<br />{sheetDate(d)}</th>)}<th style={{ ...td, width: "6%" }}>Hours</th></tr></thead>
       <tbody>{lines.map((r, i) => <tr key={i} style={{ breakInside: "avoid" }}><td style={{ ...td, textAlign: "left", fontWeight: 600 }}>{r.n}</td>{r.c.map((t, j) => <td key={j} style={td}>{t}</td>)}<td style={td}>{r.h ? h1(r.h) : ""}</td></tr>)}</tbody>
     </table></div>;

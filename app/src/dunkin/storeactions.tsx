@@ -19,12 +19,14 @@ export const ABOUT = (d: Ans): Info[] => ["Plain moves from what Find money, Add
 
 async function save(p: Record<string, unknown>, id: string | null = null): Promise<{ saved?: boolean; why?: string; id?: string } | null> { try { const { data, error } = await db.rpc("dunkin_todo_save", { p, p_id: id }); return error ? null : (data as { saved?: boolean; why?: string; id?: string }); } catch { return null; } }
 /** Puts the move on the to-do list, once, with Undo. Drawn only when the move is open, so the list is asked for then */
-function AddTask({ code, a, d }: { code: string; a: Act; d: Ans }) {
-  const q = useAsk<Todo>("dunkin_todo", {}), w = task(a, d), [busy, setBusy] = React.useState(false), on = (q.d?.tasks || []).some((t) => t.title === w.title && t.codes.length === 1 && t.codes[0] === code && ["new", "doing", "later"].includes(t.state));
+const AddTask = ({ code, a, d }: { code: string; a: Act; d: Ans }) => <AddTodo code={code} w={task(a, d)} made={d.made_at.slice(0, 10)} />;
+/** The button itself, for a page with its own words: the task, and the day it was worked out */
+export function AddTodo({ code, w, made }: { code: string; w: { title: string; role: "manager" | "scheduler"; why: string }; made: string }) {
+  const q = useAsk<Todo>("dunkin_todo", {}), [busy, setBusy] = React.useState(false), on = (q.d?.tasks || []).some((t) => t.title === w.title && t.codes.length === 1 && t.codes[0] === code && ["new", "doing", "later"].includes(t.state));
   if (on) return <See onClick={() => go("todo")} label={"Open the to-do list: " + w.title}>On the to-do list</See>;
   if (q.d && !q.d.me?.owner) return null; // only an owner can make a task
   const add = async () => {
-    setBusy(true); const due = addD(q.d?.today || d.made_at.slice(0, 10), 7), r = await save({ ...w, codes: [code], due }); setBusy(false);
+    setBusy(true); const due = addD(q.d?.today || made, 7), r = await save({ ...w, codes: [code], due }); setBusy(false);
     if (!r?.saved || !r.id) { toast.error(r?.why === "owner" ? "Only an owner can add a task." : "It didn't save. Try again in a minute."); return; }
     reread("dunkin_todo"); const id = r.id; toast.success("On the to-do list", { description: ROLE[w.role] + ", by " + md(due), action: { label: "Undo", onClick: () => { save({ state: "cant", reason: "Added by mistake" }, id).then((u) => { reread("dunkin_todo"); if (u?.saved) toast("Taken off"); else toast.error("It didn't save. Try again in a minute."); }); } } });
   };

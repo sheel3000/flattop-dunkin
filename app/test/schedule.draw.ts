@@ -161,7 +161,7 @@ flow("views", async (look) => {
   const slid = await page.evaluate(`(async () => { const v = document.querySelector("[data-view=week]"), head = v.querySelector(".sticky"), body = v.querySelector(".overflow-x-auto"), name = () => Math.round(body.querySelector("[role=rowheader]").getBoundingClientRect().left - body.getBoundingClientRect().left); const a = name(); body.scrollLeft = 200; await new Promise((f) => setTimeout(f, 120)); return { can: body.scrollWidth > body.clientWidth, body: body.scrollLeft, head: head.scrollLeft, a, b: name() }; })()`) as { can: boolean; body: number; head: number; a: number; b: number };
   if (slid.can) { assert.equal(slid.head, slid.body, "the row of days scrolls with the days"); assert.equal(slid.a, slid.b, "the names stay pinned"); assert.ok(look.w < 1024, "only a narrow screen needs to scroll the days"); await o.shot("10c-week-sideways"); } else assert.ok(look.w >= 768, "a laptop shows all seven days without scrolling");
   await page.evaluate(() => document.getElementById("main")!.scrollTo(0, 0));
-  await page.getByRole("radio", { name: "Day" }).click(); await o.has("Thin hours"); text = await o.shot("20-day", true);
+  await page.getByRole("radio", { name: "Day" }).click(); await o.has("People needed"); text = await o.shot("20-day", true);
   for (const t of ["Transactions one person handles in an hour", "Built from the last 6", "Needed", "On"]) assert.ok(text.includes(t), "day view says " + t);
   await page.getByRole("radio", { name: "Sheet" }).click(); await o.has("What you type is what is saved").catch(() => o.has("box wasn't read")); await o.shot("30-sheet", true);
   await page.getByRole("radio", { name: "Print" }).click(); await o.has("For the back room"); await o.shot("40-print");
@@ -225,7 +225,7 @@ flow("draft", async (look) => {
   const o = await open(look, { roster: { people: CREW, settings: {} }, open: "shuts" }), { page } = o, go = page.locator("[data-draft]:visible");
   await o.has("For the 16 people on your list."); let text = await o.shot("80-draft-empty"); assert.ok(/This week needs about \d+ hours/.test(text)); assert.equal(await go.count(), 1, "one button"); assert.ok((await go.boundingBox()).height >= 44);
   const t0 = Date.now(); await go.click(); await o.has(/Drafted \d+ shifts for 16 people/); console.log("[draft] " + look.name + ": from the tap to a drafted week on screen " + (Date.now() - t0) + " ms"); text = await o.shot("81-drafted", true);
-  const made = await o.rowsNow(); assert.equal(made.length, 16); for (const p of CREW) { const r = made.find((x) => x.n === p.name)!; assert.equal(r.c[CREW.indexOf(p) % 7], "", "nobody on their day off"); } assert.ok(/for about \d+ needed, \d+% covered\./.test(text) && /than the week of Dec 20 \(/.test(text) && /in hourly labor, [\d.]+% of usual sales/.test(text)); assert.equal(o.state.sent.length, 0, "nothing is saved by a draft");
+  const made = await o.rowsNow(); assert.equal(made.length, 16); for (const p of CREW) { const r = made.find((x) => x.n === p.name)!; assert.equal(r.c[CREW.indexOf(p) % 7], "", "nobody on their day off"); } assert.ok(/for about \d+ needed\./.test(text) && /Hours needed that are covered\s+\d+%/.test(text) && /than the week of Dec 20 \(/.test(text) && /Labor\s+[\d.]+%|share of usual sales\s+[\d.]+%/.test(text)); assert.equal(o.state.sent.length, 0, "nothing is saved by a draft");
   // keep one shift, take another off, draft again: the kept one stays
   const first = page.locator('[data-view=week] [data-shift]').first(), key = await first.getAttribute("data-shift"), [i, d] = key!.split(":").map(Number), was = made[i].c[d]; await first.click(); await page.locator("[data-keep] label").first().click(); await o.has(/^Keeping Person/); await o.shot("82-keep"); await page.getByRole("button", { name: "Done" }).click(); assert.equal((await o.rowsNow())[i].c[d], was + " fixed"); await tick(); assert.equal(await page.locator("[data-kept]").count(), 1);
   await page.locator("[data-draft-again]").click(); await o.has(/Drafted \d+ shifts/); await tick(); assert.equal((await o.rowsNow())[i].c[d], was + " fixed");
@@ -301,11 +301,11 @@ flow("week", async (look) => {
 
 // ---- the day: drag to move, drag an end to stretch, quarter hours, keys, the strip under it
 flow("day", async (look) => {
-  const o = await open(look, { ...BUILT, view: "Day" }), { page } = o; await o.has("Thin hours");
+  const o = await open(look, { ...BUILT, view: "Day" }), { page } = o; await o.has("People needed");
   await page.getByRole("tab", { name: /^Tuesday/ }).click(); await o.has("Tuesday, Jan 5");
   let text = await o.shot("21-day-tue");
-  for (const t of ["9 people, 57.5 hours", "A usual Tuesday here", "Built from the last 6 Tuesdays on file", "about 6 needed", "Thin", "Heavy"]) assert.ok(text.includes(t), "day view says " + t);
-  assert.ok(/7 AM: \d(\.5)? on, about 6 needed/.test(text), "thin hours are said plainly");
+  for (const t of ["9 people, 57.5 hours", "A usual Tuesday here", "Built from the last 6 Tuesdays on file", "People on", "People needed", "Short", "Over"]) assert.ok(text.includes(t), "day view says " + t);
+  if (look.phone) { await page.getByRole("button", { name: /^Short and over, hour by hour/ }).click(); text = await page.locator("[data-day-notes]").innerText(); } assert.ok(/7 AM: \d(\.5)? on, about 6 needed/.test(text), "the short hours are said plainly");
   if (!look.phone) {
     // Person C, 6am-2pm on Tuesday. One hour is this many pixels:
     const b0 = await mid(bar(page, 2, 2)), pph = b0.w / 8, hoursBefore = (await page.locator("[data-labor]").innerText());
@@ -433,10 +433,10 @@ flow("past", async (look) => {
 // ---- planned on the forecast: the new line, the old one next to it, the test in one line, and what came
 flow("forecast", async (look) => {
   const o = await open(look, { ...BUILT, forecast: 5, over: 2, now: "2027-01-05T15:00:00Z", week: NEXT }), { page } = o; await o.has("Person A"); let text = await o.shot("75-forecast-week", true);
-  for (const t of ["Expected transactions", "before ", "came", "forecast", "How good: off by 6.5% a day in the test. Before: 8.3%.", "Before: the average of past weekdays, until Jan 15", "from 6 days"]) assert.ok(text.includes(t), "the week on the forecast says " + t);
-  assert.equal(await page.locator("[data-demand-row] [data-before]").count(), 5, "a thin old line on each day with a forecast"); await page.locator("[data-demand-row]").scrollIntoViewIfNeeded(); await o.shot("76-forecast-week-foot");
+  for (const t of ["Expected transactions", "came", "The expected number misses by 6.5% on an average day. The old way missed by 8.3%.", "The old way: the average of past weekdays. Here until Jan 15", "from 6 days"]) assert.ok(text.includes(t), "the week on the forecast says " + t);
+  assert.ok(await page.locator("[data-demand-row] button[aria-label*=' before']").count() >= 5, "the old number is read with each forecast day"); assert.equal(await page.locator("[data-demand-row] [data-before]").count(), 5, "a thin old line on each day with a forecast"); await page.locator("[data-demand-row]").scrollIntoViewIfNeeded(); await o.shot("76-forecast-week-foot");
   await page.getByRole("radio", { name: "Day" }).click(); await page.getByRole("tab", { name: /^Monday/ }).click(); await o.has("Expected Monday"); await page.locator("[data-strip]").scrollIntoViewIfNeeded(); text = await o.shot("77-forecast-day", true);
-  for (const t of ["Expected Monday", "before", "Came in", "under", "Forecast made", "How good: off by 6.5% a day"]) assert.ok(text.includes(t), "the day on the forecast says " + t);
+  for (const t of ["Expected Monday", "before", "Came in", "under", "Forecast made", "misses by 6.5% on an average day"]) assert.ok(text.includes(t), "the day on the forecast says " + t);
   assert.equal(await page.locator("[data-strip] > [data-before]").count(), 1); assert.equal(await page.locator("[data-strip] > [data-came]").count(), 1);
   await page.getByRole("tab", { name: /^Saturday/ }).click(); await o.has("A usual Saturday here"); assert.equal(await page.locator("[data-strip] > [data-before]").count(), 0, "no old line where the average is still used"); await o.ctx.close();
   // from Jan 16 the old line is gone by itself
@@ -446,7 +446,7 @@ flow("forecast", async (look) => {
 // ---- a store's own hours: one that never closes keeps people on all night, one that shuts asks for nobody then
 flow("hours", async (look) => {
   const o = await open(look, { ...BUILT, open: "all", week: NEXT }), { page } = o; await o.has("Person A"); await page.locator("[data-demand-row]").scrollIntoViewIfNeeded(); let text = await o.shot("85-open-all-week"); assert.ok(text.includes("all 24 hours"), "the small bars run the whole day");
-  await page.getByRole("radio", { name: "Day" }).click(); await page.getByRole("tab", { name: /^Wednesday/ }).click(); await o.has("Open 24 hours, going by when it rings up."); await o.has("Fewest people on overnight"); text = await o.shot("86-open-all-day", true);
+  await page.getByRole("radio", { name: "Day" }).click(); await page.getByRole("tab", { name: /^Wednesday/ }).click(); await o.has("Open 24 hours, going by when it rings up."); await o.has("Fewest people on overnight"); if (look.phone) await page.getByRole("button", { name: /^Short and over, hour by hour/ }).click(); text = await o.shot("86-open-all-day", true);
   for (const t of ["3 AM: no one on, about 1 needed", "Fewest people on while open"]) assert.ok(text.includes(t), "the night says " + t);
   await page.locator("[data-least=least_night]").scrollIntoViewIfNeeded(); await page.locator("[data-least=least_night]").getByRole("button", { name: "One more" }).click(); await o.has("3 AM: no one on, about 2 needed"); await o.has("Saved for this store."); await o.shot("87-two-at-night");
   const sent = o.state.sent.filter((x) => x.fn === "dunkin_roster_save"); assert.equal(sent.length, 1); assert.equal(sent[0].body.p_settings.least_night, 2); assert.equal(sent[0].body.p_people.length, ROSTER.length); await o.ctx.close();
@@ -456,7 +456,7 @@ flow("hours", async (look) => {
 // ---- slow and failed reads, a week changed somewhere else, and the labor notes
 flow("states", async (look) => {
   const o = await open(look, { ...BUILT, slow: 2500 }), { page } = o; await o.has("Person A"); const text = await o.shot("80-loading"); assert.ok(text.includes("Loading"), "a part still loading says Loading");
-  await o.has("Thin: a person short"); await page.locator("[data-labor] button").click(); await o.has("Labor as you build"); const info = await o.shot("81-labor-info");
+  await o.has("Short: a person too few"); await page.locator("[data-labor] button").click(); await o.has("Labor as you build"); const info = await o.shot("81-labor-info");
   for (const t of ["hourly labor, from clock-ins", "$14.25", "It is an estimate", "reads lower than a P&L would", "Person B 49 (9 over)", "no target is set"]) assert.ok(info.includes(t), "the labor notes say " + t);
   await o.ctx.close();
   const p = await open(look, { ...BUILT, down: ["dunkin_schedule_get"] }); await p.has("couldn't be loaded, so saving is off"); const t2 = await p.shot("82-load-failed"); assert.ok(t2.includes("Try again")); assert.ok(await idle(p.page, look)); await p.ctx.close();
