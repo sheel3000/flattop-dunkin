@@ -47,7 +47,7 @@ export function ClockTag({ code, wait, every }: { code?: string | null; wait?: b
   useS(); const d = useClock(wait), [open, setOpen] = React.useState(false), view = new Set(ids()), on = (d?.stores || []).filter((s) => s.paid !== "paid" && (code ? s.code === code : every || view.has(s.code)));
   if (!d || !on.length) return null;
   const sure = on.every((s) => s.paid === "not_paid");
-  return <><button type="button" data-clock onClick={(e) => { e.stopPropagation(); setOpen(true); }} className="inline-flex min-h-7 items-center gap-1 rounded-full bg-fu-track py-0.5 pl-2.5 pr-1.5 text-left text-[13px] font-medium leading-tight text-fu-body hover:bg-fu-selected"><span>Adjusted: {on.length > 1 ? "manager clocks" : "manager clock"} left out{sure ? ", confirmed" : ""}</span><Icon name="chevron-right" size={14} className="shrink-0 text-muted-foreground" /></button>{open ? <More d={d} code={code || undefined} close={() => setOpen(false)} /> : null}</>;
+  return <><button type="button" data-clock onClick={(e) => { e.stopPropagation(); setOpen(true); }} className="group/clock -my-2 inline-flex min-h-11 items-center text-left text-[13px] font-medium leading-tight text-fu-body"><span className="inline-flex min-h-7 items-center gap-1 rounded-full bg-fu-track py-0.5 pl-2.5 pr-1.5 group-hover/clock:bg-fu-selected"><span>Adjusted: {on.length > 1 ? "manager clocks" : "manager clock"} left out{sure ? ", confirmed" : ""}</span><Icon name="chevron-right" size={14} className="shrink-0 text-muted-foreground" /></span></button>{open ? <More d={d} code={code || undefined} close={() => setOpen(false)} /> : null}</>;
 }
 
 // ---- on the labor finding
