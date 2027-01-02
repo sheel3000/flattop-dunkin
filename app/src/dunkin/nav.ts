@@ -14,7 +14,7 @@ export type Group = { k: string; l: string; i: IconName; tabs: Tab[]; was: strin
 
 const one = (l: string, page: string, sub = "", words?: string): Tab => ({ l, parts: [{ l, at: [page, sub], words }] });
 export const GROUPS: Group[] = [
-  { k: "home", l: "Home", i: "home", was: ["Home"], tabs: [one("Overview", "home"), one("Worth a look", "home", "worth"), one("Ranks", "home", "ranks", "ranking best worst")] },
+  { k: "home", l: "Home", i: "home", was: ["Home"], tabs: [one("Overview", "home"), one("Next 7 days", "home", "ahead", "forecast expected sales ahead month lands"), one("Worth a look", "home", "worth"), one("Ranks", "home", "ranks", "ranking best worst")] },
   { k: "today", l: "Today", i: "calendar", was: ["Today"], tabs: [one("The day", "today", "", "overview yesterday sales"), one("Today so far", "today", "sofar", "live registers kitchen screen"), one("The counter", "today", "counter", "drive-thru quarter-hour")] },
   { k: "money", l: "Find money", i: "sparkle", was: ["Find money"], tabs: [one("Findings", "money", "", "insights savings"), one("Questions", "money", "questions", "ask answers notes floating managers")] },
   { k: "stores", l: "Stores", i: "store", was: ["Stores"], tabs: [one("Table", "stores", "", "every store"), one("Over time", "stores", "days"), one("Compare", "stores", "compare"), one("Years", "stores", "years", "months year ago same stores new stores comps"), one("Streaks", "stores", "streaks", "comp comps weeks in a row slipping same stores")] },
@@ -33,7 +33,7 @@ export const GROUPS: Group[] = [
     { l: "Overview", parts: [{ l: "Billed", at: ["donuts", ""], also: ["day"], words: "donuts supplyit kitchen billed by day" }, { l: "By store", at: ["donuts", "stores"], words: "donuts stores week invoice" }] },
     { l: "Orders", parts: [{ l: "Suggested", at: ["donuts", "suggest"], words: "suggested donut order forecast what to order" }, { l: "What came", at: ["donuts", "orders"], words: "donut orders order sheet standing order supplyit packs" }] },
     { l: "Delivered and rung up", parts: [{ l: "Compare", at: ["donuts", "rung"], words: "donuts left over waste munchkins sell through" }, { l: "Count the case", at: ["donuts", "count"], words: "count what's left closing count morning opening donuts close" }, { l: "Pilot", at: ["donuts", "pilot"], words: "donut pilot who counted sold by kind waste" }] },
-    { l: "Prices and fees", parts: [{ l: "Products and fees", at: ["donuts", "products"], words: "donuts" }, { l: "Price for one piece", at: ["donuts", "prices"], words: "donut prices" }] },
+    { l: "Prices and fees", parts: [{ l: "Products and fees", at: ["donuts", "products"], words: "donuts" }, { l: "Price for one piece", at: ["donuts", "prices"], words: "donut prices" }, { l: "What they earn", at: ["donuts", "earn"], words: "donut cost profit margin what a donut costs sells for kept munchkin earn" }] },
     one("Money back", "donuts", "back", "donuts too good to go leftover bags")] },
   { k: "guests", l: "Guests", i: "star", was: ["Google reviews", "Reviews", "Delivery"], tabs: [one("Reviews", "reviews", "", "google stars rating"), one("To answer", "reviews", "inbox", "reviews reply inbox"), one("By store", "reviews", "stores", "reviews rating"), one("Topics", "reviews", "topics", "reviews complaints"), one("Food quality signs", "delivery", "quality", "returns voids supplier credits")] },
   { k: "settings", l: "Settings", i: "settings", was: ["Settings", "Emails", "Data"], tabs: [
