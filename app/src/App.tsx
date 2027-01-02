@@ -1,5 +1,6 @@
 import { Money } from "@/dunkin/pages/Money";
 import { DRIVES, Drivers } from "@/dunkin/pages/Drivers";
+import { SlowHours } from "@/dunkin/pages/SlowHours";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { H, R, S, boot, signOut, useS } from "@/dunkin/core";
@@ -54,7 +55,7 @@ P.delivery = Delivery;
 /** Food cost kept the address it had as a tab of Home (#/home/food) when it moved to Buying */
 P.home = () => (S.sub === "food" ? <Food /> : <Home />);
 /** What drives sales sits in Find money, on a page of its own */
-P.money = () => (DRIVES.includes(S.sub) ? <Drivers /> : <Money />);
+P.money = () => (S.sub === "slow" ? <SlowHours /> : DRIVES.includes(S.sub) ? <Drivers /> : <Money />);
 P.profit = Profit;
 P.store = Store;
 P.todo = Todo;

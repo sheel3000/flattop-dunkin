@@ -8,7 +8,7 @@
 import { Opens } from "@/dunkin/storeparts";
 import * as React from "react";
 import { BLUE, Trend } from "@/components/charts";
-import { Big, Card, CardHead, Key, See, Seg, Tag, Tile, type Why } from "@/components/kit";
+import { Big, Card, Fold, CardHead, Key, See, Seg, Tag, Tile, type Why } from "@/components/kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { k } from "@/lib/format";
 import { H, S, addD, cents, fmtD, go, ids, money, num, scopeLabel, useAsk, useS, where } from "@/dunkin/core";
@@ -91,7 +91,7 @@ export function GivenCard({ pts, Y, who, perCheck, foot, off }: { pts: Given[]; 
       givenSaid(pts, Y, !!perCheck), ["Whose numbers", who + ". Each month is every store open then. It is a share, so new stores hardly move it: under 0.05 points in every month of 2026."], ["Gross sales", "Net sales plus the discounts: what the checks would have come to with nothing given away."], ["Discounts", "The dollars given away at the register: meal deals, loyalty rewards and coupons, as Oracle totals them. Shown, not judged: a bigger share is not called good or bad."],
       ["Source", "Both years here are Oracle's: Crunchtime has no such figure." + (inQ.length ? " Oracle's totals for " + list(inQ.map(longY)) + " are in question (its sales for " + (inQ.length === 1 ? "that month" : "those months") + " run high against Crunchtime's). The share may still be right if sales and discounts run high together, but read " + (inQ.length === 1 ? "that month" : "those months") + " with care." : "")], typeof foot === "string" && foot]}>
     {last ? <Big className="mb-3" l={longY(last.a)} v={p1(last.s1)} chg={<span className="text-[14px] text-muted-foreground">from {p1(last.s0)} a year before{perCheck && last.c1 != null && last.c0 != null ? ", " + cents(last.c1) + " a check from " + cents(last.c0) : ""}</span>} /> : null}
-    <div className={perCheck ? "grid gap-x-6 gap-y-4 lg:grid-cols-2" : ""}>{line("Share of gross sales", (x, c) => (c ? x.s1 : x.s0), (x) => x.toFixed(1) + "%", (x) => x.toFixed(1) + "%")}{perCheck ? line("Given away a check", (x, c) => (c ? x.c1 : x.c0), (x) => "$" + x.toFixed(2), (x) => cents(x)) : null}</div>
+    <div>{line("Share of gross sales", (x, c) => (c ? x.s1 : x.s0), (x) => x.toFixed(1) + "%", (x) => x.toFixed(1) + "%")}</div>{perCheck ? <div className="mt-3"><Fold l="Given away a check, by month">{line("Given away a check", (x, c) => (c ? x.c1 : x.c0), (x) => "$" + x.toFixed(2), (x) => cents(x))}</Fold></div> : null}
     {foot && typeof foot !== "string" ? <p className="pt-2 text-[14px] leading-snug text-muted-foreground">{foot}</p> : null}</Card>;
 }
 type View = "Sales" | "Checks" | "Average check" | "Given away";

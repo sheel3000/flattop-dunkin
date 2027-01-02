@@ -22,14 +22,15 @@ export const fact = (by: Record<string, WDay>, day: string) => { const w = cardW
 const when = (d: string) => wd(d) + ", " + md(d);
 
 /** One line: what the day on screen was like, and the next days worth knowing about */
-export function DayLine({ ok = true }: { ok?: boolean }) {
+export function DayLine({ ok = true, bare }: { ok?: boolean; /** inside a card that names the day and the holidays itself: only the weather of the days ahead */ bare?: boolean }) {
   const { by, d } = useWeather(ok), x = by[S.day], latest = S.day === H.LATEST;
   if (!d || (!x && !latest)) return null;
   // a day ahead is worth a word when it has a name or weather at five stores or more. An offer that runs for days is named on its first
   const few = Math.min(5, x?.n || 1), now = dayWords(x), ran = new Set(names(x)), next: [string, WDay, string][] = [];
-  if (latest) for (const q of range(addD(S.day, 1), AHEAD + 1).map((z) => by[z])) { if (!q) continue; const w = [q.part === "near" ? "" : q.holiday, q.brand && !ran.has(q.brand) ? q.brand : "", (sky(q)?.n ?? 0) >= few ? sky(q)!.t : ""].filter(Boolean); if (q.brand) ran.add(q.brand); if (w.length && next.length < 3) next.push([q.day, q, w.join(". ")]); }
-  if (!now && !next.length) return null;
-  const row = (day: string, q: WDay | undefined, w: string, on: boolean) => <p key={day} className="flex min-w-0 items-start gap-2.5"><Icon name={ICON[iconOf(q)]} size={18} className={cn("mt-px shrink-0", on ? "text-muted-foreground" : "text-fu-faint")} /><span className="min-w-0"><span className={cn("text-foreground", on && "font-medium")}>{when(day)}</span> <span className={on ? "text-fu-body" : "text-muted-foreground"}>{w}</span></span></p>;
+  if (latest) for (const q of range(addD(S.day, 1), AHEAD + 1).map((z) => by[z])) { if (!q) continue; const w = [bare || q.part === "near" ? "" : q.holiday, !bare && q.brand && !ran.has(q.brand) ? q.brand : "", (sky(q)?.n ?? 0) >= few ? sky(q)!.t : ""].filter(Boolean); if (q.brand) ran.add(q.brand); if (w.length && next.length < 3) next.push([q.day, q, w.join(". ")]); }
+  if (!(now && !bare) && !next.length) return null;
+  const row = (day: string, q: WDay | undefined, w: string, on: boolean) => <p key={day} className="flex min-w-0 items-start gap-2.5"><Icon name={ICON[bare && q ? sky(q)?.i || "sun" : iconOf(q)]} size={18} className={cn("mt-px shrink-0", on ? "text-muted-foreground" : "text-fu-faint")} /><span className="min-w-0"><span className={cn("text-foreground", on && "font-medium")}>{when(day)}</span> <span className={on ? "text-fu-body" : "text-muted-foreground"}>{w}</span></span></p>;
+  if (bare) return <div data-weather-line className="mt-1.5 flex flex-col gap-1.5 text-[15px] leading-snug">{next.map(([day, q, w]) => row(day, q, w, false))}</div>;
   return <div data-weather-line className="flex flex-col gap-x-8 gap-y-1.5 rounded-xl border border-border bg-card px-4 py-2.5 text-[15px] leading-snug shadow-fu-card sm:px-5 lg:flex-row lg:flex-wrap">{now ? row(S.day, x, now, true) : null}{next.map(([day, q, w]) => row(day, q, w, false))}</div>;
 }
 

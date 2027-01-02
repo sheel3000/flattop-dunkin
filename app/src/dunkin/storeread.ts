@@ -3,7 +3,7 @@
 export type Kind = "order" | "ask" | "trim" | "spread";
 export type Sure = "measured" | "estimated" | "check";
 export type Act = { kind: Kind; sure: Sure; /** a year, the low end */ usd: number; usd_high?: number;
-  /** order: cases a week, in the recent half of the finding */ name?: string; now?: number; target?: number; used?: number; /** how much more than it uses the middle store buys, % */ mid?: number; /** stores the middle is taken from */ alike?: number; /** hardly rung up under its own name */ mix?: true; /** billed one at a time, so no cases */ unit?: string; now_usd?: number; target_usd?: number;
+  /** order: cases a week, in the recent half of the finding. p: the product number, as on the bills */ p?: string; name?: string; now?: number; target?: number; used?: number; /** how much more than it uses the middle store buys, % */ mid?: number; /** stores the middle is taken from */ alike?: number; /** hardly rung up under its own name */ mix?: true; /** billed one at a time, so no cases */ unit?: string; now_usd?: number; target_usd?: number;
   /** ask: first hour, and the hour it ends; of 100 drinks, with it */ from?: number; to?: number; what?: "food" | "donut"; rate?: number; like?: number; more?: number; days?: number;
   /** trim, spread */ hours_week?: number; hours?: number; ot?: number; weeks?: number; half?: number };
 export type Why = "trim" | "spread" | "clock" | "broke" | "all24" | "new" | "none" | "overtime" | "over" | "fine";

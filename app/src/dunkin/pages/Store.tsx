@@ -23,6 +23,7 @@ import { StoreDonutOrders } from "@/dunkin/pages/DonutOrders";
 import { StoreEarn } from "@/dunkin/pages/DonutMoney";
 import { StoreProfit } from "@/dunkin/pages/Profit";
 import { LaborTime } from "@/dunkin/LaborTime";
+import { HireLine } from "@/dunkin/OvertimeCost";
 import { ClockTag } from "@/dunkin/clock";
 import { StoreReviews } from "@/dunkin/reviews/parts";
 import { StoreReviewActs } from "@/dunkin/reviews/actparts";
@@ -123,6 +124,7 @@ export function Store() {
       {long ? null : <Part t="Labor, last 7 days" say={moved(lp7, x?.week?.labor_usual, (up) => "Labor ran " + (up ? "higher" : "lower") + " than usual", { pct: true })} sub="Share of sales, next to its own last four weeks" tags={<><ClockTag code={id} wait={!settled} />{all24 ? <Tag icon="clock">Open 24 hours</Tag> : null}</>} to={{ l: "Labor", run: () => go("labor") }} info={["Labor dollars as a share of net sales. Store totals only.", all24 && ["Open 24 hours", "It needs people on all night, when few come in."], ["Not judged", "No labor target is set: the store is shown against its own last four weeks and the middle store."], x && x.labor && x.labor.hours > 0 && ["Sales an hour", cents(x.labor.net / x.labor.hours) + " of sales for each hour worked."], !!holLine && ["Holiday", holLine + ", and a slow day pushes the share up."], otWhy(H.stores.map((q) => q.code)), prem && ["Half-time", "About " + money(prem.usd) + ": an estimate from the store's own cost an hour. Payroll would give the real figure."]]}>
         {x && x.labor ? <>{lp7 == null ? <Later s="Labor isn't in for these 7 days." /> : <Against un="Usual" rows={[{ k: "l7", name: "Labor", v: lp7, t: pc1(lp7), was: x.week?.labor_usual ?? null, wt: x.week?.labor_usual != null ? pc1(x.week.labor_usual) : "" }]} />}
         <div className="mt-3"><Tiles n={2}><Tile l="Overtime, 7 days" v={!otHere ? "None on file" : x.week?.ot != null ? hrs(x.week.ot) + " h" : "Not in yet"} d={ot1 && otHere ? ot1 : null} />{prem ? <Tile l="What the overtime adds" v={money(prem.usd)} d="extra half-time, estimate" /> : null}</Tiles></div></> : <None t="No clock-ins on file for these 28 days" />}</Part>}
+      <HireLine key={"hl" + id} code={id} />
       <LaborTime key={"lt" + id} store={id} />
       <StoreHoursCard key={"hr" + id} code={id} /></Opens>
     <Opens icon="chef-hat" t="Food and buying" sub="By month, never rung up, vendor prices" tags={<Tag>What was bought</Tag>} v={fm0?.both != null ? pc1(fm0.both) : wait(fd, true)} vsub={"food and paper, " + foodWord} {...row("food")}>

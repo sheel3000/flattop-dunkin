@@ -7,7 +7,7 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { Card, Fold, Insight, See, Seg, Tag, type Why } from "@/components/kit";
 import { go, num, useAsk } from "@/dunkin/core";
 import { None, Oops, Wait } from "@/dunkin/parts";
-import { AddTask, Quiet } from "@/dunkin/storeactions";
+import { AddTodo, Quiet } from "@/dunkin/storeactions";
 import { Review, clock, type Rev } from "@/dunkin/reviews/parts";
 import { DO, FAIR, FEW, MOVE, SAYS, ST, addDay, against, clears, counted, daysTo, headline, highOf, lowOf, lower, md, monthSay, readFirst, singles, standing, task, together, weekActs, weekLine, weekSay, writtenOn, type Act, type Ans, type SActs, type Said } from "@/dunkin/reviews/acts";
 
@@ -37,7 +37,7 @@ function Fix({ code, a, s, d, week }: { code: string; a: Act; s: SActs; d: Ans; 
       <div><p className="mb-2 text-[15px] font-medium text-foreground">{a.clear ? "What to do this week" : "If it comes up again"}</p><Steps L={DO[a.k].steps} /></div>
       {week ? null : <p className="text-[14px] leading-snug text-muted-foreground">{a.clear ? standing(a, d.of) : "One complaint is not a pattern. Read it, and leave it at that unless another comes."}</p>}
       {a.k === "people" && s.talk && !week ? <p className="text-[14px] leading-snug text-muted-foreground">The reviews are below, under Who to talk to.</p> : <Fold l={n === 1 ? "Read the review" : "Read the " + n + " reviews"}><Read code={code} topic={a.k} from={from} to={d.day} says={a.k === "people" ? s.talk?.rows || s.said : undefined} /></Fold>}
-      {a.clear ? <div><AddTask code={code} w={task(a, s, d.day)} day={d.day} /></div> : null}</div></Insight></div>;
+      {a.clear ? <div><AddTodo code={code} w={task(a, s, d.day)} made={d.day} /></div> : null}</div></Insight></div>;
 }
 /** Complaints about people pile up: when they were written, what they say, who was on, and how to be fair about it */
 function Talk({ code, t, d }: { code: string; t: NonNullable<SActs["talk"]>; d: Ans }) {
