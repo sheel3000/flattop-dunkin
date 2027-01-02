@@ -26,11 +26,12 @@ export function Page({ title, sub, info, tags, right, tabs, children }: { title:
     </div>
   );
 }
+/** With p-0 (a table that runs edge to edge) the heading keeps the card's own padding by itself, so a title can never touch the edge. app/test/edges.ts measures it on every screen. */
 /** A card: a short title, at most one short line under it, tags for what changes how a number is read, and the full story behind the "i" */
 export function Card({ title, sub, tags, right, info, about, className, body, children, ...p }: Omit<React.ComponentProps<"section">, "title"> & { title?: React.ReactNode; /** one line, about 60 characters */ sub?: React.ReactNode; /** <Tag>, kept in sight */ tags?: React.ReactNode; right?: React.ReactNode; info?: Why[]; /** what the "i" is called when the title isn't plain words */ about?: string; body?: string }) {
   return (
     <section className={cn("flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-fu-card sm:p-5", className)} {...p}>
-      {title ? <CardHead title={title} sub={sub} tags={tags} right={right} info={info} about={about} className="mb-3" /> : null}
+      {title ? <CardHead title={title} sub={sub} tags={tags} right={right} info={info} about={about} className={/(^|\s)p-0(\s|$)/.test(className || "") ? "p-4 sm:px-5" : "mb-3"} /> : null}
       <div className={cn("flex min-h-0 flex-1 flex-col", body)}>{children}</div>
     </section>
   );
