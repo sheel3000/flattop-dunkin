@@ -5,12 +5,12 @@ import { Trend } from "@/components/charts";
 import { Badge, type BadgeTone } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button-clean";
 import { Icon } from "@/components/ui/icons";
-import { Card, Fold, Insight, Legend, Page, Tile, Tiles, type Why } from "@/components/kit";
+import { Card, Fold, Insight, Legend, Page, See, Tile, Tiles, type Why } from "@/components/kit";
 import { BLUE } from "@/lib/palette";
 import { k } from "@/lib/format";
 import { S, addD, go, ids, money, useAsk, useS } from "@/dunkin/core";
 import { Oops, Wait } from "@/dunkin/parts";
-import { ICON, nm, type IList, type Kind } from "@/dunkin/money/parts";
+import { ICON, TAG, nm, type IList, type Kind } from "@/dunkin/money/parts";
 import { TALL, day, fixed, short, stamp, take, useMark, useResults } from "@/dunkin/money/mark";
 import { ORDER, STATE, dollarsSince, found, nextRead, numbers, peers, startWith, stateOf, totals, waitFor, why, type Gone, type Mark, type OpenRow, type Read, type State } from "@/dunkin/results";
 
@@ -51,8 +51,8 @@ export function Results() {
   return page(<>
     {M.length ? <Tiles n={4}><Tile l="Moved" v={T.moved} d={[T.cost ? k(T.cost.v) + " less spent" : "", T.sales ? k(T.sales.v) + " more sales" : ""].filter(Boolean).join(", ") || "none yet"} /><Tile l="Didn't move" v={T.not} d={T.not ? "try something else" : "none"} /><Tile l="Can't tell" v={T.unsure} d="small or noisy" /><Tile l="Too early" v={T.early} d={next ? "next answer " + day(next) : "not read yet"} /></Tiles> : <Start rows={openQ ? startWith(openQ.rows.filter((r) => all || !r[1] || view.has(r[1])), 3) : null} today={d.today} more={() => open({})} />}
     {ORDER.map((s: State) => { const L = M.filter((m) => stateOf(m) === s); return L.length ? <Card key={s} title={STATE[s]} sub={s === "moved" && T.cost && T.cost.lo !== T.cost.hi ? "Less spent: somewhere from " + k(T.cost.lo) + " to " + k(T.cost.hi) : undefined}><div>{L.map((m) => <Row key={m.id} m={m} today={d.today} edit={() => open({ mark: m })} />)}</div></Card> : null; })}
-    <Card><div>{f ? <Insight icon="sparkle" t="Found, not won" sub={k(f.cost) + " of cost, " + k(f.sales) + " of sales and " + k(f.ask) + " to ask about, a year. Some overlap, and nobody has earned it yet"} onClick={() => go("money")} /> : null}
-      {t ? <Insight icon="calendar" t="Munchkin order test" sub={d.today < t.started ? "Runs " + day(t.started) + " to " + day(t.last) + " on paper. No order is changed" : d.today <= t.last ? "Running to " + day(t.last) + " on paper. No order is changed" : "The days are in"} v={day(t.read)} vsub={d.today < t.read ? "read once, on" : "ready to read"} onClick={() => go("donuts", "suggest")} /> : null}</div></Card>
-    {gone.length ? <Card><Fold l="Went away by itself" n={gone.length}><p className="pb-1 text-[14px] leading-snug text-muted-foreground">Nobody said they were on these, so they're nobody's win.</p>{gone.map((g) => <Insight key={g.kind + g.code} icon={ICON[g.kind as Kind] || "sparkle"} t={nm(g.code)} sub={short(g.kind) + ", last listed " + day(g.to)} tag={goneSay(g) || undefined} onClick={() => go("store", g.code)} />)}</Fold></Card> : null}
-    {back.length ? <Card><Fold l="Taken back" n={back.length}>{back.map((m) => <Insight key={m.id} icon={ICON[m.kind as Kind] || "sparkle"} t={m.code ? nm(m.code) : "Every store"} sub={short(m.kind) + ", " + stamp(m.undone!)} onClick={() => open({ mark: m })} />)}</Fold></Card> : null}{panel}</>, M.length ? <Button size="lg" style={TALL} onClick={() => open({})}>Take on another</Button> : undefined);
+    {f ? <Card title="Found, not won" sub="Dollars a year. Some overlap, so never added together, and nobody has earned them yet" right={<See label="Find money: all findings" onClick={() => go("money")}>Findings</See>}><Tiles n={3}><Tile l={TAG.cost} v={k(f.cost)} /><Tile l={TAG.sales} v={k(f.sales)} /><Tile l={TAG.ask} v={k(f.ask)} /></Tiles></Card> : null}
+    {t ? <Card className="py-1 sm:py-1.5"><div><Insight icon="calendar" t="Munchkin order test" sub={d.today < t.started ? "Runs " + day(t.started) + " to " + day(t.last) + " on paper. No order is changed" : d.today <= t.last ? "Running to " + day(t.last) + " on paper. No order is changed" : "The days are in"} v={day(t.read)} vsub={d.today < t.read ? "read once" : "ready to read"} onClick={() => go("donuts", "suggest")} /></div></Card> : null}
+    {gone.length ? <Card className="py-1 sm:py-1.5 [&>div>div]:border-t-0"><Fold l="Went away by itself" n={gone.length}><p className="pb-1 text-[14px] leading-snug text-muted-foreground">Nobody said they were on these, so they're nobody's win.</p>{gone.map((g) => <Insight key={g.kind + g.code} icon={ICON[g.kind as Kind] || "sparkle"} t={nm(g.code)} sub={short(g.kind) + ", last listed " + day(g.to)} tag={goneSay(g) || undefined} onClick={() => go("store", g.code)} />)}</Fold></Card> : null}
+    {back.length ? <Card className="py-1 sm:py-1.5 [&>div>div]:border-t-0"><Fold l="Taken back" n={back.length}>{back.map((m) => <Insight key={m.id} icon={ICON[m.kind as Kind] || "sparkle"} t={m.code ? nm(m.code) : "Every store"} sub={short(m.kind) + ", " + stamp(m.undone!)} onClick={() => open({ mark: m })} />)}</Fold></Card> : null}{panel}</>, M.length ? <Button size="lg" style={TALL} onClick={() => open({})}>Take on another</Button> : undefined);
 }

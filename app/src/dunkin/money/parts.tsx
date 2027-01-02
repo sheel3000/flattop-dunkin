@@ -2,7 +2,7 @@
 // Everything is read from dunkin_insights and dunkin_store_insights, which hand back kept answers. Nothing is worked out here but the words.
 import { useHours } from "@/dunkin/storehours";
 import * as React from "react";
-import { Card, Insight, See, Tag } from "@/components/kit";
+import { Card, Insight, Pager, See, Seg, Tag } from "@/components/kit";
 import type { IconName } from "@/components/ui/icons";
 import { k } from "@/lib/format";
 import { H, go, set, useAsk } from "@/dunkin/core";
@@ -18,6 +18,8 @@ type IStore = { allowed: boolean; refreshed: string | null; near: [string, numbe
 
 export const TAG: Record<IRow["tag"], string> = { cost: "Cost to cut", sales: "Lost sales", ask: "To ask about" };
 export const ICON: Record<Kind, IconName> = { visits: "user", broke: "trending-up", labor: "clock", opened: "map-pin", hour: "moon", fees: "truck", bacon: "chef-hat", prices: "invoice", munchkins: "star", orders: "calendar", cash: "wallet", use: "folder" };
+/** All the stores of a card together, or one at a time with arrows to step through them. No list to open. at: "all" or the store shown */
+export const OneByOne = ({ codes, at, on }: { codes: string[]; at: string; on: (at: string) => void }) => { const i = codes.indexOf(at), all = "All " + codes.length + " stores", step = (s: 1 | -1) => on(codes[(i + s + codes.length) % codes.length]); return <div data-one-by-one className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><Seg o={[all, "One store"]} v={i < 0 ? all : "One store"} on={(t) => on(t === all ? "all" : codes[Math.max(0, i)])} />{i < 0 ? null : <span className="flex min-w-0 items-center justify-between gap-2 max-sm:w-full"><b className="min-w-0 text-[15px] font-medium leading-snug text-foreground">{nm(at)}</b><Pager at={i} of={codes.length} on={step} what="store" /></span>}</div>; };
 /** Tiles that stand on the page itself and not in a card: on the gray of the page they need a card's own white and edge. <Tiles className={RAISED}> */
 export const RAISED = "gap-3 [&>*]:rounded-xl [&>*]:border [&>*]:border-border [&>*]:bg-card [&>*]:px-4 [&>*]:py-3 [&>*]:shadow-fu-card";
 /** Around a table on a phone: the name on a line of its own across the row, its numbers under it, so a long address never makes a tall row. Four columns on a phone: the name and three numbers */

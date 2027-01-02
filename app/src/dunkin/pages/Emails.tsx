@@ -43,6 +43,8 @@ async function api<T = any>(action: string, body?: Record<string, unknown>): Pro
   throw new Said("That didn't go through. Check your connection and try again.");
 }
 
+/** A small button is a thumb tall on a phone */
+const SM = innerWidth < 640 ? ("default" as const) : ("sm" as const);
 /** On or off. The words beside it say what it does */
 const Switch = ({ on, set, label, off }: { on: boolean; set: (v: boolean) => void; label: string; off?: boolean }) => <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={off} onClick={() => set(!on)} className="-my-2 inline-flex h-11 w-12 shrink-0 items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-45"><span className={cn("flex h-7 w-12 items-center rounded-full transition-colors duration-200 motion-reduce:transition-none", on ? "bg-foreground" : "bg-input")}><i className={cn("pointer-events-none block size-[22px] rounded-full bg-card shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-transform duration-200 ease-out motion-reduce:transition-none", on ? "translate-x-[23px]" : "translate-x-[3px]")} /></span></button>;
 const Line = ({ t, s, children }: { t: React.ReactNode; s?: React.ReactNode; children?: React.ReactNode }) => <div className="flex items-center gap-4"><span className="min-w-0 flex-1"><b className="block text-[15px] font-medium leading-snug text-foreground">{t}</b>{s ? <span className="mt-0.5 block text-[14px] leading-snug text-muted-foreground">{s}</span> : null}</span>{children}</div>;
@@ -103,7 +105,7 @@ export function Emails() {
         <Card title="Your emails" sub={who ? <span className={wrap}>Go to {who}</span> : undefined}>
           <div className="flex flex-col gap-4">
             <Line t="Email me the daily report (and the weekly one on Mondays)" s={st.sending_on ? "An owner sends them: there is no morning timer yet." : "Nothing goes out while sending is off."}><Switch on={st.me.reports} set={setMy} label="Email me the daily report (and the weekly one on Mondays)" off={busy === "mine"} /></Line>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4"><Button variant="outline" size="sm" disabled={!st.configured || !shown || !shown.ready || busy === "test"} onClick={test}>{busy === "test" ? "Sending" : "Send me a test"}</Button><span className="min-w-0 flex-1 basis-[180px] text-[14px] leading-snug text-muted-foreground">{!st.configured ? "A test needs email to be connected." : shown && !shown.ready ? "There is nothing to send yet." : "The " + kind + " report on this page, to your own address only."}</span></div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4"><Button variant="outline" size={SM} disabled={!st.configured || !shown || !shown.ready || busy === "test"} onClick={test}>{busy === "test" ? "Sending" : "Send me a test"}</Button><span className="min-w-0 flex-1 basis-[180px] text-[14px] leading-snug text-muted-foreground">{!st.configured ? "A test needs email to be connected." : shown && !shown.ready ? "There is nothing to send yet." : "The " + kind + " report on this page, to your own address only."}</span></div>
             <Told m={mine} />
           </div>
         </Card>
@@ -111,7 +113,7 @@ export function Emails() {
           <Card>
             <div className="flex flex-col gap-4">
               <div className="flex items-center gap-4"><span className="min-w-0 flex-1"><h2 className="text-[17px] font-medium tracking-[-0.015em] text-foreground">{st.sending_on ? "Sending is on" : "Sending is off"}</h2><span className="block text-[14px] leading-snug text-muted-foreground">{st.sending_on ? people(on) + " switched on. Reports go when an owner presses Send now" : "Nothing is emailed to anyone." + (st.configured ? " A test to your own address still works" : "")}</span></span><Switch on={st.sending_on} set={(v) => (v ? setAskOn(true) : setSending(false))} label="Sending" off={busy === "sending" || (!st.configured && !st.sending_on)} /></div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><Button size="sm" disabled={!canSend || !shown || !shown.ready || busy === "plan" || busy === "send"} onClick={ask}>{busy === "send" ? "Sending" : busy === "plan" ? "Checking" : "Send the " + kind + " report now"}</Button><span className="min-w-0 flex-1 basis-[160px] text-[14px] leading-snug text-muted-foreground">{whyNot || (shown && !shown.ready ? "There is nothing to send yet." : "To everyone switched on who doesn't have it yet.")}</span></div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><Button size={SM} disabled={!canSend || !shown || !shown.ready || busy === "plan" || busy === "send"} onClick={ask}>{busy === "send" ? "Sending" : busy === "plan" ? "Checking" : "Send the " + kind + " report now"}</Button><span className="min-w-0 flex-1 basis-[160px] text-[14px] leading-snug text-muted-foreground">{whyNot || (shown && !shown.ready ? "There is nothing to send yet." : "To everyone switched on who doesn't have it yet.")}</span></div>
               <Told m={boss} />
               {st.from ? <p className={cn("text-[14px] leading-snug text-muted-foreground", wrap)}>From {st.from}{st.reply_to ? ". Replies go to " + st.reply_to : ""}</p> : null}
             </div>
@@ -126,7 +128,7 @@ export function Emails() {
       </div>
       <Card className="lg:order-1" title="Preview" sub={shown ? <span className={wrap}>Subject: {shown.subject}</span> : "The email as it would be sent"}>
         {p === undefined ? <p role="status" className="animate-pulse py-16 text-center text-[15px] text-muted-foreground">Drawing the {kind} report</p>
-          : "error" in p ? <div className="flex flex-col items-center gap-3 py-12 text-center"><p role="alert" className="max-w-[420px] text-[15px] leading-snug text-muted-foreground">{p.error}</p><Button variant="outline" size="sm" onClick={() => draw(kind)}>Try again</Button></div>
+          : "error" in p ? <div className="flex flex-col items-center gap-3 py-12 text-center"><p role="alert" className="max-w-[420px] text-[15px] leading-snug text-muted-foreground">{p.error}</p><Button variant="outline" size={SM} onClick={() => draw(kind)}>Try again</Button></div>
           : <div className="flex flex-col gap-3">{!p.ready ? <Note>Not ready to send. {p.why}</Note> : null}{see ? <div className="mx-auto w-full max-w-[680px]"><Frame html={p.html} title={"Preview of " + named(kind, p.report_date)} /></div> : <Button variant="outline" className="self-start" onClick={() => setSee(true)}>Show the email</Button>}</div>}
       </Card>
     </div>
