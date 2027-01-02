@@ -25,6 +25,7 @@ import { StoreSlip, StoreStreak } from "@/dunkin/streakparts";
 import { FoodBar, LookRow } from "@/dunkin/pages/Home";
 import { StoreOrder } from "@/dunkin/pages/Order";
 import { StoreInsights } from "@/dunkin/money/parts";
+import { StoreHoursCard, useHours } from "@/dunkin/storehours";
 import { StoreQuestions } from "@/dunkin/money/questions";
 import { StoreMonths, type CM, type SM } from "@/dunkin/pages/Months";
 import { BOOK, LINE, checkChg, checkOf, compPct, foodAt, holIn, laborPct, laborPct7, looks, middle, monthName, otPremium, pc1, rankIn, signed, span, txChg, priceOf, useStoreWorth, voidPct, whySales, yearChg, type Look, type WStore, type Worth } from "@/dunkin/worth";
@@ -47,8 +48,9 @@ export function Store() {
   // then Oracle's months for this store, then how people order: still one read at a time
   // the store's months: Crunchtime's first (the only ones shown as fact), then Oracle's to fill what Crunchtime does not hold in both years
   const cmq = useAsk<CM>("dunkin_years", s && (kq.d || kq.err) ? { p_what: "months", p_store: id } : null), mq = useAsk<SM>("dunkin_orc_store_months", s && (cmq.d || cmq.err) ? { p_code: id } : null);
+  const open24 = useHours().all;
   if (!s) return <Page title="Store"><Card><Empty icon="store" t="That store isn't on file" /></Card></Page>;
-  const list = scoped().some((x) => x.code === id) ? scoped() : H.stores, at = list.findIndex((x) => x.code === id), next = (n: number) => go("store", list[(at + n + list.length) % list.length].code);
+  const all24 = open24.has(id), list = scoped().some((x) => x.code === id) ? scoped() : H.stores, at = list.findIndex((x) => x.code === id), next = (n: number) => go("store", list[(at + n + list.length) % list.length].code);
   const title = <span className="flex items-center gap-2"><IconButton icon="arrow-left" label="Home" onClick={() => go("home")} className="mr-1 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{s.short}</span></span>, right = <><Button size="sm" variant="outline" onClick={() => go("stores", id)}>Day view</Button>{list.length > 1 ? <Pager at={at} of={list.length} what="store" on={next} /> : null}</>;
   const d = long ? NOTHING : w.d && w.d.day ? w.d : null;
   if (!d) return <Page title={title} sub={where(s)} right={right}>{w.err ? <Oops t={w.err} again={w.again} /> : <><Wait h={150} /><Wait h={330} /><Wait h={260} /></>}</Page>;
@@ -78,6 +80,7 @@ export function Store() {
 
     <StoreStreak key={"st" + id} code={id} />
 
+    {settled ? <StoreHoursCard key={"hr" + id} code={id} /> : null}
     {settled ? <StoreInsights key={"in" + id} code={id} tag={long} /> : null}
     {settled ? <StoreQuestions key={"q" + id} code={id} /> : null}
 
@@ -99,7 +102,7 @@ export function Store() {
         <Tile l="Checks, on a year ago" v={txChg(x.year) == null ? "Not in yet" : signed(txChg(x.year)!)} />
         <Tile l="Avg check, on a year ago" v={checkChg(x.year) == null ? "Not in yet" : signed(checkChg(x.year)!)} /></Four> : <None t="Checks aren't on file for these 28 days" />}</Part>
 
-    <Part t="Labor against usual" sub="Share of net sales" tags={<ClockTag code={id} wait={!settled} />} to={{ l: "Labor", run: () => go("labor") }} info={["Labor dollars as a share of net sales. Store totals only.", ["Not judged", "No labor target is set: the store is shown against its own last four weeks and the middle store."], x && x.labor && x.labor.hours > 0 && ["Sales an hour", cents(x.labor.net / x.labor.hours) + " of sales for each hour worked."], !!holLine && ["Holiday", holLine + ", and a slow day pushes the share up."], ["Place", "Among the stores, over the 28 days to " + md(day) + ". No. 1 is the highest share, or the most overtime. The middle store has half the stores above it and half below."], otWhy(H.stores.map((q) => q.code)), prem && ["Half-time", "About " + money(prem.usd) + ": an estimate from the store's own cost an hour. Payroll would give the real figure."]]}>
+    <Part t="Labor against usual" sub="Share of net sales" tags={<><ClockTag code={id} wait={!settled} />{all24 ? <Tag icon="clock">Open 24 hours</Tag> : null}</>} to={{ l: "Labor", run: () => go("labor") }} info={["Labor dollars as a share of net sales. Store totals only.", all24 && ["Open 24 hours", "It needs people on all night, when few come in. Most stores it is placed against close, so read its place with that in mind."], ["Not judged", "No labor target is set: the store is shown against its own last four weeks and the middle store."], x && x.labor && x.labor.hours > 0 && ["Sales an hour", cents(x.labor.net / x.labor.hours) + " of sales for each hour worked."], !!holLine && ["Holiday", holLine + ", and a slow day pushes the share up."], ["Place", "Among the stores, over the 28 days to " + md(day) + ". No. 1 is the highest share, or the most overtime. The middle store has half the stores above it and half below."], otWhy(H.stores.map((q) => q.code)), prem && ["Half-time", "About " + money(prem.usd) + ": an estimate from the store's own cost an hour. Payroll would give the real figure."]]}>
       {x && x.labor ? <Four>
         <Tile l="Labor, 7 days" v={lp7 == null ? "Not in yet" : pc1(lp7)} d={x.week?.labor_usual != null ? "usual " + pc1(x.week.labor_usual) : null} />
         <Tile l="Place on labor" v={place(rLab) || "Not in yet"} d={lp == null ? null : pc1(lp) + (midLab != null ? ", middle " + pc1(midLab) : "")} />

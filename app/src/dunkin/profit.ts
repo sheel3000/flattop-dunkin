@@ -8,8 +8,6 @@ export type Months = { allowed: boolean; first: string | null; last_day: string 
 export type Numbers = { royalty: number | null; ad_fund: number | null; payroll_tax: number | null; rent: Record<string, number> };
 export const NONE: Numbers = { royalty: null, ad_fund: null, payroll_tax: null, rent: {} };
 export const LINE = 28;
-/** Stores that never close. They sell at hours the others don't, so they are not held against them */
-export const ALWAYS = ["306321", "344422", "350816", "355183", "356841", "358568"];
 
 /** Days a store may miss and still count, as on Labor and Food cost (between_miss in the database) */
 export const miss = (n: number) => (n < 7 ? 0 : n < 28 ? 1 : Math.max(2, Math.floor(n / 15)));
@@ -46,9 +44,9 @@ const mid = (v: number[]) => { const s = v.slice().sort((a, b) => a - b), n = s.
 export function joinMonths(M: [string, Row[]][], code: string, keys: string[]): Row | null { const L = keys.map((k) => M.find((m) => m[0] === k)?.[1].find((r) => r[0] === code)); if (!L.every((r, i) => whole(r, daysIn(keys[i])))) return null; const R = L as Row[], s = (i: number) => R.reduce((a, r) => a + Number(r[i] || 0), 0); return [code, s(1), s(2), s(3), s(4), s(5), s(6), s(7), s(8), R.some((r) => r[9] != null) ? s(9) : null]; }
 
 export type Peer = { code: string; share: number; /** the middle of the stores it is held against */ mid: number; /** points over (+) or under (-) it */ gap: number; /** the gap in dollars over the stretch */ usd: number; /** points of sales more (+) than the middle */ food: number; labor: number; n: number };
-/** Each store against the ten stores nearest to it in sales in the same state (Michigan has four, so it goes with Indiana). Stores that never close are left out on both sides */
-export function peers(rows: Row[], state: (code: string) => string | null, most = 10, least = 6): Peer[] {
-  const P = rows.filter((r) => !ALWAYS.includes(r[0]) && r[1] > 0), il = (c: string) => state(c) === "IL", fp = (r: Row) => (100 * (Number(r[3]) + Number(r[4]))) / r[1], lb = (r: Row) => (100 * Number(r[6])) / r[1];
+/** Each store against the ten stores nearest to it in sales in the same state (Michigan has four, so it goes with Indiana). Stores that never close (open, from the store hours) sell at hours the others don't, so they are left out on both sides */
+export function peers(rows: Row[], state: (code: string) => string | null, open: Set<string> = new Set(), most = 10, least = 6): Peer[] {
+  const P = rows.filter((r) => !open.has(r[0]) && r[1] > 0), il = (c: string) => state(c) === "IL", fp = (r: Row) => (100 * (Number(r[3]) + Number(r[4]))) / r[1], lb = (r: Row) => (100 * Number(r[6])) / r[1];
   return P.flatMap((r) => { const N = P.filter((x) => x !== r && il(x[0]) === il(r[0])).sort((a, b) => Math.abs(Math.log(a[1] / r[1])) - Math.abs(Math.log(b[1] / r[1]))).slice(0, most); if (N.length < least) return []; const m = mid(N.map(share)), gap = share(r) - m; return [{ code: r[0], share: share(r), mid: m, gap, usd: (gap / 100) * r[1], food: fp(r) - mid(N.map(fp)), labor: lb(r) - mid(N.map(lb)), n: N.length }]; });
 }
 /** What makes most of a store's gap, in plain words. Says both when neither carries two thirds of it */
@@ -75,3 +73,11 @@ export function typed(t: string, most: number): number | null | undefined { cons
 /** What is still to come out, by name. rent counts as in only when every store here has one */
 export function missing(s: Sum): string[] { return [s.royalty == null && "royalty", s.ad == null && "ad fund", s.rent == null && "rent", s.tax == null && "payroll taxes", s.apps == null && "what delivery apps keep", "card fees", "utilities", "insurance"].filter((x): x is string => !!x); }
 export const listWords = (L: string[]) => (L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0] || "");
+/** Rents pasted from a spreadsheet: a store number and a dollar amount on each line, whatever stands between them. An address has numbers in it too, so an amount counts only as the last cell of a row,
+ *  after a $ sign, or right behind the store number. skipped: the lines that couldn't be read, as they came */
+export function pasted(text: string, codes: string[], most = 200000): { found: Record<string, number>; skipped: string[] } {
+  const on = new Set(codes), found: Record<string, number> = {}, skipped: string[] = [], twice = new Set<string>();
+  for (const line of text.split(/\r?\n/)) { const t = line.trim(); if (!t) continue; const code = (t.match(/\d{6}/g) || []).find((x) => on.has(x)), cell = t.includes("\t") ? t.split("\t").map((x) => x.trim()).filter(Boolean).pop()! : (/\$\s?[\d,]+(?:\.\d+)?\s*$/.exec(t) || /^\D*\d{6}[\s,;:]+([\d,]+(?:\.\d+)?)\s*$/.exec(t) || [])[code && /\$\s?[\d,.]+\s*$/.test(t) ? 0 : 1], v = cell && cell !== code ? typed(cell, most) : undefined;
+    if (!code || v == null || twice.has(code)) { skipped.push(t); continue; } if (found[code] != null && found[code] !== v) { twice.add(code); delete found[code]; skipped.push(t); continue; } found[code] = v; }
+  return { found, skipped };
+}
