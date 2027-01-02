@@ -7,7 +7,7 @@ import { toast } from "@/components/ui/toaster-clean";
 import { Card, Insight, See, Tag, type Why as Info } from "@/components/kit";
 import { addD, db, go, md, mdY, reread, useAsk } from "@/dunkin/core";
 import { Oops, Wait } from "@/dunkin/parts";
-import { ROLE, type Todo } from "@/dunkin/todo";
+import { ROLE, type Role, type Todo } from "@/dunkin/todo";
 import { SURE, line, looked, people, task, title, words, worth, type Act, type Ans, type Kind } from "@/dunkin/storeread";
 
 export const ICON: Record<Kind, IconName> = { order: "truck", ask: "chat", trim: "calendar", spread: "clock" };
@@ -19,12 +19,12 @@ export const ABOUT = (d: Ans): Info[] => ["Plain moves from what Find money, Add
 
 async function save(p: Record<string, unknown>, id: string | null = null): Promise<{ saved?: boolean; why?: string; id?: string } | null> { try { const { data, error } = await db.rpc("dunkin_todo_save", { p, p_id: id }); return error ? null : (data as { saved?: boolean; why?: string; id?: string }); } catch { return null; } }
 /** Puts the move on the to-do list, once, with Undo. Drawn only when the move is open, so the list is asked for then */
-function AddTask({ code, a, d }: { code: string; a: Act; d: Ans }) {
-  const q = useAsk<Todo>("dunkin_todo", {}), w = task(a, d), [busy, setBusy] = React.useState(false), on = (q.d?.tasks || []).some((t) => t.title === w.title && t.codes.length === 1 && t.codes[0] === code && ["new", "doing", "later"].includes(t.state));
+export function AddTask({ code, w, day }: { code: string; /** its title is the same from one day to the next, so it is never added twice */ w: { title: string; role: Role; why: string }; day: string }) {
+  const q = useAsk<Todo>("dunkin_todo", {}), [busy, setBusy] = React.useState(false), on = (q.d?.tasks || []).some((t) => t.title === w.title && t.codes.length === 1 && t.codes[0] === code && ["new", "doing", "later"].includes(t.state));
   if (on) return <See onClick={() => go("todo")} label={"Open the to-do list: " + w.title}>On the to-do list</See>;
   if (q.d && !q.d.me?.owner) return null; // only an owner can make a task
   const add = async () => {
-    setBusy(true); const due = addD(q.d?.today || d.made_at.slice(0, 10), 7), r = await save({ ...w, codes: [code], due }); setBusy(false);
+    setBusy(true); const due = addD(q.d?.today || day, 7), r = await save({ ...w, codes: [code], due }); setBusy(false);
     if (!r?.saved || !r.id) { toast.error(r?.why === "owner" ? "Only an owner can add a task." : "It didn't save. Try again in a minute."); return; }
     reread("dunkin_todo"); const id = r.id; toast.success("On the to-do list", { description: ROLE[w.role] + ", by " + md(due), action: { label: "Undo", onClick: () => { save({ state: "cant", reason: "Added by mistake" }, id).then((u) => { reread("dunkin_todo"); if (u?.saved) toast("Taken off"); else toast.error("It didn't save. Try again in a minute."); }); } } });
   };
@@ -38,9 +38,9 @@ export function Move({ code, a, d }: { code: string; a: Act; d: Ans }) {
     <div className="flex flex-col gap-4 pt-1">
       <ol className="flex flex-col gap-2">{w.steps.map((t, i) => <li key={t} className="flex gap-3 text-[15px] leading-snug text-foreground"><span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-fu-track text-[13px] font-medium tabular-nums text-fu-body">{i + 1}</span><span className="min-w-0 pt-0.5">{t}</span></li>)}</ol>
       <dl className="flex flex-col gap-2.5"><Say l="What we don't know">{w.dont}</Say><Say l="The dollars">{w.dollars}</Say><Say l={SURE[a.sure]}>{w.sure}</Say></dl>
-      <div><AddTask code={code} a={a} d={d} /></div></div></Insight></div>;
+      <div><AddTask code={code} w={task(a, d)} day={d.made_at.slice(0, 10)} /></div></div></Insight></div>;
 }
-const Quiet = ({ icon, t, s }: { icon: IconName; t: string; s: string }) => <div className="flex items-start gap-3 border-t border-border py-3 first:border-t-0"><span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fu-track text-fu-body"><Icon name={icon} size={18} /></span><div className="min-w-0"><p className="text-[15px] font-medium leading-snug text-foreground">{t}</p><p className="text-[14px] leading-snug text-muted-foreground">{s}</p></div></div>;
+export const Quiet = ({ icon, t, s }: { icon: IconName; t: string; s: string }) => <div className="flex items-start gap-3 border-t border-border py-3 first:border-t-0"><span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fu-track text-fu-body"><Icon name={icon} size={18} /></span><div className="min-w-0"><p className="text-[15px] font-medium leading-snug text-foreground">{t}</p><p className="text-[14px] leading-snug text-muted-foreground">{s}</p></div></div>;
 /** The top of a store's page */
 export function StoreDo({ code }: { code: string }) {
   const q = useAsk<Ans>("dunkin_store_read", { p_store: code }), d = q.d, s0 = d?.stores?.[code], [all, setAll] = React.useState(false);

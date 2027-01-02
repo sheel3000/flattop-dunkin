@@ -34,6 +34,7 @@ import { qualitySlot } from "@/dunkin/pages/Quality";
 import { Profit } from "@/dunkin/pages/Profit";
 import { Reviews } from "@/dunkin/pages/Reviews";
 import { FoodReviews } from "@/dunkin/reviews/parts";
+import { ReviewFix } from "@/dunkin/pages/ReviewFix";
 import { Todo } from "@/dunkin/pages/Todo";
 import { Goals } from "@/dunkin/pages/Goals";
 import { Results } from "@/dunkin/pages/Results";
@@ -60,7 +61,7 @@ P.todo = Todo;
 P.goals = Goals;
 P.results = Results;
 P.bystore = ByStore;
-P.reviews = Reviews; qualitySlot.reviews = FoodReviews;
+P.reviews = () => (S.sub === "fix" ? <ReviewFix /> : <Reviews />); qualitySlot.reviews = FoodReviews;
 /** The page's group, its tabs and the parts of the open one. Nothing when the address names one store or one finding: that screen has its own title and its own way back */
 function hereOf(page: string, sub: string): { k: string; here: Here | null } {
   const { g, tab, part } = placeOf(page, sub, page === "money" ? !!sub : !!H.by[sub]), is = (at: At, on: boolean) => ({ page: at[0], sub: at[1], on });

@@ -18,6 +18,7 @@ import { SidePick } from "@/dunkin/spans";
 import { byStore, picked, series, topicsIn, type SpanRow } from "@/dunkin/reviews/span";
 import { DAYS, HIGH, LOW, MID, PICKED, ReviewList, STARS, StarBar, city, clock, highName, lowName, nm, r1, useReviewSpan, type Want } from "@/dunkin/reviews/parts";
 import { TOPICS } from "@/dunkin/reviews/topics";
+import { StoreReviewActs } from "@/dunkin/reviews/actparts";
 
 const TABS = [{ k: "", l: "Overview" }, { k: "inbox", l: "To answer" }, { k: "stores", l: "Stores" }, { k: "topics", l: "Topics" }];
 const mon = (m: string) => fmtD(m + "-15", { month: "short" }), monY = (m: string) => fmtD(m + "-15", { month: "long", year: "numeric" }), p0 = (v: number | null) => (v == null ? "–" : Math.round(v) + "%"), up = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
@@ -138,6 +139,7 @@ function OneStore({ o, code }: { o: Over; code: string }) {
   // months are too thin for one store: quarters carry enough reviews to say something
   const Q = quarters(q);
   return <Page title={nm(code)} sub={s ? where(s) : undefined} right={<IconButton icon="arrow-left" label="Back to all reviews" onClick={() => go("reviews")} />} tags={why ? <Tag icon="alert">To look at first</Tag> : undefined} info={aboutReads(o)}>
+    <StoreReviewActs code={code} />
     <Picked s={sp} /><Today />
     <Card title="Google reviews" sub={r.read ? "Read " + clock(r.read) : undefined} right={<See onClick={() => go("store", code)} label="Open the store page">Store page</See>} info={["New reviews are the last half-year, 182 days. The half before is the 182 days before that.", r.chg != null && !r.clear ? "The change is small enough that luck alone could do it." : ""]}>
       <Tiles n={4}><Tile l="Google rating" v={r1(r.rating)} d={num(r.count) + " reviews"} /><Tile l="New reviews" v={r.n >= 5 ? r1(r.avg) : r.n ? "Too few" : "None"} d={r.n + " in half a year"} /><Tile l="On the half before" v={r.chg == null ? "Too few" : up(r.chg)} d={r.chg == null ? "needs 10 on both" : r.clear ? "a clear change" : "could be luck"} /><Tile l="Low, 30 days" v={num(r.low30)} d={"of " + num(r.n30)} bad={r.low30 >= 3} /></Tiles>
