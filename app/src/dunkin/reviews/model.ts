@@ -36,8 +36,8 @@ export type Need = { row: Row; /** the plain reasons, strongest first */ why: st
 /** Stores to look at first: three or more low reviews in 30 days, one complaint three or more times in 90 days, or new reviews clearly lower than the half-year before */
 export function needs(rows: Row[], name: (k: string) => string): Need[] {
   return rows.map((row) => { const why: string[] = []; let w = 0;
-    if (row.low30 >= 3) { why.push(row.low30 + " low in 30 days"); w += row.low30 * 2; }
-    if (row.top && row.top.n >= 3) { why.push(name(row.top.k) + ", " + row.top.n + " in 90 days"); w += row.top.n; }
+    if (row.low30 >= 3) { why.push(row.low30 + " low reviews in 30 days"); w += row.low30 * 2; }
+    if (row.top && row.top.n >= 3) { why.push(name(row.top.k) + ", " + row.top.n + " times in 90 days"); w += row.top.n; }
     if (row.clear && row.chg! < 0) { why.push("New ones fell from " + row.avg0!.toFixed(1) + " to " + row.avg!.toFixed(1)); w += 4; }
     return { row, why, weight: w }; }).filter((x) => x.why.length).sort((a, b) => b.weight - a.weight || b.row.low90 - a.row.low90 || a.row.code.localeCompare(b.row.code));
 }
