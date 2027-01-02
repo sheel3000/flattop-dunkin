@@ -31,6 +31,7 @@ at the Chicago clock itself, or does no harm the second time.
 | 8:16 | `kept-offers-bring` | Works out Sales > Offers > What they bring. About 1 second | Oracle's offers and the forecast of 7:48 |
 | 8:17 | `kept-itemprofit` | Works out Profit > By menu item: the last 28 days on file, this month and last, who sells more, and the recipes against last month's bills. About 8 seconds | Items on file, recipes, bills |
 | 8:18 | `kept-addons` | Works out Sales > Items > Add-ons for the last 28 days on file. About half a second | Add-on totals on file (`20270102112000_night_addons.sql` brings them in each morning once it is applied) |
+| 8:27 (again 9:27, 10:27, 11:27 only while something is off or not in) | `number-checks` | Asks fourteen questions of the numbers and keeps the answers by day, with what each of the last 35 days said. About a fifth of a second. Settings > Data shows them. See `how_numbers_are_checked.md` | Everything above |
 | Mondays 8:10 (9:10 in summer) | `weather-effects` | Works out again what weather and holidays moved with. About 8 seconds | Nothing |
 
 - In winter the other three kept answers (not `kept-streaks`, which runs once, at 7:47 all year) also run an hour earlier, at 6:40, 6:45 and 6:50; in summer an hour later. The second run replaces the first.

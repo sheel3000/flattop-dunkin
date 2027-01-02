@@ -6,6 +6,7 @@ import { H, R, S, boot, signOut, useS } from "@/dunkin/core";
 import { placeOf, type At } from "@/dunkin/nav";
 import { PlaceCtx, type Here } from "@/components/places";
 import { Shell } from "@/dunkin/Shell";
+import { Checked } from "@/dunkin/checkparts";
 import { Toaster } from "@/components/ui/toaster-clean";
 import { SignIn, Splash } from "@/dunkin/SignIn";
 import { Settings } from "@/dunkin/pages/Settings";
@@ -74,5 +75,5 @@ export function App() {
   if (!R.over.allowed) return <Splash title="You're signed in" err="Your sign-in hasn't been added to this page yet. Tell Sheel, then reload." onOut={signOut} />;
   // Home is where the app opens: an address with no page in it, or a page that isn't one
   const page = !/^#\/[a-z]/.test(location.hash) || !P[S.page] ? "home" : S.page, C = P[page], { k, here } = hereOf(page, page === S.page ? S.sub : "");
-  return <Shell page={page} group={k}><PlaceCtx.Provider value={here}><Guard key={page + (page === "stores" || page === "store" ? S.sub : "") + S.scope.type + S.scope.value}><C key={page + (page === "store" ? S.sub : "") + S.scope.type + S.scope.value} /></Guard></PlaceCtx.Provider><Toaster position={innerWidth < 640 ? "top-center" : "bottom-right"} /></Shell>;
+  return <Shell page={page} group={k}><PlaceCtx.Provider value={here}><Checked page={page} sub={S.sub}><Guard key={page + (page === "stores" || page === "store" ? S.sub : "") + S.scope.type + S.scope.value}><C key={page + (page === "store" ? S.sub : "") + S.scope.type + S.scope.value} /></Guard></Checked></PlaceCtx.Provider><Toaster position={innerWidth < 640 ? "top-center" : "bottom-right"} /></Shell>;
 }
