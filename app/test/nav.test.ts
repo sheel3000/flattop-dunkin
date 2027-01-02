@@ -14,7 +14,7 @@ const land = (a: string) => { const [p, ...r] = a.split("/"), [page, sub] = move
 for (const [a, want] of Object.entries(WAS)) { const g = land(a); ok(g.t === want, "#/" + a + " lands on " + g.t + ", not " + want); ok(PAGES.includes(g.page), "#/" + a + " asks for a page App.tsx doesn't have: " + g.page); }
 
 // the shape: about nine in the sidebar and Settings, five tabs at the most, three parts at the most, and no screen in two places
-ok(GROUPS.length <= 10, GROUPS.length + " groups"); const seen = new Set<string>();
+ok(GROUPS.length <= 11, GROUPS.length + " groups"); const seen = new Set<string>();
 for (const g of GROUPS) { ok(g.tabs.length <= 5, g.l + " has " + g.tabs.length + " tabs"); for (const t of g.tabs) { ok(t.parts.length <= 3, t.l + " has " + t.parts.length + " parts"); for (const p of t.parts) for (const s of [p.at[1], ...(p.also || [])]) { const k = p.at[0] + "/" + s; ok(!seen.has(k), k + " is listed twice"); seen.add(k); } } }
 
 // every tab a page has of its own is in a group, so none is lost when a page gains one

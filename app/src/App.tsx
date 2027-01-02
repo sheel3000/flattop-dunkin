@@ -27,6 +27,7 @@ import { Delivery } from "@/dunkin/pages/Delivery";
 import { qualitySlot } from "@/dunkin/pages/Quality";
 import { Reviews } from "@/dunkin/pages/Reviews";
 import { FoodReviews } from "@/dunkin/reviews/parts";
+import { Todo } from "@/dunkin/pages/Todo";
 
 const P: Record<string, React.ComponentType> = { today: Today, stores: Stores, dcp: Dcp, donuts: Donuts, items: Items, labor: Labor, schedule: Schedule, stock: Stock, orders: Orders, data: Data };
 boot();
@@ -39,6 +40,7 @@ P.delivery = Delivery;
 P.home = () => (S.sub === "food" ? <Food /> : <Home />);
 P.money = Money;
 P.store = Store;
+P.todo = Todo;
 P.reviews = Reviews; qualitySlot.reviews = FoodReviews;
 /** The page's group, its tabs and the parts of the open one. Nothing when the address names one store or one finding: that screen has its own title and its own way back */
 function hereOf(page: string, sub: string): { k: string; here: Here | null } {
