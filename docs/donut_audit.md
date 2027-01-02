@@ -303,6 +303,30 @@ Exam 2's days must be named before they are loaded. And the plan's line on fees 
 
 **Exam 1, before it runs**: the claim "this is the rule to use" passes on any difference above zero, though the rules tie. It should need a range above zero. And the claim on Munchkins should name its limits: at most a fifth, whole packs, one of each kind kept, where a store has room.
 
+## The live exam, third attack: may be switched on
+
+Checked January 1, 2027, late evening: `20270102167500_donut_live_mend.sql`, commit `449c2eb`. All nine functions tested are the same, by fingerprint, as the ones in the real database. Still off, no rows.
+
+| Was wrong | Now, tried on a local copy |
+|---|---|
+| A changed rule crashed the job | Logged as STOPPED, once, and the chain still holds |
+| A later version stopped the running one | The same days are refused, later days are allowed, and the first goes on |
+| A store with nothing on file got no row | It gets a "no change" row |
+| The saver could be replaced unseen | Replacing a guard stops the test and is logged |
+| The score left days out in silence | It gives expected, scored and why not, and names days missing at most stores |
+| The live verdict wasn't written | Written: one day ahead, January 4 to February 2, read February 5, first reading counts, under 25 days is "not shown" |
+
+Everything that held before still holds: all the locks, no leak on 10 mornings, the rule on 1,564 store-days and the scoring on 575 store-days, 0 different.
+
+**Conditions**
+
+- The rule row goes in before January 3, 8:05 AM Central, for January 4 one day ahead. Two days ahead needs it before January 2, 8:10 AM.
+- From then on nobody edits the 12 watched functions, not even to tidy them. That stops the test, and it can't be started again on the same days.
+- The daily print goes into the repo.
+- After the first morning: `donut_live_check()` says ok, with 94 main rows a run (47 stores, donuts and Munchkins).
+
+**Two small things in the exam program**, neither stops the switch-on. Under 25 days, a result below zero prints FAIL where the plan says "not shown". And a store-day saved without a price isn't dropped there, though the database's own score drops it. The `live` command was read, not run: there are no saved mornings yet.
+
 ## Still open
 
 The exam. When it has run, the checker runs it again with its own code from raw rows and adds the result here.
