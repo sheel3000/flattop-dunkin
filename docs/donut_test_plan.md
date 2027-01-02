@@ -34,7 +34,12 @@ No savings figure from before this plan may be used.
 - **What was rung up comes from Oracle** this time, not Crunchtime: pieces by button, a store and a day. Checked on December 7 to 13 (one store, equal on every line) and December 26 to 30 (all stores, within 5 pieces a day). It counts a free donut as sold, and it has no dollars.
 - **Price** is therefore each store's own net price a piece in exam 1's days (October 25 to December 2). **Cost** is what the kitchen charged on the day. The result is also shown with the price 20% up and down. If its sign turns on that, it is "not shown".
 - **The rule, the limits, claims A and B and every condition are those of exam 1.** Donuts are shown for reading. Version 2 isn't run: it needs flavors, and Oracle's are named differently.
-- Both stretches are reported together, which is the result, and each on its own beside it.
+- **Whole answers only.** Missing lines at the register would look like a gain: less rung up, more packs off, fewer missed. So a store-week counts only if, each day, Oracle's own total for donuts and for fancies equals its lines and equals what was filed. Otherwise it is left out and counted. Left out too: days whose pieces of everything a check are under 0.6 or over 1.6 times the store's middle (Oracle sometimes doubles a day), decided on everything the store sold, never on donuts or Munchkins.
+- Shown beside it: the result without store-days under half the store's usual Munchkins a check, and what is left if a quarter or half of what wasn't rung up had been handed out first, with everybody, half and nobody taking another.
+- **Oracle against Crunchtime, where both are on file**: all stores together, December 26 to 30: Munchkins equal on four days and 5 pieces apart of 36,813 on the fifth, donuts within 8 pieces of 23,000 to 31,000. Store 306321, December 7 to 13: donuts equal on all seven days; Munchkins equal on four, 30 to 90 pieces under on three, all from one December button whose Oracle name has no number in it ("Play-Doh Munchkins Bucket"). No such button was sold in exam 2's learning weeks; any in the scored weeks is counted and printed.
+- **Each stretch has to be above zero by itself.** If one isn't, it is "in one season", and no saving is claimed. Both together is the result.
+- 42 days here are two stretches: two seasons seen once each, not 42 separate ones. The range only knows the days, and that is said beside it.
+- The program: `tools/donut_exam2.py` reads Oracle's counts and calls `tools/donut_exam.py`, where only a printout was added (the handed-out table). Exam 1 run again with it gives the same numbers, all of them. Tried out on March 1 to 7 and July 19 to 25, learning weeks, looking only at whether it runs: 0 of 522 orders change when the future is left in.
 
 ## The questions, in order
 
@@ -216,9 +221,9 @@ Kept for the checker: one line for each store, day and rule with order, came, ru
 
 ## Exam 1: the result
 
-Run once, January 1, 2027, 10:31 PM Central, program a17ef93 (at commit a0dc2a7). 644 store-days, 46 stores, 14 days, November 15 to December 2 without Thanksgiving's four. One store-day left out (no register items). No store-day had too little history. Written down as it came out.
+**Redone by the independent checker from the raw rows with its own code: the same $5.82, the same 37 stores better and none worse, all 644 orders the same** (its ranges: $3.69 to $8.22 redrawn, $3.36 to $8.28 by day and store together). Run once, January 1, 2027, 10:31 PM Central, program a17ef93 (at commit a0dc2a7). 644 store-days, 46 stores, 14 days, November 15 to December 2 without Thanksgiving's four. One store-day left out (no register items). No store-day had too little history. Written down as it came out.
 
-**Munchkins, the main question. If everybody whose kind is gone takes another: at least $3.72 a store and day more, $5.82 on average, $8.19 at most (95%). Half take another: $3.99. Nobody does: $2.17.**
+**Munchkins, the main question. If everybody whose kind is gone takes another, it would have made at least $3.72 a store and day more, $5.82 on average, $8.19 at most (95%). Half take another: $3.99. Nobody does: $2.17.**
 
 | | Order | Left | Short | Gain a store and day | 95% range | Stores better, worse |
 |---|---|---|---|---|---|---|
@@ -236,7 +241,8 @@ Run once, January 1, 2027, 10:31 PM Central, program a17ef93 (at commit a0dc2a7)
 - **Where the money is**: the third of the stores that take most $12.75, the middle third $3.74, the smallest $0.51. At nine stores nothing changed: one pack of each kind already, or a pack would be more than a fifth.
 - Leak tests hold: 0 of 644 orders change when the future is left in.
 - Thanksgiving's four days, apart: +$6.73 to +$11.01.
-- **What it doesn't show**: what was given away or not rung up. On December's days the checker found that if half of it was handed out before it could be sold, the gain is gone.
+- **What could turn it: giveaways.** If part of what wasn't rung up had been handed out before it could be sold, the gain is smaller. The checker's figures for these days, with half handed out first: +$5.23 if everybody takes another kind, -$0.74 if half do, -$6.71 if nobody does. The gain is gone at 74%, 46% and 26% handed out. Our own sum, with flavors drawn a little wilder, says 74%, 41% and 16%. Munchkins handed out at close because they were left cost nothing to lose.
+- **It would have made this.** No store ordered fewer. It is worked out from what came and what was rung up.
 
 **Donuts, for reading, no claim.** The two small things we suggest made +$0.37 (-$0.07 to $0.98): nothing shown. Version 2 made +$1.31 if everybody takes another flavor (-$6.88 to $9.20), -$7.41 if half do, -$16.14 if nobody does. The program also prints donut orders trimmed by up to a fifth: +$15 on totals. **That isn't a result**: it assumes everybody whose flavor is gone takes another, nobody asked that question beforehand, and on December such trims lost money once half the people don't. It says how much is at stake in finding out which flavors run out.
 
@@ -263,3 +269,5 @@ By the plan, no saving is claimed until exam 2 passes as well.
 | Jan 1, 10:05 PM | Exam 2's days named anew by the coordinator, with Oracle's counts, before any was looked at (above). Exam 1 still waiting: items are in back to November 3 |
 | Jan 1, 11:05 PM | **Ready for exam 1, nothing looked at.** Items in for October 25 to December 2, 46 stores a day, but one: 345176 was closed on Thanksgiving. On November 3 (warm-up) four stores' items are 1.4 to 1.9% under net sales, cause unknown; left in. Sales by hour are in for these days too. The run: `tools/donut_exam.py` as committed in a17ef93, once with the rule as it stands, once with the future left in (leak test 1), once without the visits forecast, once two days ahead, then one `score` |
 | Jan 1, 11:31 PM | **Exam 1 run, one look.** Claim A passes, claim B doesn't (above). Nothing was changed or run again. The old forecast's named days were worked out without the weather and holiday table, which that copy doesn't have; it touches only its own four Thanksgiving figures. The line-by-line output is kept for the checker, who hasn't redone it yet |
+| Jan 1, 11:45 PM | The checker redid exam 1 and it holds. Exam 2's program written and its rules settled with the checker's points, before any scored day was looked at. Not to be scored until the checker has cleared it |
+| Jan 1, 11:58 PM | Tried exam 2's program on the learning weeks (March 1 to 7, July 19 to 25). Gains were masked; the words of the verdicts there weren't, so I have seen that spring's learning week says pass and summer's says not shown. 7 days each, learning weeks, they count for nothing and nothing was changed for them. Every one of the 512 store-weeks loaded so far is whole |

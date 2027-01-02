@@ -17,7 +17,7 @@ P = argparse.ArgumentParser(); S = P.add_subparsers(dest="cmd", required=True)
 a = S.add_parser("orders"); a.add_argument("--db", default="exam"); a.add_argument("--host", default="/tmp/sgpg"); a.add_argument("--port", default="5877"); a.add_argument("--from", dest="a", required=True); a.add_argument("--to", dest="b", required=True); a.add_argument("--only3", action="store_true")
 a.add_argument("--warm-from", required=True); a.add_argument("--warm-to", required=True); a.add_argument("--out", required=True); a.add_argument("--lead", type=int, default=1); a.add_argument("--novisits", action="store_true"); a.add_argument("--peek", action="store_true"); a.add_argument("--draft", action="store_true", help="December only: version 3 isn't frozen yet")
 l = S.add_parser("live", help="turns the saved mornings (docs/donut_test_plan.md, exam 3) into a file that score reads"); l.add_argument("file"); l.add_argument("--lead", type=int, default=1); l.add_argument("--out", required=True)
-b = S.add_parser("score"); b.add_argument("file"); b.add_argument("--out"); b.add_argument("--from", dest="a"); b.add_argument("--to", dest="b"); b.add_argument("--novisits"); b.add_argument("--peek"); b.add_argument("--lead2"); b.add_argument("--json"); b.add_argument("--brief", action="store_true")
+b = S.add_parser("score"); b.add_argument("file"); b.add_argument("--out"); b.add_argument("--from", dest="a"); b.add_argument("--to", dest="b"); b.add_argument("--novisits"); b.add_argument("--peek"); b.add_argument("--lead2"); b.add_argument("--json"); b.add_argument("--brief", action="store_true"); b.add_argument("--handed", action="store_true", help="prints the main rule again if a part of what wasn't rung up had been handed out before it could be sold")
 A = P.parse_args(); day = dt.date.fromisoformat; back = lambda d, n: (day(d) - dt.timedelta(n)).isoformat()
 
 # ---------------------------------------------------------------- orders
@@ -145,8 +145,8 @@ def score():
                 if not v or v["n"] < 10 or v["same"] < 2: few += 1
                 r = r if r and (r["money"] is not None or J.get("saved")) else None; or_ = lambda x: x["came"] if x is None else x
                 sh = [min(1, y["sold"] / y["came"]) for y in (f(c, e) for e in past[c] if e <= back(d, 1 + J["args"]["lead"])) if y["came"] and y["sold"]]; small = sum(J["packs"].get(p, pk) for p in ck); gd = J["group"]["|".join((G, c, d))]
-                own = min(x["came"], small + max(0, math.ceil((x["came"] * np.percentile(sh, 100 * cen) - small) / pk - 1e-6)) * pk) if len(sh) >= 10 else x["came"]; T = trims(ck, v, G, lambda p: float(J["packs"].get(p, pk))); tot = sum(ck.values()); z = lambda k: x["came"] if not rows else (r or {}).get(k) if r else x["came"]
-                row = dict(c=c, d=d, sp=x["sp"], came=x["came"], sold=x["sold"], cost=x["cost"] / x["came"], price=up[c][0] / up[c][1] if up[c][1] else ALL, usual=z("usual"), page=z("page"), money=z("money"), m30=z("m30"), m0=z("m0"), mid20=x["came"] if mid(c, d, 0.2) is None else mid(c, d, 0.2), mids=x["came"] if mid(c, d, spare / 100) is None else mid(c, d, spare / 100), week=wk or x["came"], small=small, share=own, tk=T["v3"], fk=T["v3f"], ck=ck, r=r, why=(v or {}).get("why", "few days"),
+                own = min(x["came"], small + max(0, math.ceil((x["came"] * np.percentile(sh, 100 * cen) - small) / pk - 1e-6)) * pk) if len(sh) >= 10 else x["came"]; T = trims(ck, v, G, lambda p: float(J["packs"].get(p, pk))); tot = sum(ck.values()); z = lambda k: None if not rows else (r or {}).get(k) if r else x["came"]   # no old forecast in this file: its lines are left out
+                row = dict(c=c, d=d, sp=x["sp"], came=x["came"], sold=x["sold"], cost=x["cost"] / x["came"], price=up[c][0] / up[c][1] if up[c][1] else ALL, usual=z("usual"), page=z("page"), money=z("money"), m30=z("m30"), m0=z("m0"), mid20=None if not rows else x["came"] if mid(c, d, 0.2) is None else mid(c, d, 0.2), mids=None if not rows else x["came"] if mid(c, d, spare / 100) is None else mid(c, d, spare / 100), week=wk or x["came"], small=small, share=own, tk=T["v3"], fk=T["v3f"], ck=ck, r=r, why=(v or {}).get("why", "few days"),
                     same=(v or {}).get("same", 0), hist=1 if v and v["n"] >= 10 and v["same"] >= 2 else 0); row.update({k: x["came"] + sum(T[k].values()) - tot for k in T}); row.update(dict(zip(("price", "cost"), J["saved"]["|".join((G, c, d))])) if J.get("saved") else {}); (AP if x["sp"] else K).append(row)
         if not K: say(G, "nothing to score", dict(out)); continue
         c, d = np.array([e["c"] for e in K]), np.array([e["d"] for e in K]); V = {k: np.array([float(e[k]) if e[k] is not None else np.nan for e in K]) for k in ("came", "sold", "cost", "price", "usual", "page", "money", "m30", "m0", "mid20", "mids", "week", "share", "small", "v3", "v3f", "allp", "shr", "same", "hist")}
@@ -170,6 +170,14 @@ def score():
                 if k in res: z = rng(v - res[k]["v"], c, d); rep["vs_" + ("flat" if k == flat else k)] = z["mean"]; rep["lo_" + k] = z["lo"]; say("  over %-26s %+6.2f  (%+.2f to %+.2f)" % (k, z["mean"], z["lo"], z["hi"]))
             rep.update(flavors(J, G, K, V, S0, c, d, V[R], [(e[lk] if lk else e["r"]["ks"] if e["r"] else e["ck"]) for e in K]))
             drink = 0.5 * (8.37 - 1.55) * 0.7 if G == "Donuts" else 0.5 * (8.37 - 0.44 * 5) * 0.7 / 5; rep["drink"] = float(gain(V[R], 0, drink).mean()); say("  the drink goes too (%.2f more for each one missing): %+.2f" % (drink, rep["drink"])); rep["quarter"] = float(gain(V[R], 0.25).mean()); say("  part of what wasn't rung up was really wanted: " + ", ".join("%d%% %+.2f" % (100 * x, gain(V[R], x).mean()) for x in (0, 0.1, 0.25)))
+            if A.handed and R == "v3":
+                at = lambda x: flavors(J, G, K, V, S0 + x * (V["came"] - S0), c, d, V[R], [e[lk] for e in K], True); H = {x: at(x) for x in (0, 0.25, 0.5)}; rep["handed"] = H
+                say("  HANDED OUT FIRST, of what wasn't rung up:  " + " | ".join("%d%%: everybody takes another %+.2f, half %+.2f, nobody %+.2f" % (100 * x, h["all"], h["half"], h["none"]) for x, h in H.items()))
+                def gone(k, a=0.0, b=1.0):
+                    if at(1.0)[k] > 0: return "never"
+                    for _ in range(9): m = (a + b) / 2; a, b = (m, b) if at(m)[k] > 0 else (a, m)
+                    return "%.0f%%" % (50 * (a + b))
+                say("  the gain is gone when this much was handed out first: " + ", ".join("%s %s" % (w, gone(k)) for k, w in (("all", "everybody takes another"), ("half", "half"), ("none", "nobody"))))
             cell = lambda w: "%+.2f (%d)" % (v[w].mean(), w.sum()) if w.any() else "-"; D = np.unique(d); o = np.argsort(M["days"]); sl = {}; od = sorted(set(c), key=lambda s: V["came"][c == s].mean()); wk = np.array(["%d-%02d" % day(x).isocalendar()[:2] for x in d]); big = od[::-1][:3]
             sl.update({"without week of " + min(d[wk == w]): float(v[wk != w].mean()) if (wk != w).any() else float("nan") for w in np.unique(wk)}); sl.update({"without " + s: float(v[c != s].mean()) for s in big}); sl["without the 3 biggest"] = float(v[~np.isin(c, big)].mean()); rep["solid"] = all(x > 0 for k, x in sl.items() if "week" in k or "3 big" in k)
             if not A.brief:
@@ -221,7 +229,7 @@ def judge(J, G, K):
     def want(s, Q):
         a = np.array([(al[p] / ao[p] if s in thin else n[s][p] / max(1, off[s][p])) if p in read and ao[p] else 0.0 for p in Q]); q = np.array([float(Q[p]) for p in Q]); rd = np.array([p in read for p in Q]); m = q / q.sum(); return np.where(rd, q[rd].sum() / q.sum() * a / a.sum(), m) if a.sum() > 0 else m
     return want, thin
-def flavors(J, G, K, V, S0, c, d, q, ks):
+def flavors(J, G, K, V, S0, c, d, q, ks, quiet=False):
     g = np.random.default_rng(SEED); want, thin = judge(J, G, K); lost, asord = [], []; sw = 0.165 if G == "Donuts" else 0.3
     for j, e in enumerate(K):
         cap = np.array([float(v) for v in e["ck"].values()]); h = np.array([float(ks[j].get(p, 0)) for p in e["ck"]])
@@ -233,7 +241,7 @@ def flavors(J, G, K, V, S0, c, d, q, ks):
         o = []
         for w, nm in ((1, "all"), (0.5, "half"), (0, "none")):
             z = rng(V["cost"] * (V["came"] - q) - V["price"] * (base + (1 - w) * np.maximum(0, np.array(L) - base)), c, d); rep[nm] = min(rep.get(nm, 1e9), z["mean"]); o.append("%s %+.2f (%+.2f to %+.2f)" % (nm, z["mean"], z["lo"], z["hi"]))
-        print("  WITH FLAVORS IN, take another: %s  [estimate, %s]" % (" | ".join(o), src))
+        if not quiet: print("  WITH FLAVORS IN, take another: %s  [estimate, %s]" % (" | ".join(o), src))
     return rep
 def splits(J, K, S0):
     """the second question: three splits of one total, the rule's from half A, judged on half B"""
