@@ -10,14 +10,18 @@ import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { cents, go, hrs, md, money, num, p1, set, useS, type Store } from "@/dunkin/core";
 import { Note } from "@/dunkin/parts";
+import { Button as Main } from "@/components/ui/button-clean";
 import { DAY3, DAYS, addDays, addUp, forSave, h1, hw, readCell, readPaste, sundayFor, weekOf, type Row } from "@/dunkin/schedule";
 import { NotSetUp, RedoButton, Toast, UndoButton, roleColor } from "./bits";
+import { DraftSheet, Hero, Stands, draftWords, type Drafting, type LastWeek } from "./DraftView";
+import { buildGrid, cover, draftWeek, learn, onGrid, tidyRules, type Ask, type Mode, type Rules } from "./draft";
+import { READ_ON, breakLines, lawWarnings, schoolOutGuess, withLaw } from "./law";
 import { DayView } from "./DayView";
 import { demandDay, findPerson, laborOf, leastOf, onForecast, people as peopleOf, plannedWorked, rolesOf, shiftsIn, usualShifts, warnLines, warnings, type Labor } from "./model";
 import { RosterDrawer } from "./Roster";
 import { AddPeople, PersonSheet, ShiftSheet } from "./Sheets";
 import { HOW, PrintOut, PrintView, SheetView } from "./SheetView";
-import { actuals, demands, draftSet, have, pullActual, pullDemand, pullRoster, pullWeek, rosters, saveRoster, useWeek, weeks, wk, type Saved } from "./state";
+import { actuals, demands, draftSet, have, lists, pullActual, pullDemand, pullRoster, pullRules, pullWeek, rosters, ruled, saveRoster, saveRules, useWeek, weeks, wk, type Saved } from "./state";
 import { WeekView } from "./WeekView";
 import type { CellRead, Ctx, Part, Sel } from "./ctx";
 
@@ -54,13 +58,14 @@ function LaborBar({ c, L, boxRef }: { c: Ctx; L: Labor; boxRef: React.Ref<HTMLDi
 
 // ---- what is worth a second look
 function Worth({ c }: { c: Ctx }) {
-  const lines = warnLines(c.warns), [all, setAll] = React.useState(false), list = all ? lines : lines.slice(0, 8), unread = c.W.unread;
-  if (!c.rows.length) return null;
-  return <Card title="Worth a look" data-worth sub={lines.length || unread ? "Said and marked on the shifts. Nothing here stops a save" : undefined} info={["Over 40 hours: a person's scheduled hours this week pass 40. Close to 40 starts at 36.", "Short rest: under 10 hours between the end of one day's last shift and the start of the next day's first.", "Long shift: one shift over 10 hours.", "Outside usual hours: a shift that isn't inside the hours the roster has for that person on that day.", "Over maximum: the week passes the most hours the roster has for that person.", "Twice at once: the same person has two shifts that overlap.", "Lines with the same name count as one person. Hours run from start to end; breaks are not taken out.", "None of these stop a save. They are there so nothing slips by."]}>
+  const lines = warnLines(c.warns), [all, setAll] = React.useState(false), list = all ? lines : lines.slice(0, 8), unread = c.W.unread, breaks = React.useMemo(() => breakLines(c.rows, c.roster?.people || [], c.state), [c.rows, c.roster, c.state]);
+  if (!c.W.shifts && !unread) return null;
+  return <Card title="Worth a look" data-worth sub={lines.length || unread ? "Said and marked on the shifts. Nothing here stops a save" : undefined} info={["Over 40 hours: a person's scheduled hours this week pass 40. Close to 40 starts at 36.", "Short rest: under 10 hours between the end of one day's last shift and the start of the next day's first.", "Long shift: one shift over 10 hours.", "Outside usual hours: a shift that isn't inside the hours the roster has for that person on that day.", "Over maximum: the week passes the most hours the roster has for that person.", "Twice at once: the same person has two shifts that overlap.", ["State rules", "Days in a row, minors and meal breaks, as read on the official pages on " + READ_ON + ". Each line has its page. They are checks to help you, not legal advice, and they don't cover every rule or exception."], "Lines with the same name count as one person. Hours run from start to end; breaks are not taken out.", "None of these stop a save. They are there so nothing slips by."]}>
     {unread ? <button type="button" onClick={() => c.toSheet()} className="mb-2 flex w-full items-center gap-3 rounded-md px-1 py-2 text-left text-[15px] hover:bg-accent"><span className="min-w-0 flex-1 text-fu-body"><b className="font-medium text-foreground">{unread === 1 ? "1 box wasn't read." : unread + " boxes weren't read."}</b> {unread === 1 ? "It is" : "They are"} kept as typed and left out of the hours. Fix {unread === 1 ? "it" : "them"} in the Sheet view.</span><Icon name="chevron-right" size={16} className="shrink-0 text-fu-faint" /></button> : null}
-    {lines.length ? <ul className="flex flex-col">{list.map((x, j) => <li key={j} className="border-b border-border last:border-b-0"><button type="button" onClick={() => (x.d != null && x.k != null ? c.edit({ i: x.i, d: x.d, k: x.k }) : c.person(x.i))} className="flex min-h-11 w-full items-center gap-3 rounded-md px-1 py-2 text-left hover:bg-accent"><span className="w-[118px] shrink-0 text-[14px] font-medium text-foreground max-sm:hidden">{x.tag}</span><span className="min-w-0 flex-1 text-[15px] leading-snug text-fu-body"><b className="font-medium text-foreground sm:hidden">{x.tag}. </b>{x.text}</span><Icon name="chevron-right" size={16} className="shrink-0 text-fu-faint" /></button></li>)}</ul>
-      : unread ? null : <p className="py-2 text-[15px] text-muted-foreground">Nothing to flag: nobody over or close to 40 hours, no short rests, no long shifts, nobody on twice at once.</p>}
+    {lines.length ? <ul className="flex flex-col">{list.map((x, j) => <li key={j} className="border-b border-border last:border-b-0"><button type="button" onClick={() => (x.d != null && x.k != null ? c.edit({ i: x.i, d: x.d, k: x.k }) : c.person(x.i))} className="flex min-h-11 w-full items-center gap-3 rounded-md px-1 py-2 text-left hover:bg-accent"><span className="w-[118px] shrink-0 text-[14px] font-medium text-foreground max-sm:hidden">{x.tag}</span><span className="min-w-0 flex-1 text-[15px] leading-snug text-fu-body"><b className="font-medium text-foreground sm:hidden">{x.tag}. </b>{x.text}</span><Icon name="chevron-right" size={16} className="shrink-0 text-fu-faint" /></button>{x.src ? <a data-src href={x.src.url} target="_blank" rel="noreferrer" className="-mt-1 mb-1 inline-flex min-h-8 items-center px-1 text-[14px] text-muted-foreground underline underline-offset-4 hover:text-foreground sm:ml-[130px]">{x.src.label}</a> : null}</li>)}</ul>
+      : unread ? null : <p className="py-2 text-[15px] text-muted-foreground">Nothing to flag: nobody over or close to 40 hours, no short rests, no long shifts, nobody on twice at once, nobody without a day off.</p>}
     {lines.length > 8 ? <button type="button" onClick={() => setAll(!all)} className="mt-1 h-10 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : "Show all " + lines.length}</button> : null}
+    {breaks.length ? <div data-breaks className="mt-2 flex flex-col gap-1.5 rounded-xl bg-fu-track px-4 py-3 text-[15px] leading-snug text-fu-body">{breaks.map((b) => <p key={b.t}>{b.t} <a href={b.src.url} target="_blank" rel="noreferrer" className="whitespace-nowrap text-muted-foreground underline underline-offset-4 hover:text-foreground">{b.src.label}</a></p>)}<p className="text-[14px] text-muted-foreground">Not legal advice.</p></div> : null}
   </Card>;
 }
 
@@ -109,25 +114,13 @@ function PasteIn({ text, close, week, has, use }: { text: string | null; close: 
   </Drawer>;
 }
 
-// ---- nobody on the week yet: the three ways in
-function Start({ c, last, usual, paste, copyLast, startUsual }: { c: Ctx; last: Row[] | null; usual: Row[]; paste: () => void; copyLast: () => void; startUsual: () => void }) {
-  const way = (icon: "copy" | "calendar" | "user", t: string, s: string, b: React.ReactNode) => <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border p-4"><span className="flex size-10 items-center justify-center rounded-md bg-secondary text-fu-body"><Icon name={icon} size={20} /></span><div className="flex-1"><h3 className="text-[15px] font-medium text-foreground">{t}</h3><p className="mt-0.5 text-[14px] leading-snug text-muted-foreground">{s}</p></div><div className="flex flex-wrap gap-2">{b}</div></div>;
-  return <Card data-start title={"Start the week of " + md(c.week)} sub="Nobody is on this week yet. Three ways to begin">
-    <div className="grid gap-3 lg:grid-cols-3">
-      {way("copy", "Paste your sheet", "Copy the rows from Excel or Google Sheets.", <Button size="sm" variant="outline" onClick={paste}>Paste a sheet</Button>)}
-      {way("calendar", "Start from last week", last ? "Last week (" + span(addDays(c.week, -7)) + ") has " + people(last.length) + ". Copy it, then change it." : "Nothing is saved for last week yet." + (usual.length ? " Your usual week is." : ""), <><Button size="sm" variant="outline" disabled={!last} onClick={copyLast}>Copy last week</Button>{usual.length ? <Button size="sm" variant="outline" onClick={startUsual}>Start from the usual week</Button> : null}</>)}
-      {way("user", "Add people", c.roster && c.roster.people.length ? "Pick from the " + people(c.roster.people.length) + " in the roster, or type a name." : "Type each name, then tap a day.", <Button size="sm" variant="outline" onClick={c.addPeople}>Add people</Button>)}
-    </div>
-    <p className="pt-4 text-[14px] leading-snug text-muted-foreground">Nothing is saved until you tap Save.</p>
-  </Card>;
-}
-
 export function Planner({ store, week, got, before: before0 }: { store: Store; week: string; got: Saved | null; before: Row[] | null }) {
   useS(); const code = store.code, ds = React.useMemo(() => weekOf(week), [week]), now = today(), before = before0 || [], w = useWeek(code, week, got);
   const [view, setView0] = React.useState(() => { try { const v = localStorage.getItem("ft-sched-view") || ""; return VIEWS.includes(v) && v !== "Print" ? v : "Week"; } catch { return "Week"; } }), setView = (v: string) => { setView0(v); try { localStorage.setItem("ft-sched-view", v); } catch { /* only this visit */ } };
   const [day, setDay] = React.useState(() => Math.max(0, ds.indexOf(now))), [sel, setSel] = React.useState<Sel | null>(null), [personAt, setPersonAt] = React.useState<number | null>(null), [adding, setAdding] = React.useState(false), [rosterOpen, setRosterOpen] = React.useState(false);
   const [paste, setPaste] = React.useState<string | null>(null), [ask, setAsk] = React.useState<"" | "clear" | "copy" | "usual">(""), [sheetAt, setSheetAt] = React.useState<[number, number] | null>(null), [preview, setPreview] = React.useState<Row[] | null>(null);
-  React.useEffect(() => { pullDemand(code, week); pullActual(code, week); pullRoster(code); });
+  const listed = lists.get(code), older = React.useMemo(() => (have(listed) ? listed.map((x) => x.week).filter((x) => x < addDays(week, -7)).slice(0, 4) : []), [listed, week]);
+  React.useEffect(() => { pullDemand(code, week); pullActual(code, week); pullActual(code, addDays(week, -7)); pullActual(code, addDays(week, -14)); pullRoster(code); pullRules(code); older.forEach((x) => pullWeek(code, x)); });
   const dG = demands.get(wk(code, week)), aG = actuals.get(wk(code, week)), rG = rosters.get(code), demand = have(dG) ? dG : null, roster = have(rG) ? rG : null;
 
   // the manager's own number: the roster's, or the one just typed, or the store's usual until he sets one
@@ -141,14 +134,32 @@ export function Planner({ store, week, got, before: before0 }: { store: Store; w
 
   const rows = w.rows, live = preview || rows, W = React.useMemo(() => addUp(live, before), [live, before]), ppl = roster ? roster.people : [], roles = React.useMemo(() => rolesOf(roster), [roster]);
   const cells = React.useMemo<CellRead[][]>(() => rows.map((r) => r.c.map((t) => { const k = readCell(t).kind; return { kind: k, shifts: k === "work" ? shiftsIn(t) : [], text: t }; })), [rows]);
-  const warns = React.useMemo(() => warnings(live, W, ppl, before), [live, W, ppl, before]), whoAll = React.useMemo(() => peopleOf(live, W), [live, W]), L = React.useMemo(() => laborOf(W, warns, demand, ds), [W, warns, demand, ds]);
+  // the rules of a draft: the store's own where it has set them, else what its sheets show, else the plain ones
+  const older0 = older.map((x) => weeks.get(wk(code, x))), sheets = React.useMemo(() => [before, ...older0.flatMap((x) => (have(x) ? [x.rows] : [])), roster?.settings.usual_week || []].filter((x) => x.length), [before, roster, ...Array.from({ length: 4 }, (_, i) => older0[i])]);
+  const rG2 = ruled.get(code), [rulesLocal, setRulesLocal] = React.useState<Partial<Rules>>({}), [rulesNote, setRulesNote] = React.useState(""), rulesTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), savedRules = have(rG2) ? rG2 : null;
+  const rules = React.useMemo(() => { const L = learn(sheets).lengths; return tidyRules({ ...(savedRules || {}), ...rulesLocal }, L ? { short: L.short, long: Math.max(L.long, L.short) } : {}); }, [sheets, savedRules, rulesLocal]);
+  const setRules = (r: Partial<Rules>) => { const next = { ...rulesLocal, ...r }; setRulesLocal(next); setRulesNote("Saving"); if (rulesTimer.current) clearTimeout(rulesTimer.current); rulesTimer.current = setTimeout(async () => { const why = await saveRules(code, { ...(savedRules || {}), ...next }); setRulesNote(why || "Saved for this store"); }, 700); };
+  React.useEffect(() => () => { if (rulesTimer.current) clearTimeout(rulesTimer.current); }, []);
+  const okey = "ft-sched-school:" + week, [schoolOut, setSchool0] = React.useState(() => { try { const v = localStorage.getItem(okey); return v ? v === "1" : schoolOutGuess(week); } catch { return schoolOutGuess(week); } }), setSchoolOut = (v: boolean) => { setSchool0(v); try { localStorage.setItem(okey, v ? "1" : "0"); } catch { /* only this visit */ } };
+  const warns = React.useMemo(() => withLaw(warnings(live, W, ppl, before, rules.rest * 60), lawWarnings(live, W, ppl, before, store.state, ds, schoolOut)), [live, W, ppl, before, rules.rest, store.state, ds, schoolOut]), whoAll = React.useMemo(() => peopleOf(live, W), [live, W]), L = React.useMemo(() => laborOf(W, warns, demand, ds), [W, warns, demand, ds]);
   const usualWeek = roster?.settings.usual_week || [], last = before.length ? before : null;
   const c: Ctx = {
     store, code, week, ds, today: now, rows, cells, W, warns, who: whoAll, labor: L, before, roster, rosterPart: part(rG), roles, demand, demandPart: part(dG), per, perOwn: own != null, setPer, perNote, least, setLeast,
     act: w.act, preview: setPreview, edit: (s) => { setPersonAt(null); setSel(s); }, person: setPersonAt, toDay: (d) => { setDay(d); setView("Day"); document.getElementById("main")?.scrollTo({ top: 0 }); }, toSheet: (i, d) => { setSel(null); setSheetAt(i != null ? [i, d ?? -1] : null); setView("Sheet"); }, addPeople: () => setAdding(true), openRoster: () => setRosterOpen(true),
     name: (i) => (rows[i] && rows[i].n.trim()) || "Line " + (i + 1), member: (i) => (rows[i] ? findPerson(ppl, rows[i].n) : null), color: (i) => roleColor(rows[i] ? findPerson(ppl, rows[i].n)?.role : "", roles),
+    state: store.state, schoolOut,
     usual: (i, d) => (rows[i] ? usualShifts(rows[i].n, d, [rows, before, usualWeek]) : []),
   };
+
+  // ---- the draft. Days that are over stay as they are, and so does today once somebody is on it
+  const idx = ds.indexOf(now), from = now > ds[6] ? 7 : idx < 0 ? 0 : rows.some((r) => shiftsIn(r.c[idx]).length) ? idx + 1 : idx, [drafting, setDrafting] = React.useState(false), [options, setOptions] = React.useState(false), [said, setSaid] = React.useState<{ rows: Row[]; t: string } | null>(null);
+  const ask1 = React.useMemo<Ask>(() => ({ rows, before, sheets, roster: ppl, D: demand, ds, per, least, rules, state: store.state, schoolOut, from }), [rows, before, sheets, ppl, demand, ds, per, least, rules, store.state, schoolOut, from]);
+  const grid = React.useMemo(() => buildGrid(demand, ds, per, least, rules), [demand, ds, per, least, rules]), cov = React.useMemo(() => cover(live, before, grid), [live, before, grid]);
+  const solo = React.useMemo(() => { const { on } = onGrid(live, before); let k = 0; for (let q = 0; q < 7 * 96; q++) if (grid.open[q] && on[q] === 1) k++; return k / 4; }, [live, before, grid]);
+  const run = (m: Mode) => { setDrafting(true); setSel(null); setPersonAt(null); setTimeout(() => { const r = draftWeek({ ...ask1, mode: m }), t = draftWords(r, m); w.act(r.added || m === "week" ? r.rows : null, t); setSaid(r.added ? { rows: r.rows, t } : null); setDrafting(false); setTimeout(() => { const el = document.querySelector("[data-stands]") as HTMLElement | null, main = document.getElementById("main"), bar1 = bar.current?.offsetHeight || 0; if (!el || !main) return; if (innerWidth < 640) main.scrollTo({ top: main.scrollTop + el.getBoundingClientRect().top - main.getBoundingClientRect().top - bar1 - 8 }); else main.scrollTo({ top: 0 }); }, 30); }, 40); };
+  const pG = actuals.get(wk(code, addDays(week, -7))), pG2 = actuals.get(wk(code, addDays(week, -14))), lastWeek = React.useMemo<LastWeek>(() => { const h = before.length ? addUp(before).hours : 0; if (h) return { hours: h, what: "scheduled" }; // a week not finished yet says nothing about a whole one, so then it is the last finished one, by its date
+    for (const [g, w1] of [[pG, undefined], [pG2, addDays(week, -14)]] as const) if (have(g) && g.days.length === 7 && g.days.every((d) => d.clocked_hours != null)) return { hours: g.days.reduce((a, d) => a + d.clocked_hours!, 0), what: "clocked", ...(w1 ? { week: w1 } : {}) }; return null; }, [before, pG, pG2, week]);
+  const D: Drafting = { ask: ask1, grid, cover: cov, rules, setRules, rulesNote, run, busy: drafting, last: lastWeek, lastRows: !!last, schoolOut, setSchoolOut, over: from > 6, solo }, empty = !W.shifts && !W.unread;
 
   // Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) anywhere on the page, except inside a box being typed in, which has its own
   React.useEffect(() => { const f = (e: KeyboardEvent) => { if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const k = e.key.toLowerCase(), el = e.target as HTMLElement | null; if (k !== "z" && k !== "y") return; if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return; e.preventDefault(); if (k === "y" || e.shiftKey) w.redo(); else w.undo(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [w.undo, w.redo]);
@@ -161,17 +172,21 @@ export function Planner({ store, week, got, before: before0 }: { store: Store; w
   const any = rows.length > 0, copyLast = () => { if (!last) return; if (rows.some((r) => r.n.trim() || r.c.some((x) => x.trim()))) setAsk("copy"); else w.act(last.map((r) => ({ n: r.n, c: r.c.slice() })), "Copied last week"); };
   const startUsual = () => { if (!usualWeek.length) return; if (rows.some((r) => r.n.trim() || r.c.some((x) => x.trim()))) setAsk("usual"); else w.act(usualWeek.map((r) => ({ n: r.n, c: r.c.slice() })), "Started from the usual week"); };
   const [usualSaid, setUsualSaid] = React.useState(""), saveUsual = async () => { if (!roster) return; setUsualSaid("Saving the usual week"); const why = await saveRoster(code, roster.people, { ...roster.settings, usual_week: forSave(rows) }); setUsualSaid(why || "Saved this week as the usual week."); setTimeout(() => setUsualSaid(""), 6000); };
+  const bottom = (empty && !D.over && view === "Week") || w.dirty;
   const status = !w.canSave ? "" : w.busy ? "Saving" : w.dirty ? "Changes not saved" : w.isSaved ? "Saved" + (stamp(w.at) ? " " + stamp(w.at) : "") : "Nothing saved for this week yet";
   const hols = ds.map((d, j) => { const x = demandDay(demand, d); return x && x.holiday ? DAYS[j] + " " + md(d) + " is " + x.holiday : ""; }).filter(Boolean);
 
   return <div ref={root} className="flex flex-col gap-4" data-planner>
-    <div className="no-print flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+    <div className={cn("no-print flex flex-wrap items-center justify-between gap-x-4 gap-y-3", empty && !any && !w.canUndo && view !== "Sheet" && "hidden")}>
       <div className="flex items-center gap-1"><Seg o={VIEWS} v={view} on={setView} /><Info t="How the schedule works" b={["Week shows everybody across the seven days. Day shows one day hour by hour, with the store's expected transactions under it. Sheet is the same week as text, the way you type it. Print is one landscape page.", "All four are the same week. A change in one shows in the others.", ...HOW.slice(0, 5), "Every change can be undone, one step at a time, until you leave the page. Nothing is saved until you tap Save.", "This page doesn't schedule anybody and nothing on it is judged: there are no targets."]} /></div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span role="status" className="text-[14px] text-muted-foreground max-sm:order-last max-sm:w-full">{usualSaid || status}</span>
         <UndoButton on={w.undo} off={!w.canUndo} /><RedoButton on={w.redo} off={!w.canRedo} />
-        <Button variant="outline" size="sm" className="h-10" onClick={() => setRosterOpen(true)} data-roster><Icon name="user" className="max-sm:hidden" />Roster</Button>
+        <Button variant="outline" size="sm" className="h-10" onClick={() => setRosterOpen(true)} data-roster><Icon name="user" className="max-sm:hidden" />People</Button>
         <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="h-10" data-more>More<Icon name="chevron-down" /></Button></DropdownMenuTrigger><DropdownMenuContent className="min-w-[240px]">
+          <DropdownMenuItem onSelect={() => setTimeout(() => setOptions(true), 0)}><Icon name="sliders" />Draft settings</DropdownMenuItem>
+          <DropdownMenuItem disabled={!any} onSelect={() => setView("Print")}><Icon name="download" />Print or save a picture</DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem disabled={!last} onSelect={copyLast}><Icon name="calendar" />Copy last week</DropdownMenuItem>
           <DropdownMenuItem disabled={!usualWeek.length} onSelect={startUsual}><Icon name="calendar-check" />Start from the usual week</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setTimeout(() => setPaste(""), 0)}><Icon name="copy" />Paste a sheet</DropdownMenuItem>
@@ -181,22 +196,25 @@ export function Planner({ store, week, got, before: before0 }: { store: Store; w
           <DropdownMenuItem disabled={!any} onSelect={() => setTimeout(() => setAsk("clear"), 0)}><Icon name="trash" />Clear the week</DropdownMenuItem>
           {w.dirty && w.canSave ? <DropdownMenuItem onSelect={() => w.act(w.base, "Went back to the saved week")}><Icon name="arrow-left" />Discard changes</DropdownMenuItem> : null}
         </DropdownMenuContent></DropdownMenu>
-        <Button size="sm" className="h-10 px-5" disabled={!w.canSave || w.busy || !w.dirty} onClick={() => w.save()} data-save>Save</Button>
+        <Button size="sm" className="h-10 px-5 max-sm:hidden" disabled={!w.canSave || w.busy || !w.dirty} onClick={() => w.save()} data-save>Save</Button>
       </div>
     </div>
-    <p data-who-saves className="no-print -mt-2 text-[13px] leading-snug text-muted-foreground sm:text-right">Anyone with access can save a store's week.</p>
-    <LaborBar c={c} L={L} boxRef={bar} />
+    <p data-who-saves hidden={empty && !any} className="no-print -mt-2 text-[13px] max-sm:hidden leading-snug text-muted-foreground sm:text-right">Anyone with access can save a store's week.</p>
+    <div className={empty && !any ? "hidden" : "contents"}><LaborBar c={c} L={L} boxRef={bar} /></div>
     {!w.canSave ? <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-3 text-[15px] text-fu-body">The saved week couldn't be loaded, so saving is off for now. What you build is kept on this device.<Button variant="outline" size="sm" onClick={() => { weeks.drop(wk(code, week)); pullWeek(code, week); }}>Try again</Button></p> : null}
     {w.err ? <p role="alert" className="rounded-xl border border-border bg-card px-4 py-3 text-[15px] font-medium text-foreground">{w.err}</p> : null}
     {w.clash ? <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-3 text-[15px] text-fu-body"><span className="font-medium text-foreground">This week was saved from somewhere else{stamp(w.clash.at) ? ", " + stamp(w.clash.at) : ""}. Yours isn't saved yet.</span><Button variant="outline" size="sm" onClick={w.loadClash}>Load that one</Button><Button variant="outline" size="sm" onClick={() => w.save(true)}>Save mine over it</Button></div> : null}
     {hols.length && view !== "Print" ? <Note>{hols.join(", ")}. {demand && ds.some((d) => { const x = demandDay(demand, d); return x && x.holiday && x.basis === "forecast"; }) ? "The forecast counts it, from what it did last year." : demand && ds.some((d) => { const x = demandDay(demand, d); return x && x.holiday && x.basis !== "same_holiday" && x.n_days > 0; }) ? "Its usual is built from ordinary weekdays. Holidays usually run differently." : "A usual weekday may not fit."}</Note> : null}
-    {view === "Print" ? <PrintView c={c} /> : view === "Sheet" ? <SheetView c={c} at={sheetAt} paste={(t) => setPaste(t)} /> : !any ? <Start c={c} last={last} usual={usualWeek} paste={() => setPaste("")} copyLast={copyLast} startUsual={startUsual} /> : view === "Day" ? <DayView c={c} d={day} setD={setDay} /> : <WeekView c={c} />}
-    {view !== "Print" ? <><Worth c={c} /><Planned c={c} got={aG} />
+    {view === "Week" && any ? empty ? <Hero c={c} D={D} options={() => setOptions(true)} paste={() => setPaste("")} startUsual={usualWeek.length ? startUsual : undefined} /> : <Stands c={c} D={D} drafted={said && said.rows === rows ? said.t : ""} options={() => setOptions(true)} /> : null}
+    {view === "Print" ? <PrintView c={c} /> : view === "Sheet" ? <SheetView c={c} at={sheetAt} paste={(t) => setPaste(t)} /> : empty && !any && view !== "Day" ? <Hero c={c} D={D} options={() => setOptions(true)} paste={() => setPaste("")} startUsual={usualWeek.length ? startUsual : undefined} /> : view === "Day" ? <DayView c={c} d={day} setD={setDay} /> : <WeekView c={c} />}
+    {view !== "Print" && any ? <><Worth c={c} /><Planned c={c} got={aG} />
       <Note about="names and targets" more={["Names stay in your own database and in this browser. They are never sent anywhere else.", "This page doesn't schedule anybody and nothing on it is judged: there are no targets."]}>Names stay in your own database</Note></> : null}
-    <ShiftSheet c={c} sel={sel} setSel={setSel} /><PersonSheet c={c} at={personAt} close={() => setPersonAt(null)} /><AddPeople c={c} open={adding} close={() => setAdding(false)} /><RosterDrawer c={c} open={rosterOpen} close={() => setRosterOpen(false)} />
+    <DraftSheet c={c} D={D} open={options} close={() => setOptions(false)} /><ShiftSheet c={c} sel={sel} setSel={setSel} /><PersonSheet c={c} at={personAt} close={() => setPersonAt(null)} /><AddPeople c={c} open={adding} close={() => setAdding(false)} /><RosterDrawer c={c} open={rosterOpen} close={() => setRosterOpen(false)} />
     <PasteIn text={paste} close={() => setPaste(null)} week={week} has={any} use={(r, mode, to) => { setPaste(null); if (to && to !== week) { draftSet(code, to, r); go("schedule", code + "_" + to); } else w.act(mode === "add" ? rows.concat(r) : r, mode === "add" ? "Added " + people(r.length) + " from the pasted sheet" : "Pasted " + people(r.length)); }} />
     <Dialog open={!!ask} onOpenChange={(o) => { if (!o) setAsk(""); }}><DialogContent>{ask === "copy" || ask === "usual" ? <><DialogHeader><DialogTitle>{ask === "copy" ? "Replace this week with last week's?" : "Replace this week with the usual week?"}</DialogTitle><DialogDescription>{ask === "copy" ? "Last week's schedule (" + span(addDays(week, -7)) + ", " + people(last ? last.length : 0) + ")" : "The usual week (" + people(usualWeek.length) + ")"} takes the place of what is here. You can undo it, and nothing is saved until you tap Save.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => setAsk("")}>Cancel</Button><Button onClick={() => { const src = ask === "copy" ? last : usualWeek, t = ask === "copy" ? "Copied last week" : "Started from the usual week"; setAsk(""); if (src && src.length) w.act(src.map((r) => ({ n: r.n, c: r.c.slice() })), t); }}>Replace</Button></DialogFooter></>
       : <><DialogHeader><DialogTitle>Clear this week?</DialogTitle><DialogDescription>You can undo it. Nothing is saved until you tap Save, and other weeks are never touched.</DialogDescription></DialogHeader><DialogFooter className="flex-col sm:flex-col sm:items-stretch"><Button onClick={() => { setAsk(""); w.act(rows.map((r) => ({ n: r.n, c: r.c.map(() => "") })), "Cleared the shifts"); }}>Clear the shifts, keep the names</Button><Button variant="outline" onClick={() => { setAsk(""); w.act([], "Cleared the week"); }}>Clear everything</Button><Button variant="ghost" onClick={() => setAsk("")}>Cancel</Button></DialogFooter></>}</DialogContent></Dialog>
-    <PrintOut c={c} /><Toast said={w.said} undo={w.undo} redo={w.redo} hush={w.hush} />
+    <PrintOut c={c} /><Toast said={w.said} undo={w.undo} redo={w.redo} hush={w.hush} lift={bottom} />
+    {bottom ? <div data-main-bar className="no-print fixed inset-x-0 bottom-[calc(52px+env(safe-area-inset-bottom)+var(--nb))] z-30 border-t border-border bg-card px-4 py-2 sm:hidden">{empty && !w.dirty ? <Main size="lg" data-draft className="!h-12 w-full !text-[16px]" loading={drafting} disabled={part(dG) === "wait" || part(rG) === "wait"} onClick={() => run("week")}>Draft the week</Main> : <Main size="lg" data-save-phone className="!h-12 w-full !text-[16px]" disabled={!w.canSave || w.busy || !w.dirty} onClick={() => w.save()}>{w.busy ? "Saving" : w.dirty ? "Save the week" : "Saved"}</Main>}</div> : null}
+    {bottom ? <div aria-hidden="true" className="h-16 shrink-0 sm:hidden" /> : null}
   </div>;
 }

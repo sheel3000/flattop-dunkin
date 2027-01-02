@@ -110,8 +110,10 @@ export function tidyRoster(x: any): Roster {
 }
 /** The short list of roles: the five it starts with, the ones he added, and any a person already has */
 export function rolesOf(r: Roster | null): string[] { const out = ROLES.slice(), have = new Set(out.map((x) => x.toLowerCase())); for (const x of (r?.settings.roles || []).concat((r?.people || []).map((p) => p.role))) { const t = (x || "").trim(); if (t && !have.has(t.toLowerCase())) { have.add(t.toLowerCase()); out.push(t); } } return out; }
+/** A job to hand out and not a person: "Opener 1", "Open shift 2" */
+export const JOB = /^(opener|mid|closer|night|open shift) \d+$/i;
 /** Names on the schedule that the roster doesn't have, each once, as typed */
-export function notInRoster(rows: Row[], ppl: RosterPerson[]): string[] { const have = new Set(ppl.map((p) => nameKey(p.name))), seen = new Set<string>(), out: string[] = []; for (const r of rows) { const k = nameKey(r.n); if (k && !have.has(k) && !seen.has(k)) { seen.add(k); out.push(r.n.trim()); } } return out; }
+export function notInRoster(rows: Row[], ppl: RosterPerson[]): string[] { const have = new Set(ppl.map((p) => nameKey(p.name))), seen = new Set<string>(), out: string[] = []; for (const r of rows) { const k = nameKey(r.n); if (k && !JOB.test(k) && !have.has(k) && !seen.has(k)) { seen.add(k); out.push(r.n.trim()); } } return out; }
 /** Roster people with no line on this week's schedule */
 export function notOnWeek(rows: Row[], ppl: RosterPerson[]): RosterPerson[] { const on = new Set(rows.map((r) => nameKey(r.n))); return ppl.filter((p) => nameKey(p.name) && !on.has(nameKey(p.name))); }
 export const findPerson = (ppl: RosterPerson[], name: string) => { const k = nameKey(name); return k ? ppl.find((p) => nameKey(p.name) === k) || null : null; };

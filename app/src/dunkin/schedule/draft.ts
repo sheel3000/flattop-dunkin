@@ -5,7 +5,7 @@
 // else is a price. Names pass through and go nowhere else. No screen in it: app/test/draft.test.ts checks every rule on its own.
 import { DAY3, clock, hoursOf, readCell, type Row, type Shift } from "../schedule.ts";
 import { SCHOOL, isUnder16, noDayOff, youngRule, type YoungRule } from "./law.ts";
-import { LEAST, cellText, dayNeeds, demandDay, hm, nameKey, overnight, shiftsIn, type Demand, type Least, type RosterPerson } from "./model.ts";
+import { JOB, LEAST, cellText, dayNeeds, demandDay, hm, nameKey, overnight, shiftsIn, type Demand, type Least, type RosterPerson } from "./model.ts";
 
 const Q = 15, DQ = 96, NQ = 8 * DQ, WEEKQ = 7 * DQ, DAY = 1440;
 
@@ -15,6 +15,9 @@ export const isFixed = (x: Shift) => !!x.note && FIXED.test(x.note);
 export const setFixed = (x: Shift, on: boolean): Shift => { const rest = (x.note || "").replace(FIXED, " ").replace(/\s+/g, " ").trim(), note = on ? (rest ? rest + " " : "") + "fixed" : rest; return note ? { s: x.s, e: x.e, note } : { s: x.s, e: x.e }; };
 /** The note without the word, for the card and for paper */
 export const plainNote = (note: string | undefined) => (note || "").replace(FIXED, " ").replace(/\s+/g, " ").trim();
+
+/** One shift on the week marked to keep, or let go again */
+export function keepShift(rows: Row[], at: { i: number; d: number; k: number }, on: boolean): Row[] | null { const r = rows[at.i], L = r ? shiftsIn(r.c[at.d]) : []; if (!L[at.k] || readCell(r.c[at.d]).kind !== "work") return null; const c = cellText(L.map((x, k) => (k === at.k ? setFixed(x, on) : x))); return rows.map((q, i) => (i === at.i ? { ...q, c: q.c.map((t, d) => (d === at.d ? c : t)) } : q)); }
 
 // ---- the store's own rules for a draft. Every one can be changed
 export type Rules = { /** hours */ short: number; long: number; /** most days a week */ days: number; /** hours between two days' shifts */ rest: number; /** minutes someone is in before the door opens and after it shuts */ early: number; late: number; over40: boolean };
@@ -60,7 +63,7 @@ export function onGrid(rows: Row[], before: Row[], minor: (name: string) => bool
 
 // ---- who can be put where
 /** Jobs to hand out: "Opener 1", "Mid 2", "Closer 1", "Night 1", "Open shift 1" */
-export const SLOT = /^(opener|mid|closer|night|open shift) \d+$/i;
+export const SLOT = JOB;
 type Put = { p: number; d: number; s: number; e: number; /** was there before and stays */ kept: boolean };
 type Pers = { key: string; name: string; row: number; slot: boolean; cap: number; target: number; days: number; minor: boolean; role: string; start: number | null; /** per day: first and last minute, or nothing for a day off */ win: ([number, number] | null)[]; young: (YoungRule | null)[]; /** last week's shifts, minutes from this Sunday's midnight */ was: { a: number; z: number }[] };
 export type Mode = "week" | "last" | "gaps" | "open";
@@ -107,13 +110,14 @@ function room(p: Pers, mine: Put[], d: number, rules: Rules): { lo: number; hi: 
   for (const x of p.was) { prev = Math.max(prev, x.z); on.add(Math.floor(x.a / DAY)); }
   let run = 1; for (let k = d - 1; on.has(k); k--) run++; for (let k = d + 1; on.has(k); k++) run++; if (run > 6) return "full";
   lo = Math.max(lo, prev + rules.rest * 60 - d * DAY); hi = Math.min(hi, next - rules.rest * 60 - d * DAY);
-  // six in a row with an early start and a late finish can still hold no full day off. Checked exactly, only then
-  if (run === 6 && noDayOff(p.was.concat(mine.map((x) => ({ a: x.d * DAY + x.s, z: x.d * DAY + x.e })), [{ a: d * DAY + Math.max(0, lo), z: d * DAY + Math.min(hi, 2 * DAY - 1) }]))) return "full";
   return hi - lo >= Math.min(rules.short, 3) * 60 ? { lo, hi, left } : "rest";
 }
 
+/** Seven days with no full day off, last week counted. Nights can do it with a date skipped, so the hours themselves are looked at, once a person has six shifts in the two weeks */
+const tooLong = (p: Pers, mine: Put[], d: number, s: number, e: number) => p.was.length + mine.length >= 5 && !!noDayOff(p.was.concat(mine.map((x) => ({ a: x.d * DAY + x.s, z: x.d * DAY + x.e })), [{ a: d * DAY + s, z: d * DAY + e }]));
+
 // ---- the prices, for an hour. Only how they compare matters
-const SHORT1 = 10, SHORT2 = 3, OVER1 = 6, OVER2 = 2, NOBODY = 150, ALONE = 60, SHIFT = 3, FAIR = 0.08;
+const SHORT1 = 10, SHORT2 = 3, OVER1 = 6, OVER2 = 2, NOBODY = 150, ALONE = 60, SHIFT = 3, FAIR = 0.2;
 const tops = 26;
 function prices(g: Grid, from: number): Float32Array { const c = new Float32Array(NQ * tops); for (let q = from * DQ; q < NQ; q++) for (let on = 0; on < tops; on++) { const u = g.need[q] - on, o = -u, f = g.least[q] - on; c[q * tops + on] = ((u > 0 ? SHORT1 * u + SHORT2 * u * u : OVER1 * o + OVER2 * o * o) + (f > 0 ? NOBODY * f : 0)) / 4; } return c; }
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -129,7 +133,7 @@ export function draftWeek(a0: Ask): Drafted {
   rows.forEach((r, i) => { const p = by.get(nameKey(r.n) || "#" + i)!; if (p == null) return; r.c.forEach((t, d) => { const kind = readCell(t).kind; if (kind === "off" || kind === "bad") P[p].win[d] = null; const all = shiftsIn(t), keep = all.filter((x) => mode === "gaps" || mode === "open" || d < from || isFixed(x)); for (const x of keep) L.push({ p, d, s: x.s, e: x.e, kept: true }); if (kind === "work" && keep.length < all.length) r.c[d] = cellText(keep); }); });
   for (const p of P) for (let d = 0; d < from; d++) p.win[d] = null;
   // last week's shifts as the start, each only if it breaks nothing this week
-  if (mode === "last") for (const r of a.before) { const p = by.get(nameKey(r.n)) ?? (nameKey(r.n) && !SLOT.test(r.n.trim()) && !a.roster.length ? by.get(nameKey(r.n)) : undefined); if (p == null) continue; r.c.forEach((t, d) => { if (d < from) return; for (const x of shiftsIn(t)) { const two = L.find((y) => y.p === p && y.d === d && !y.kept), m = daysOf(L, p), v = two ? null : room(P[p], m, d, { ...rules, short: 2, days: 6 }); if (!two && v && typeof v === "object" && x.s >= v.lo && x.e <= v.hi && (x.e - x.s) / 60 <= v.left) L.push({ p, d, s: x.s, e: x.e, kept: false }); } }); }
+  if (mode === "last") for (const r of a.before) { const p = by.get(nameKey(r.n)) ?? (nameKey(r.n) && !SLOT.test(r.n.trim()) && !a.roster.length ? by.get(nameKey(r.n)) : undefined); if (p == null) continue; r.c.forEach((t, d) => { if (d < from) return; for (const x of shiftsIn(t)) { const two = L.find((y) => y.p === p && y.d === d && !y.kept), m = daysOf(L, p), v = two ? null : room(P[p], m, d, { ...rules, short: 2, days: 6 }); if (!two && v && typeof v === "object" && x.s >= v.lo && x.e <= v.hi && (x.e - x.s) / 60 <= v.left && !tooLong(P[p], m, d, x.s, x.e)) L.push({ p, d, s: x.s, e: x.e, kept: false }); } }); }
   const locked = L.length;
 
   const cost = prices(grid, from), on = new Int16Array(NQ), kids = new Int16Array(NQ), { on: on0, young: kid0 } = onGrid([], a.before, (n) => !!a.roster.find((p) => nameKey(p.name) === nameKey(n))?.minor);
@@ -164,7 +168,7 @@ export function draftWeek(a0: Ask): Drafted {
       const was = own(me, h0, n), T = me.minor ? tableKid : table, high = me.minor ? peakKid : peak; for (let k = 0; k < K; k++) pay[k] = was - own(me, h0 + lens[k], n + 1) - SHIFT - Math.abs(lens[k] - usualLen) * 0.15;
       for (let d = from; d < 7; d++) { let may = false; for (let k = 0; k < K; k++) if (high[d][k] + pay[k] > top) { may = true; break; } if (!may) continue; const r = room(me, mine, d, rules); if (typeof r === "string") continue; const S = starts[d], V = T[d];
         for (let j = 0; j < S.length; j++) { const s = S[j]; if (s < r.lo) continue; if (s > r.hi) break;
-          for (let k = 0; k < K; k++) { const h = lens[k], e = s + h * 60; if (h > r.left + 1e-9 || e > r.hi) break; const v = V[j * K + k] + pay[k]; if (v <= top || (h < rules.short && me.young[d]?.maxDay !== 3)) continue; const w = v - fits(me, s, e, d) - (n ? sway(me, s, e, s0, e0) : 0); if (w > top) { top = w; pick = { p, d, s, e, kept: false }; } } } } }
+          for (let k = 0; k < K; k++) { const h = lens[k], e = s + h * 60; if (h > r.left + 1e-9 || e > r.hi) break; const v = V[j * K + k] + pay[k]; if (v <= top || (h < rules.short && me.young[d]?.maxDay !== 3)) continue; const w = v - fits(me, s, e, d) - (n ? sway(me, s, e, s0, e0) : 0); if (w > top && !tooLong(me, mine, d, s, e)) { top = w; pick = { p, d, s, e, kept: false }; } } } } }
     return pick;
   };
   const price = (M: Put[]) => {
@@ -178,7 +182,7 @@ export function draftWeek(a0: Ask): Drafted {
   fillUp(L);
   // take a few out, put them back better. Only shifts this draft put on can move
   const roll = dice(7), movable = mode === "gaps" || mode === "open" || mode === "last" ? locked : L.filter((x) => x.kept).length;
-  let now = L, cNow = price(now), top = now.slice(), cTop = cNow; const rounds = a.rounds ?? 360;
+  let now = L, cNow = price(now), top = now.slice(), cTop = cNow; const rounds = a.rounds ?? 200;
   for (let n = 0; n < rounds && now.length > movable; n++) {
     const free = now.length - movable, one = now[movable + Math.floor(roll() * free)], how = roll(), k = 2 + Math.floor(roll() * 3), out = new Set<Put>([one]);
     const like = now.slice(movable).filter((x) => x !== one && (how < 0.45 ? x.d === one.d : how < 0.7 ? x.p === one.p : how < 0.85 ? Math.abs(x.s - one.s) <= 60 : true)); while (out.size < k && like.length) out.add(like.splice(Math.floor(roll() * like.length), 1)[0]);
@@ -188,7 +192,7 @@ export function draftWeek(a0: Ask): Drafted {
   // the same shifts, better shared out: two people trade a day, or one gives a shift to somebody who is off. The store's cover doesn't move, so this is quick
   const dear = (p: number, mine: Put[]) => { const me = P[p], k = mine.length; let h = 0, s0 = 0, e0 = 0, t = 0; for (const x of mine) { h += (x.e - x.s) / 60; s0 += x.s / k; e0 += x.e / k; if (!x.kept) t += fits(me, x.s, x.e, x.d); } if (k > 1) for (const x of mine) t += sway(me, x.s, x.e, s0, e0); return t + own(me, h, k); };
   const pinned = new Set(top.slice(0, movable)), loose = top.slice(movable), hands = P.map((_, p) => top.filter((x) => x.p === p)), people1 = P.map((_, i) => i).filter((i) => !P[i].slot);
-  const takes = (p: number, mine: Put[], x: Put) => { const v = room(P[p], mine, x.d, rules); return typeof v === "object" && ((x.e - x.s) / 60 >= rules.short || P[p].young[x.d]?.maxDay === 3) && x.s >= v.lo && x.e <= v.hi && (x.e - x.s) / 60 <= v.left + 1e-9; }, TRADES = 9000;
+  const takes = (p: number, mine: Put[], x: Put) => { const v = room(P[p], mine, x.d, rules); return typeof v === "object" && ((x.e - x.s) / 60 >= rules.short || P[p].young[x.d]?.maxDay === 3) && x.s >= v.lo && x.e <= v.hi && (x.e - x.s) / 60 <= v.left + 1e-9 && !tooLong(P[p], mine, x.d, x.s, x.e); }, TRADES = 9000;
   if (people1.length > 1 && loose.length) for (let n = 0; n < TRADES; n++) { const x = loose[Math.floor(roll() * loose.length)], q = people1[Math.floor(roll() * people1.length)], p = x.p; if (q === p || P[p].minor !== P[q].minor || P[p].slot) continue; const y = hands[q].find((z) => z.d === x.d); if (y && pinned.has(y)) continue;
     const A = hands[p].filter((z) => z !== x), B = hands[q].filter((z) => z !== y); if (!takes(q, B, x) || (y && !takes(p, A, y))) continue; const x2 = { ...x, p: q }, y2 = y ? { ...y, p } : null, A2 = y2 ? A.concat([y2]) : A, B2 = B.concat([x2]);
     const gain = dear(p, hands[p]) + dear(q, hands[q]) - dear(p, A2) - dear(q, B2); if (gain < -1.5 * Math.max(0, 0.7 - n / TRADES) * roll()) continue; hands[p] = A2; hands[q] = B2; loose[loose.indexOf(x)] = x2; if (y && y2) loose[loose.indexOf(y)] = y2; }
@@ -236,6 +240,6 @@ export const gapWhen = (g: Gap) => DAY3[g.d] + " " + clock(g.s, true) + " to " +
 export function gapWords(g: Gap, w: ReturnType<typeof whyGap> | null): string {
   const head = gapWhen(g) + ": " + (g.none ? "nobody on" : g.by + " short"); if (!w || !w.of) return head + ".";
   const say = (k: number, one: string, many: string) => (k ? k + " " + (k === 1 ? one : many) : ""), L = [say(w.off, "can't work then", "can't work then"), say(w.day, "already works that day", "already work that day"), say(w.full, "is at the most hours or days", "are at the most hours or days"), say(w.rest, "would be short on rest", "would be short on rest")].filter(Boolean);
-  if (w.can) return head + ". " + w.can + (w.can === 1 ? " person" : " people") + " could, but a whole shift there would put too many on around it.";
+  if (w.can) return head + ". " + w.can + (w.can === 1 ? " person" : " people") + (g.e - g.s >= 180 ? " could take it." : " could, but a whole shift there would put too many on around it.");
   return head + ". Of " + w.of + (w.of === 1 ? " person, " : " people, ") + (L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0] || "nobody is free") + ".";
 }

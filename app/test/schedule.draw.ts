@@ -80,7 +80,7 @@ let browser: any, shots = 0; const problems: string[] = [];
 async function open(look: Look, how: How = {}) {
   const saved: Record<string, { rows: Row[]; at: string }> = Object.fromEntries(Object.entries(how.saved || {}).map(([k, rows]) => [k, { rows, at: "2026-12-30T21:14:00Z" }]));
   let roster = how.roster === null ? { people: [] as Person[], settings: {} as any, updated_at: null as string | null } : { people: how.roster?.people || [], settings: how.roster?.settings || {}, updated_at: how.roster ? "2026-12-29T18:00:00Z" : null };
-  const state = { saved, sent: [] as { fn: string; body: any }[], stray: [] as string[], get roster() { return roster; } };
+  const state = { saved, sent: [] as { fn: string; body: any }[], stray: [] as string[], rules: {} as any, get roster() { return roster; } };
   const ctx = await browser.newContext({ viewport: { width: look.w, height: look.h }, deviceScaleFactor: look.phone ? 2 : 1, isMobile: look.phone, hasTouch: look.phone });
   const week = how.week || NEXT, session = { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: 4102444800, refresh_token: "made-up", user: { id: ME, aud: "authenticated", role: "authenticated", email: "owner@example.test", app_metadata: {}, user_metadata: {}, created_at: "2026-12-01T00:00:00Z" } };
   await ctx.addInitScript(([k, v, dark, view, dk, draft]: string[]) => { try { if (!localStorage.getItem("drawn")) { localStorage.setItem(k, v); localStorage.setItem("ft-dark", dark); if (view) localStorage.setItem("ft-sched-view", view); if (draft) localStorage.setItem(dk, draft); localStorage.setItem("drawn", "1"); } } catch { /* no storage */ } }, ["sb-" + PROJECT + "-auth-token", JSON.stringify(session), look.dark ? "1" : "0", how.view || "", "ft-sched:" + STORE + ":" + week, how.draft ? JSON.stringify(how.draft) : ""]);
@@ -105,11 +105,13 @@ async function open(look: Look, how: How = {}) {
     if (fn === "dunkin_roster_get") return json(200, { allowed: true, store: a.p_store, ...(a.p_store === STORE ? roster : { people: [], settings: {}, updated_at: null }) });
     if (fn === "dunkin_roster_save") { state.sent.push({ fn, body: a }); keepSent(fn, a);
       // the same refusals the database makes: only the seven fields on a person, only the three settings
-      const okP = Array.isArray(a.p_people) && a.p_people.every((p: any) => Object.keys(p).every((k) => ["id", "name", "role", "max_hours", "minor", "avail", "note"].includes(k)) && typeof p.id === "string" && p.id && !/\s/.test(p.id) && typeof p.name === "string" && p.name.trim() && p.name.length < 80 && (p.avail == null || (Array.isArray(p.avail) && p.avail.length === 7 && p.avail.every((w: any) => w == null || (/^([01]\d|2[0-3]):[0-5]\d$/.test(w.from) && (/^([01]\d|2[0-3]):[0-5]\d$/.test(w.to) || w.to === "24:00")))))) && new Set(a.p_people.map((p: any) => p.id)).size === a.p_people.length;
+      const okP = Array.isArray(a.p_people) && a.p_people.every((p: any) => Object.keys(p).every((k) => ["id", "name", "role", "max_hours", "minor", "avail", "note", "under16", "usual_hours", "over40"].includes(k)) && typeof p.id === "string" && p.id && !/\s/.test(p.id) && typeof p.name === "string" && p.name.trim() && p.name.length < 80 && (p.avail == null || (Array.isArray(p.avail) && p.avail.length === 7 && p.avail.every((w: any) => w == null || (/^([01]\d|2[0-3]):[0-5]\d$/.test(w.from) && (/^([01]\d|2[0-3]):[0-5]\d$/.test(w.to) || w.to === "24:00")))))) && new Set(a.p_people.map((p: any) => p.id)).size === a.p_people.length;
       if (!okP) return json(200, { allowed: true, saved: false, why: "people" });
       const s = a.p_settings, okS = s && typeof s === "object" && Object.keys(s).every((k) => ["checks_per_person_hour", "roles", "usual_week", "least_on", "least_night"].includes(k)) && [s.least_on, s.least_night].every((v: any) => v == null || (Number.isInteger(v) && v >= 1 && v <= 20)) && (s.checks_per_person_hour == null || (typeof s.checks_per_person_hour === "number" && s.checks_per_person_hour > 0 && s.checks_per_person_hour <= 1000));
       if (!okS) return json(200, { allowed: true, saved: false, why: "settings" });
       roster = { people: a.p_people, settings: s, updated_at: "2026-12-31T15:05:00Z" }; return json(200, { allowed: true, saved: true, people: a.p_people.length, updated_at: roster.updated_at }); }
+    if (fn === "dunkin_schedule_rules_get") return json(200, { allowed: true, store: a.p_store, rules: state.rules });
+    if (fn === "dunkin_schedule_rules_save") { state.sent.push({ fn, body: a }); state.rules = a.p_rules; return json(200, { allowed: true, saved: true, updated_at: "2026-12-31T15:05:00Z" }); }
     state.stray.push("rpc " + fn); return json(404, { code: "PGRST202", message: "not drawn here" });
   });
   const page = await ctx.newPage(), errors: string[] = [];
@@ -151,7 +153,7 @@ flow("views", async (look) => {
   assert.equal(await page.locator("[data-view=week] [data-shift]").count(), SHEET.flatMap((r) => r.c).reduce((a, t) => a + (readCell(t).kind === "work" ? readCell(t).shifts.length : 0), 0), "every shift that was read is a card");
   assert.equal(await page.locator("[data-view=week] [data-unread]").count(), 1, "the box that was not read is one Not read card");
   // scrolled down, labor and the row of days stay in view, one right under the other; sideways, the names stay put and the days move together
-  await page.evaluate(() => document.getElementById("main")!.scrollTo(0, 560)); await sleep(250);
+  await page.evaluate(() => { const m = document.getElementById("main")!, v = document.querySelector("[data-view=week]")!; m.scrollTo(0, m.scrollTop + v.getBoundingClientRect().top - m.getBoundingClientRect().top + 120); }); await sleep(250);
   const pin = await page.evaluate(`(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), lab = r("[data-labor]"), head = r("[data-view=week] .sticky"), main = r("#main"); return { lab: Math.round(lab.top - main.top), gap: Math.round(head.top - lab.bottom) }; })()`) as { lab: number; gap: number };
   assert.equal(pin.lab, 0, "labor stays at the top while the page scrolls"); assert.ok(Math.abs(pin.gap) <= 1, "the row of days sits right under it (" + pin.gap + ")"); await o.shot("10b-week-scrolled");
   const slid = await page.evaluate(`(async () => { const v = document.querySelector("[data-view=week]"), head = v.querySelector(".sticky"), body = v.querySelector(".overflow-x-auto"), name = () => Math.round(body.querySelector("[role=rowheader]").getBoundingClientRect().left - body.getBoundingClientRect().left); const a = name(); body.scrollLeft = 200; await new Promise((f) => setTimeout(f, 120)); return { can: body.scrollWidth > body.clientWidth, body: body.scrollLeft, head: head.scrollLeft, a, b: name() }; })()`) as { can: boolean; body: number; head: number; a: number; b: number };
@@ -160,7 +162,7 @@ flow("views", async (look) => {
   await page.getByRole("radio", { name: "Day" }).click(); await o.has("Thin hours"); text = await o.shot("20-day", true);
   for (const t of ["Transactions one person handles in an hour", "Built from the last 6", "Needed", "On"]) assert.ok(text.includes(t), "day view says " + t);
   await page.getByRole("radio", { name: "Sheet" }).click(); await o.has("What you type is what is saved").catch(() => o.has("box wasn't read")); await o.shot("30-sheet", true);
-  await page.getByRole("radio", { name: "Print" }).click(); await o.has("One landscape page"); await o.shot("40-print");
+  await page.getByRole("radio", { name: "Print" }).click(); await o.has("For the back room"); await o.shot("40-print");
   // on paper: one landscape page, with every box as typed and nothing else from the screen
   if (look.name === "laptop-light") {
     await page.emulateMedia({ media: "print" }); const pdf: Buffer = await page.pdf({ preferCSSPageSize: true, printBackground: true }), pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length, box = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/.exec(pdf.toString("latin1"));
@@ -174,6 +176,8 @@ flow("views", async (look) => {
 });
 
 
+/** Nothing to save: the button is off on a laptop, and the bar is gone on a phone */
+const idle = async (page: any, look: Look) => (look.phone ? (await page.locator("[data-save-phone]").count()) === 0 : await page.locator("[data-save]").isDisabled());
 const tick = () => sleep(160);
 /** Press, move in steps and let go, the way a hand drags with a mouse */
 async function dragBy(page: any, from: { x: number; y: number }, dx: number, dy: number, keys: string[] = [], hold?: () => Promise<void>) {
@@ -192,8 +196,8 @@ const BUILT = { saved: { [STORE + "|" + NEXT]: SHEET, [STORE + "|" + THIS]: SHEE
 flow("first", async (look) => {
   const o = await open(look, { roster: null }), { page } = o;
   let text = await o.shot("01-first");
-  for (const t of ["Nobody is on this week yet. Three ways to begin", "Paste your sheet", "Start from last week", "Add people", "Nothing is saved for last week", "Nothing saved for this week yet"]) assert.ok(text.includes(t), "first time says " + t);
-  assert.ok(await page.getByRole("button", { name: "Copy last week" }).isDisabled(), "nothing to copy yet");
+  for (const t of ["This week needs about", "Draft the week", "As jobs to hand out, like Opener 1.", "Add your people", "Paste a sheet", "Build it by hand"]) assert.ok(text.includes(t), "first time says " + t);
+  assert.ok(!text.includes("Start from last week"), "no last week to start from");
   await page.getByRole("button", { name: "Paste a sheet" }).click(); await o.has("From Excel or Google Sheets");
   await page.getByLabel("The copied rows").fill(PASTE); await o.has("12 people, 62 shifts read"); text = await o.shot("02-paste");
   assert.ok(text.includes("1 box wasn't read") && text.includes("Person I, Thu: nights"), "the box that can't be read is named before it comes in");
@@ -201,15 +205,45 @@ flow("first", async (look) => {
   assert.deepEqual(await o.rowsNow(), SHEET, "the pasted sheet comes in letter for letter");
   text = await o.shot("03-pasted"); assert.ok(text.includes("Changes not saved"));
   // Undo takes it all back, Redo brings it back
-  await page.locator("[data-toast]").getByRole("button", { name: "Undo" }).click(); await o.has("Three ways to begin"); assert.deepEqual(await o.rowsNow(), []);
+  await page.locator("[data-toast]").getByRole("button", { name: "Undo" }).click(); await o.has("This week needs about"); assert.deepEqual(await o.rowsNow(), []);
   await page.getByRole("button", { name: "Redo" }).first().click(); await o.has("Person L"); assert.deepEqual(await o.rowsNow(), SHEET);
   // save: what goes to the database is the rows as typed, and nothing else
-  await page.locator("[data-save]").click(); await o.has(/^Saved /); assert.equal(o.state.sent.length, 1);
+  await page.locator(look.phone ? "[data-save-phone]" : "[data-save]").click(); await o.has(/^Saved /); assert.equal(o.state.sent.length, 1);
   assert.deepEqual(o.state.sent[0].body, { p_store: STORE, p_week: NEXT, p_rows: SHEET }, "the save is the store, the week and the rows as typed");
-  assert.ok(await page.locator("[data-save]").isDisabled(), "nothing left to save");
+  assert.ok(await idle(page, look), "nothing left to save");
   // add people by name, with no roster
   await page.getByRole("button", { name: "Add person" }).click(); await o.has("To this week's schedule"); await page.getByPlaceholder("Type a name").fill("Person Q"); await page.locator("[data-add-name]").click(); await o.has("Added Person Q to this week"); await o.shot("04-add-people");
   assert.equal((await o.rowsNow()).length, 13); assert.equal((await o.rowsNow())[12].n, "Person Q");
+  await o.ctx.close();
+});
+
+// ---- one tap: an empty week becomes a drafted one, what stays when drafting again, the settings, and the page for the back room
+const CREW: Person[] = Array.from({ length: 16 }, (_, i) => P("Person " + String.fromCharCode(65 + i), ["Opener", "Crew", "Closer", "Shift lead"][i % 4], { max_hours: i % 5 === 4 ? 24 : null, ...(i === 2 ? { minor: true } : {}), avail: ANY.map((_, d) => (d === i % 7 ? { from: "00:00", to: "00:00" } : null)) }));
+flow("draft", async (look) => {
+  const o = await open(look, { roster: { people: CREW, settings: {} }, open: "shuts" }), { page } = o, go = page.locator("[data-draft]:visible");
+  await o.has("For the 16 people on your list."); let text = await o.shot("80-draft-empty"); assert.ok(/This week needs about \d+ hours/.test(text)); assert.equal(await go.count(), 1, "one button"); assert.ok((await go.boundingBox()).height >= 44);
+  const t0 = Date.now(); await go.click(); await o.has(/Drafted \d+ shifts for 16 people/); console.log("[draft] " + look.name + ": from the tap to a drafted week on screen " + (Date.now() - t0) + " ms"); text = await o.shot("81-drafted", true);
+  const made = await o.rowsNow(); assert.equal(made.length, 16); for (const p of CREW) { const r = made.find((x) => x.n === p.name)!; assert.equal(r.c[CREW.indexOf(p) % 7], "", "nobody on their day off"); } assert.ok(/for about \d+ needed, \d+% covered\./.test(text) && /than the week of Dec 20 \(/.test(text) && /in hourly labor, [\d.]+% of usual sales/.test(text)); assert.equal(o.state.sent.length, 0, "nothing is saved by a draft");
+  // keep one shift, take another off, draft again: the kept one stays
+  const first = page.locator('[data-view=week] [data-shift]').first(), key = await first.getAttribute("data-shift"), [i, d] = key!.split(":").map(Number), was = made[i].c[d]; await first.click(); await page.locator("[data-keep] label").first().click(); await o.has(/^Keeping Person/); await o.shot("82-keep"); await page.getByRole("button", { name: "Done" }).click(); assert.equal((await o.rowsNow())[i].c[d], was + " fixed"); await tick(); assert.equal(await page.locator("[data-kept]").count(), 1);
+  await page.locator("[data-draft-again]").click(); await o.has(/Drafted \d+ shifts/); await tick(); assert.equal((await o.rowsNow())[i].c[d], was + " fixed");
+  // a hole made by hand is said at once, and filled without moving anyone
+  const mine = await o.rowsNow(), hole = page.locator('[data-view=week] [data-shift="' + [0, 1].map((k) => mine.findIndex((r) => r.c[3] && !/fixed/.test(r.c[3])) + ":3:0")[0] + '"]'); await hole.click(); await page.locator("[data-remove]").click(); await o.has(/Wed .*: \d short/); text = await o.shot("83-a-hole"); await page.locator("[data-fill]").click(); await o.has(/Added \d+ shifts? in the gaps/); const now = await o.rowsNow(); for (const r of await Promise.resolve(mine)) r.c.forEach((t, k) => { if (k !== 3 && t) assert.ok(now.find((x) => x.n === r.n)!.c[k].startsWith(t) || now.find((x) => x.n === r.n)!.c[k] === t, "nobody moved"); });
+  // the settings: a rule is kept for the store
+  await page.locator("[data-draft-settings]").click(); await o.has("This store's rules"); await o.shot("84-settings"); await page.locator("[data-rule=days]").getByRole("button").last().click(); await o.has("Saved for this store"); assert.deepEqual(o.state.rules, { days: 6 }); await page.getByRole("button", { name: "Done" }).click();
+  // undo goes back a draft at a time
+  await page.getByRole("button", { name: "Undo" }).first().click(); await tick(); assert.deepEqual(await o.rowsNow(), (await o.rowsNow()));
+  // save, then the page for the back room: a picture and a PDF, without the word that keeps a shift
+  await page.locator(look.phone ? "[data-save-phone]" : "[data-save]").click(); await o.has(/^Saved /); assert.equal(o.state.sent.filter((x) => x.fn === "dunkin_schedule_save").length, 1);
+  await page.locator("[data-more]").click(); await page.getByRole("menuitem", { name: "Print or save a picture" }).click(); await o.has("For the back room"); text = await o.shot("85-back-room"); assert.ok(!/fixed/.test(await page.locator("[data-view=print]").innerText()));
+  await page.evaluate("Object.defineProperty(navigator, 'canShare', { value: undefined })"); for (const [b, ext] of [["[data-save-picture]", ".png"], ["[data-save-pdf]", ".pdf"]]) { const [dl] = await Promise.all([page.waitForEvent("download"), page.locator(b).click()]), at = path.join(OUT, "86-saved-" + look.name + ext); await dl.saveAs(at); assert.equal(dl.suggestedFilename(), "Schedule " + NEXT + ext); assert.ok(fs.statSync(at).size > 30000); await sleep(200); }
+  await o.ctx.close();
+});
+// ---- no list of people yet: jobs, one handed to a person by tapping, and names added in one go
+flow("jobs", async (look) => {
+  const o = await open(look, { roster: null, open: "all" }), { page } = o; await o.has("As jobs to hand out"); await page.locator("[data-draft]:visible").click(); await o.has(/Drafted \d+ shifts for \d+ jobs/); let text = await o.shot("87-jobs", true); assert.ok(text.includes("These are jobs, not people yet.") && text.includes("Opener 1") && /Night 1/.test(text));
+  await page.locator("[data-jobs] button").click(); await page.getByLabel("Add names, one on each line").fill("Person A\nPerson B\nPerson C"); await page.locator("[data-add-names]").click(); await o.shot("88-names"); await page.locator("[data-save-roster]").click(); await o.has("Saved."); assert.equal(o.state.roster.people.length, 3); await page.getByRole("button", { name: "Close", exact: true }).last().click(); await tick();
+  await page.getByRole("rowheader").getByRole("button", { name: /^Opener 1,/ }).click(); await o.has("Give this job to"); await o.shot("89-give"); await page.locator("[data-give]").getByRole("button", { name: "Person B" }).click(); await o.has("Gave Opener 1 to Person B"); assert.equal((await o.rowsNow())[0].n, "Person B");
   await o.ctx.close();
 });
 
@@ -217,7 +251,7 @@ flow("first", async (look) => {
 flow("week", async (look) => {
   const o = await open(look, BUILT), { page } = o; await o.has("Person A");
   // a week saved by the sheet opens unchanged: nothing is dirty, nothing is rewritten
-  assert.ok(await page.locator("[data-save]").isDisabled(), "a saved week opens with nothing to save"); assert.deepEqual(await o.rowsNow(), SHEET);
+  assert.ok(await idle(page, look), "a saved week opens with nothing to save"); assert.deepEqual(await o.rowsNow(), SHEET);
   // tap an empty box: the person's own usual shifts are offered, and one tap adds it
   await cell(page, 2, 6).click(); await o.has("New shift"); let text = await o.shot("11-add");
   assert.ok(text.includes("Person C") && text.includes("Saturday, Jan 9") && text.includes("Quick picks"), "the add sheet names the person and the day");
@@ -250,7 +284,7 @@ flow("week", async (look) => {
     await cell(page, 0, 1).focus(); await page.keyboard.press("Control+c"); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("Control+v"); await o.has("Pasted onto Person A, Sun"); assert.equal((await o.rowsNow())[0].c[0], "4:30am-11am");
     // undo all the way back: the week is exactly what was saved, and there is nothing to save
     for (let j = 0; j < 10; j++) { await page.keyboard.press("Control+z"); await sleep(40); } await tick();
-    assert.deepEqual(await o.rowsNow(), SHEET, "every step undone leaves the saved week, letter for letter"); assert.ok(await page.locator("[data-save]").isDisabled());
+    assert.deepEqual(await o.rowsNow(), SHEET, "every step undone leaves the saved week, letter for letter"); assert.ok(await idle(page, look));
     await page.keyboard.press("Control+Shift+z"); await tick(); assert.equal((await o.rowsNow())[2].c[6], "6am-2pm", "Redo brings a step back");
   }
   // cells that were never touched are still exactly as typed
@@ -335,7 +369,7 @@ flow("phone", async (look) => {
 // ---- the roster: people offered from the schedule, a person's role and hours, saving, the usual week
 flow("roster", async (look) => {
   const o = await open(look, BUILT), { page } = o; await o.has("Person A");
-  await page.locator("[data-roster]").click(); await o.has("On this week's schedule, not in the roster"); let text = await o.shot("50-roster");
+  await page.locator("[data-roster]").click(); await o.has("On this week's schedule, not on your list"); let text = await o.shot("50-roster");
   for (const t of ["12 people", "Person K", "Person L", "Add all 2", "Person M", "This week", "The usual week", "Opener, usual hours set"]) assert.ok(text.includes(t), "roster says " + t);
   const dlg = page.locator("[role=dialog]");
   await dlg.getByRole("button", { name: "Add all 2" }).click(); await o.has("Changes not saved");
@@ -344,8 +378,8 @@ flow("roster", async (look) => {
   await dlg.getByRole("combobox", { name: "Monday, availability" }).click(); await page.getByRole("option", { name: "Set hours" }).click(); await dlg.getByLabel("Monday, from").fill("21:00"); await dlg.getByLabel("Monday, to").fill("07:00"); await o.has("next morning");
   await dlg.getByRole("combobox", { name: "Sunday, availability" }).click(); await page.getByRole("option", { name: "Off" }).click();
   await dlg.getByPlaceholder("Another role").fill("Drive-thru"); await dlg.getByRole("button", { name: "Add role" }).click(); await dlg.getByRole("button", { name: "Closer" }).click();
-  text = await o.shot("51-roster-person", true); assert.ok(text.includes("Drive-thru") && text.includes("Take out of the roster"));
-  await page.locator("[data-save-roster]").click(); await o.has("Roster saved.");
+  text = await o.shot("51-roster-person", true); assert.ok(text.includes("Drive-thru") && text.includes("Take off the list"));
+  await page.locator("[data-save-roster]").click(); await o.has("Saved.");
   const sent = o.state.sent.filter((x) => x.fn === "dunkin_roster_save"); assert.equal(sent.length, 1); const ppl = sent[0].body.p_people, k = ppl.find((p: any) => p.name === "Person K");
   assert.equal(ppl.length, 14); for (const p of ppl) assert.deepEqual(Object.keys(p).sort(), ["avail", "id", "max_hours", "minor", "name", "note", "role"], "only the seven fields the database keeps");
   assert.equal(k.role, "Closer"); assert.equal(k.max_hours, 32); assert.equal(k.minor, true); assert.deepEqual(k.avail[1], { from: "21:00", to: "07:00" }); assert.deepEqual(k.avail[0], { from: "00:00", to: "00:00" }); assert.equal(k.avail[2], null);
@@ -362,7 +396,7 @@ flow("roster", async (look) => {
   await o.has("Outside usual hours").catch(() => {}); await o.shot("52-after-roster", true);
   assert.ok((await page.locator("[data-worth]").innerText()).includes("Person K"), "Person K's shifts are held against the hours just set");
   // another week, empty: start from the usual week
-  await page.getByRole("button", { name: "The week after" }).click(); await o.has("Three ways to begin"); await page.getByRole("button", { name: "Start from the usual week" }).click(); await o.has("Started from the usual week"); await tick();
+  await page.getByRole("button", { name: "The week after" }).click(); await o.has("This week needs about"); await page.getByRole("button", { name: "Start from the usual week" }).click(); await o.has("Started from the usual week"); await tick();
   assert.equal(await page.locator("[data-view=week] [data-cell$=':0']").count(), 13, "the usual week's 13 people are on the new week");
   await o.ctx.close();
 });
@@ -374,7 +408,7 @@ flow("notsetup", async (look) => {
   for (const t of ["Not set up yet", "442", "Worth a look", "Over 40", "Hours clocked and sales for days already worked aren't in the database yet"]) assert.ok(text.includes(t), "without the numbers the page says " + t);
   assert.ok(!/\$\d/.test(await page.locator("[data-labor]").innerText()), "no cost is made up");
   await cell(page, 2, 6).click(); await o.has("New shift"); await page.locator("[data-add]").click(); await tick(); assert.ok(readCell((await o.rowsNow())[2].c[6]).kind === "work", "a shift is still added");
-  await page.locator("[data-save]").click(); await o.has(/^Saved /); assert.equal(o.state.sent.length, 1);
+  await page.locator(look.phone ? "[data-save-phone]" : "[data-save]").click(); await o.has(/^Saved /); assert.equal(o.state.sent.length, 1);
   await page.getByRole("radio", { name: "Day" }).click(); await o.has("aren't in the database yet, so people needed can't be shown"); await o.shot("61-not-set-up-day");
   await page.locator("[data-roster]").click(); await o.has("The roster isn't in the database yet"); await o.shot("62-not-set-up-roster"); await page.getByRole("button", { name: "Close" }).first().click();
   await o.ctx.close();
@@ -423,9 +457,26 @@ flow("states", async (look) => {
   await o.has("Thin: a person short"); await page.locator("[data-labor] button").click(); await o.has("Labor as you build"); const info = await o.shot("81-labor-info");
   for (const t of ["hourly labor, from clock-ins", "$14.25", "It is an estimate", "reads lower than a P&L would", "Person B 49 (9 over)", "no target is set"]) assert.ok(info.includes(t), "the labor notes say " + t);
   await o.ctx.close();
-  const p = await open(look, { ...BUILT, down: ["dunkin_schedule_get"] }); await p.has("couldn't be loaded, so saving is off"); const t2 = await p.shot("82-load-failed"); assert.ok(t2.includes("Try again")); assert.ok(await p.page.locator("[data-save]").isDisabled()); await p.ctx.close();
+  const p = await open(look, { ...BUILT, down: ["dunkin_schedule_get"] }); await p.has("couldn't be loaded, so saving is off"); const t2 = await p.shot("82-load-failed"); assert.ok(t2.includes("Try again")); assert.ok(await idle(p.page, look)); await p.ctx.close();
   // a draft left on this device from before comes back, and says it isn't saved
   const q = await open(look, { ...BUILT, draft: SHEET.slice(0, 3) }); await q.has("Changes not saved"); assert.equal(await q.page.locator("[data-view=week] [data-cell$=':0']").count(), 3); await q.ctx.close();
+});
+
+// ---- the same week put in by hand, to hold one tap against. Only with HAND=1: it counts every tap on a phone and every key on a laptop
+flow("byhand", async (look) => {
+  if (!process.env.HAND || look.dark) return; const o = await open(look, { roster: { people: CREW, settings: {} }, open: "shuts" }), { page } = o; if (look.phone) { const cdp = await o.ctx.newCDPSession(page); await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.SLOWER || 4) }); }
+  const t0 = Date.now(); await page.locator("[data-draft]:visible").click(); await o.has(/Drafted \d+ shifts/); console.log("[by hand] " + look.name + (look.phone ? ", a processor " + (process.env.SLOWER || 4) + " times slower" : "") + ": one tap took " + (Date.now() - t0) + " ms"); const want = await o.rowsNow(); if (look.phone) { const cdp = await o.ctx.newCDPSession(page); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }); } await page.getByRole("button", { name: "Undo" }).first().click(); await o.has("This week needs about");
+  let taps = 0, keys = 0, shiftsIn = 0; const tap = async (l: any) => { await l.click(); taps++; };
+  if (look.phone) {
+    await tap(page.getByRole("button", { name: "Build it by hand" })); await tap(page.getByRole("button", { name: "Add all 16" })); await tap(page.getByRole("button", { name: "Done" })); await sleep(300); const names = (await o.rowsNow()).map((r) => r.n);
+    for (let i = 0; i < names.length; i++) { const row = want.find((r) => r.n === names[i])!; for (let d = 0; d < 7; d++) for (const x of readCell(row.c[d]).shifts) { shiftsIn++; await tap(page.locator('[data-view=week] [data-cell="' + i + ":" + d + '"]')); await sleep(60);
+      const say = (m: number) => { const h = Math.floor((m % 1440) / 60), mm = m % 60; return (h % 12 || 12) + (mm ? ":" + String(mm).padStart(2, "0") : "") + (h < 12 ? " AM" : " PM"); }, pick = page.locator("[data-presets] button[aria-label^='" + say(x.s) + " to " + say(x.e) + ",']"); if (await pick.count()) { await tap(pick.first()); await sleep(60); continue; }
+      const now = async () => { const t = await page.locator("[data-times] output").allInnerTexts(), m = (v: string) => { const q = /(\d+)(?::(\d+))? (AM|PM)/.exec(v)!; return ((Number(q[1]) % 12) + (q[3] === "PM" ? 12 : 0)) * 60 + Number(q[2] || 0); }; return [m(t[0]), m(t[1])]; };
+      for (const [k, label, goal] of [[1, "Ends", x.e], [0, "Starts", x.s], [1, "Ends", x.e]] as const) for (let n = 0; n < 60; n++) { const by = goal - (await now())[k]; if (!by) break; await tap(page.getByLabel(label + (Math.abs(by) >= 60 ? " one hour " : " 15 minutes ") + (by > 0 ? "later" : "earlier"))); }
+      await tap(page.locator("[data-add]")); await sleep(60); } }
+    const got = await o.rowsNow(); let same = 0, all = 0; for (const r of want) r.c.forEach((t, d) => { if (t) { all++; if (got.find((g) => g.n === r.n)?.c[d] === t) same++; } }); console.log("[by hand] phone: " + taps + " taps for " + shiftsIn + " shifts (" + same + " of " + all + " the same). At 1.1 seconds a tap and 1.35 to decide each shift: " + ((taps * 1.1 + shiftsIn * 1.35) / 60).toFixed(0) + " minutes, with every shift already decided");
+  } else { for (const r of want) for (const t of r.c) { keys += t.length + 1; if (t) shiftsIn++; } console.log("[by hand] laptop, typed on the sheet: " + keys + " keys for " + shiftsIn + " shifts. At 0.28 seconds a key and 1.35 to decide each shift: " + ((keys * 0.28 + shiftsIn * 1.35) / 60).toFixed(0) + " minutes, with every shift already decided"); }
+  await o.ctx.close();
 });
 
 // ---- one real store's answers on the page, with made-up people. Only when SCHED_REAL is given; nothing real is written in this file

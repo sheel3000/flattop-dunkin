@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { fmtD, md, money, num } from "@/dunkin/core";
 import { DAY3, DAYS, clock, h1, hoursOf, type Shift } from "@/dunkin/schedule";
 import { Dot, HowGood, Mark, NotSetUp, coarse, shiftLook, useSync } from "./bits";
+import { isFixed, plainNote } from "./draft";
 import { builtFrom, builtShort, dayNeeds, daySpan, demandDay, lenWords, long, nameKey, needLine, openHours, pullEnd, pullStart, removeShift, setShift, shiftsIn, showBefore, slide, snap, type At, type HourLine } from "./model";
 import type { Ctx } from "./ctx";
 
@@ -132,7 +133,7 @@ export function DayView({ c, d, setD }: { c: Ctx; d: number; setD: (d: number) =
                 return <div key={k} data-bar={key} role="button" tabIndex={0} aria-label={c.name(i) + ", " + long(x) + ", " + lenWords(x) + (w ? ". " + w.map((y) => y.tag).join(", ") : "") + ". Left and Right move it, Shift moves the end, Enter opens"} onPointerDown={(e) => start(e, { i, d, k }, "move", x0)} onClick={(e) => { e.stopPropagation(); if (!skip.current) c.edit({ i, d, k }); }} onKeyDown={(e) => keys(e, { i, d, k }, x0)}
                   className={cn("group/bar absolute top-[7px] flex h-[34px] items-center overflow-hidden rounded-[8px] border outline-offset-1 transition-shadow", !touch && "cursor-grab active:cursor-grabbing", live ? "z-[1] shadow-fu-overlay" : "hover:shadow-[0_0_0_1px_var(--fu-axis)]")} style={{ left: X(x.s), width, ...shiftLook(col, live) }}>
                   {!touch ? <span onPointerDown={(e) => start(e, { i, d, k }, "s", x0)} aria-hidden="true" className="absolute inset-y-0 left-0 z-[1] w-2.5 cursor-ew-resize" /> : null}
-                  <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-1.5 pl-2.5 pr-1.5 text-[13px] leading-none tabular-nums text-foreground"><b className="truncate font-medium">{width >= 58 ? clock(x.s) + "-" + clock(x.e) : ""}</b>{width >= 104 ? <span className="shrink-0 text-fu-body">{h1(hoursOf(x))} h</span> : null}{x.note && width >= 150 ? <span className="truncate text-fu-body">{x.note}</span> : null}</span>
+                  <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-1.5 pl-2.5 pr-1.5 text-[13px] leading-none tabular-nums text-foreground"><b className="truncate font-medium">{width >= 58 ? clock(x.s) + "-" + clock(x.e) : ""}</b>{width >= 104 ? <span className="shrink-0 text-fu-body">{h1(hoursOf(x))} h</span> : null}{plainNote(x.note) && width >= 150 ? <span className="truncate text-fu-body">{plainNote(x.note)}</span> : null}{isFixed(x) && width >= 72 ? <Icon name="lock" size={13} className="shrink-0" /> : null}</span>
                   {w && width >= 30 ? <Mark w={w} size={14} className="pointer-events-none mr-1.5" /> : null}
                   {!touch ? <span onPointerDown={(e) => start(e, { i, d, k }, "e", x0)} aria-hidden="true" className="absolute inset-y-0 right-0 z-[1] flex w-2.5 cursor-ew-resize items-center justify-center"><i className="h-3.5 w-[3px] rounded-full bg-fu-axis opacity-0 group-hover/bar:opacity-100" /></span> : null}
                 </div>; })}

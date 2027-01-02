@@ -16,9 +16,9 @@ const today = () => { const d = new Date(), p = (n: number) => String(n).padStar
 const span = (w: string) => md(w) + " to " + md(addDays(w, 6));
 
 export function Schedule() {
-  useS(); const L = scoped().slice().sort((a, b) => a.short.localeCompare(b.short)), m = /^(.*?)(?:_(\d{4}-\d{2}-\d{2}))?$/.exec(S.sub || "") || [], now = sunday(today());
+  useS(); const L = scoped().slice().sort((a, b) => a.short.localeCompare(b.short)), m = /^(.*?)(?:_(\d{4}-\d{2}-\d{2}))?$/.exec(S.sub || "") || [], now = sunday(today()), ahead = new Date(today() + "T12:00:00Z").getUTCDay() >= 4 ? addDays(now, 7) : now;
   let kept0 = ""; try { kept0 = localStorage.getItem("ft-sched-store") || ""; } catch { /* starts at the first store */ }
-  const code = H.by[m[1] || ""] ? m[1] : H.by[kept0] && (L.some((s) => s.code === kept0) || !L.length) ? kept0 : L[0]?.code || "", store = H.by[code], week = m[2] && !isNaN(new Date(m[2] + "T12:00:00Z").getTime()) ? sunday(m[2]) : now;
+  const code = H.by[m[1] || ""] ? m[1] : H.by[kept0] && (L.some((s) => s.code === kept0) || !L.length) ? kept0 : L[0]?.code || "", store = H.by[code], week = m[2] && !isNaN(new Date(m[2] + "T12:00:00Z").getTime()) ? sunday(m[2]) : /* from Thursday on, the week to make is the next one */ ahead;
   React.useEffect(() => { if (code) { pullWeek(code, week); pullWeek(code, addDays(week, -7)); pullList(code); try { localStorage.setItem("ft-sched-store", code); } catch { /* only this visit */ } } });
   const cur = weeks.get(wk(code, week)), prev = weeks.get(wk(code, addDays(week, -7))), list = lists.get(code), saved = have(list) ? list : null, to = (c: string, w: string) => go("schedule", c + "_" + w);
   // last week's schedule as saved, or as it sits unsaved on this device when nothing is saved
