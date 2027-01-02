@@ -2,7 +2,7 @@
 // Every name here is made up ("Person A"). Real names never go in this repo.
 import assert from "node:assert/strict";
 import { addUp, readCell, type Row, type Shift } from "../src/dunkin/schedule.ts";
-import { addShift, asPct, builtFrom, builtShort, canEdit, cellText, copyToDays, dayNeeds, daySpan, fit, hm, hmText, inWindow, laborOf, long, moveShift, needFor, needLine, notInRoster, notOnWeek, openHours, people, plannedWorked, pullEnd, pullStart, removeShift, rolesOf, setCell, setOff, setShift, shiftText, shiftsIn, short, slide, snap, tidyActual, tidyDemand, tidyRoster, timeText, usualShifts, warnLines, warnings, type RosterPerson } from "../src/dunkin/schedule/model.ts";
+import { addShift, asPct, builtFrom, builtShort, canEdit, cellText, copyToDays, dayNeeds, daySpan, fit, hm, hmText, inWindow, laborOf, long, moveShift, needFor, needLine, notInRoster, notOnWeek, onForecast, openHours, people, plannedWorked, pullEnd, pullStart, removeShift, rolesOf, setCell, setOff, setShift, shiftText, showBefore, shiftsIn, short, slide, snap, tidyActual, tidyDemand, tidyRoster, timeText, usualShifts, warnLines, warnings, type RosterPerson } from "../src/dunkin/schedule/model.ts";
 
 let n = 0; const ok = (name: string, f: () => void) => { f(); n++; void name; };
 const R = (name: string, ...c: string[]): Row => ({ n: name, c: Array.from({ length: 7 }, (_, i) => c[i] || "") });
@@ -161,6 +161,19 @@ ok("people needed: usual transactions divided by the manager's own number", () =
   // without his number, or without the store's usual, nothing is said
   assert.deepEqual(dayNeeds(D.days[0], on, null).filter((x) => x.word), []); assert.deepEqual(dayNeeds(null, on, 25).filter((x) => x.word || x.need != null), []);
   assert.equal(needLine(dayNeeds(D.days[0], on, null)[7]), "7 AM: 3 on");
+});
+ok("a day with a forecast is planned on it; the old average stays as before, and never lets an hour drop under one person", () => {
+  const raw = { ...flat("2027-01-04", { 5: 1.2, 7: 100, 12: 40, 21: 1.1 }), forecast: { made: "2027-01-01", ahead: 4, checks: 121.5, sales: 1000, hours: [{ hour: 5, checks: 0.8, sales: 7 }, { hour: 7, checks: 86, sales: 700 }, { hour: 12, checks: 34, sales: 280 }, { hour: 21, checks: 0.7, sales: 6 }] }, came: { checks: 118, sales: 990, hours: [{ hour: 7, checks: 84, sales: 680 }, { hour: 12, checks: 34, sales: 310 }] } };
+  const D = tidyDemand({ days: [raw, flat("2027-01-16", { 7: 50 })] }), x = D.days[0], on = Array(24).fill(0); on[5] = 1; on[7] = 4; on[12] = 2;
+  assert.equal(x.basis, "forecast"); assert.equal(x.made, "2027-01-01"); assert.equal(x.checks, 121.5); assert.equal(x.sales, 1000); assert.equal(Math.round(x.before!.checks * 10) / 10, 142.3); assert.equal(x.came!.checks, 118);
+  const L = dayNeeds(x, on, 25); assert.deepEqual([5, 7, 12, 21, 3].map((h) => L[h].need), [1, 3, 1, 1, 0]); assert.equal(L[7].before, 100); assert.equal(L[7].came, 84); assert.equal(L[7].word, "heavy"); assert.equal(L[12].word, "heavy");
+  // the last hour of the day had a visit before: one person is still asked for, and it is still an open hour
+  assert.equal(L[21].word, "thin"); assert.equal(L[5].word, ""); assert.deepEqual(openHours(x), [5, 21]);
+  // no forecast for a day: the average, exactly as before, and nothing marked as the old line
+  assert.equal(D.days[1].basis, "weekdays"); assert.equal(D.days[1].before, undefined); assert.equal(dayNeeds(D.days[1], on, 25)[7].before, undefined); assert.equal(onForecast(D), true); assert.equal(onForecast(D, ["2027-01-16"]), false);
+  assert.equal(builtShort(x), "forecast"); assert.equal(builtFrom(x, (d) => d.slice(5)), "Forecast made 01-01, from this store's last weeks, the season and the same day last year.");
+  assert.equal(plannedWorked(addUp([]), ["2027-01-04"], D, null)[0].forecast, true);
+  assert.equal(showBefore("2027-01-15"), true); assert.equal(showBefore("2027-01-16"), false);
 });
 ok("the store's hours, and what a day's timeline shows", () => {
   const D = tidyDemand({ days: [flat("2027-01-03", { 5: 12, 6: 60, 21: 8, 22: 0.4 })] });

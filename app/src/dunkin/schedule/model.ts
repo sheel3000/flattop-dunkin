@@ -162,13 +162,22 @@ export function warnLines(w: Warns): Warn[] { const seen = new Set<string>(), or
 // ---- what the store usually does, and how many people that takes by the manager's own number
 export type DemandHour = { hour: number; checks: number; sales: number };
 /** basis says what the days in based_on are: ordinary same weekdays, the same holiday a year earlier, or same weekdays that are all holidays because nothing else is on file */
-export type DemandDay = { day: string; weekday: number; holiday: string | null; n_days: number; based_on: string[]; basis: "weekdays" | "same_holiday" | "holidays_only" | null; hours: DemandHour[]; checks: number; sales: number };
+export type DemandDay = { day: string; weekday: number; holiday: string | null; n_days: number; based_on: string[]; basis: "weekdays" | "same_holiday" | "holidays_only" | "forecast" | null; hours: DemandHour[]; checks: number; sales: number;
+  /** set when the day is planned on the forecast: the morning it was made, and what this page planned on before (the average of past weekdays) */ made?: string; before?: { hours: DemandHour[]; checks: number; sales: number };
+  /** what was rung up, once the day is over */ came?: { hours: DemandHour[]; checks: number; sales: number } };
 export type Demand = { days: DemandDay[]; /** the same days 364 days earlier, where on file; checks is missing when only the day's total is on file */ last_year: { day: string; weekday: number; holiday: string | null; checks: number | null; sales: number | null }[]; rate: { hourly: number; from: string; to: string; days: number } | null; usual: { checks_per_labor_hour: number; sales_per_labor_hour: number; labor_share: number; from: string; to: string; days: number } | null };
 const n0 = (x: any) => (typeof x === "number" && isFinite(x) ? x : typeof x === "string" && x.trim() && isFinite(Number(x)) ? Number(x) : 0);
 const nn = (x: any): number | null => (x == null || x === "" || !isFinite(Number(x)) ? null : Number(x));
 const day10 = (x: any) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : "");
+const hoursIn = (x: any): DemandHour[] => (Array.isArray(x) ? x : []).filter((h: any) => h && Number(h.hour) >= 0 && Number(h.hour) < 24).map((h: any) => ({ hour: Math.floor(Number(h.hour)), checks: n0(h.checks), sales: n0(h.sales) }));
+const totals = (hours: DemandHour[], x: any) => ({ hours, checks: x?.checks != null ? n0(x.checks) : hours.reduce((a, h) => a + h.checks, 0), sales: x?.sales != null ? n0(x.sales) : hours.reduce((a, h) => a + h.sales, 0) });
+/** The day as it is planned on: the forecast where there is one, with the average of past weekdays kept as "before". Without one, the average, as it always was */
+function planOn(d: DemandDay, raw: any): DemandDay {
+  const f = raw?.forecast, hours = hoursIn(f?.hours), c = hoursIn(raw?.came?.hours), out: DemandDay = hours.length ? { ...d, ...totals(hours, f), basis: "forecast", made: day10(f.made), before: { hours: d.hours, checks: d.checks, sales: d.sales } } : d;
+  return c.length ? { ...out, came: totals(c, raw.came) } : out;
+}
 export function tidyDemand(x: any): Demand {
-  const days: DemandDay[] = (Array.isArray(x?.days) ? x.days : []).filter((d: any) => d && typeof d === "object" && day10(d.day)).map((d: any) => { const hours: DemandHour[] = (Array.isArray(d.hours) ? d.hours : []).filter((h: any) => h && Number(h.hour) >= 0 && Number(h.hour) < 24).map((h: any) => ({ hour: Math.floor(Number(h.hour)), checks: n0(h.checks), sales: n0(h.sales) })); return { day: day10(d.day), weekday: new Date(day10(d.day) + "T12:00:00Z").getUTCDay(), holiday: typeof d.holiday === "string" && d.holiday.trim() ? d.holiday.trim() : null, n_days: Math.max(0, Math.round(n0(d.n_days))), based_on: (Array.isArray(d.based_on) ? d.based_on : []).map(day10).filter(Boolean).sort(), basis: d.basis === "weekdays" || d.basis === "same_holiday" || d.basis === "holidays_only" ? d.basis : null, hours, checks: d.checks != null ? n0(d.checks) : hours.reduce((a, h) => a + h.checks, 0), sales: d.sales != null ? n0(d.sales) : hours.reduce((a, h) => a + h.sales, 0) }; });
+  const days: DemandDay[] = (Array.isArray(x?.days) ? x.days : []).filter((d: any) => d && typeof d === "object" && day10(d.day)).map((d: any) => { const hours = hoursIn(d.hours); return planOn({ day: day10(d.day), weekday: new Date(day10(d.day) + "T12:00:00Z").getUTCDay(), holiday: typeof d.holiday === "string" && d.holiday.trim() ? d.holiday.trim() : null, n_days: Math.max(0, Math.round(n0(d.n_days))), based_on: (Array.isArray(d.based_on) ? d.based_on : []).map(day10).filter(Boolean).sort(), basis: d.basis === "weekdays" || d.basis === "same_holiday" || d.basis === "holidays_only" ? d.basis : null, hours, checks: d.checks != null ? n0(d.checks) : hours.reduce((a, h) => a + h.checks, 0), sales: d.sales != null ? n0(d.sales) : hours.reduce((a, h) => a + h.sales, 0) }, d); });
   const r = x?.rate, u = x?.usual;
   return { days, last_year: (Array.isArray(x?.last_year) ? x.last_year : []).filter((d: any) => d && day10(d.day)).map((d: any) => ({ day: day10(d.day), weekday: new Date(day10(d.day) + "T12:00:00Z").getUTCDay(), holiday: typeof d.holiday === "string" && d.holiday.trim() ? d.holiday.trim() : null, checks: nn(d.checks), sales: nn(d.sales) })),
     rate: r && n0(r.hourly) > 0 ? { hourly: n0(r.hourly), from: day10(r.from), to: day10(r.to), days: Math.round(n0(r.days)) } : null,
@@ -177,10 +186,11 @@ export function tidyDemand(x: any): Demand {
 /** Under four days is an early read: said wherever the expectation is shown */
 export const EARLY = 4;
 /** "from 4 days", "from 3 days, early read", or nothing when no day is on file */
-export const builtShort = (x: DemandDay | null) => (!x || !x.n_days ? "" : "from " + x.n_days + (x.n_days === 1 ? " day" : " days") + (x.n_days < EARLY ? ", early read" : ""));
+export const builtShort = (x: DemandDay | null) => (x?.basis === "forecast" ? "forecast" : !x || !x.n_days ? "" : "from " + x.n_days + (x.n_days === 1 ? " day" : " days") + (x.n_days < EARLY ? ", early read" : ""));
 /** What a day's usual is built from, in a sentence or two. md writes a date as "Dec 28" */
 export function builtFrom(x: DemandDay, md: (d: string) => string): string {
   const wd = DAYS[x.weekday], a = x.based_on, span = a.length ? (a[0] === a[a.length - 1] ? md(a[0]) : md(a[0]) + " to " + md(a[a.length - 1])) : "", n = x.n_days, early = n < EARLY ? " An early read: " + (n === 1 ? "1 day" : n + " days") + "." : "";
+  if (x.basis === "forecast") return "Forecast" + (x.made ? " made " + md(x.made) : "") + ", from this store's last weeks, the season and the same day last year." + (x.holiday ? " " + x.holiday + " is counted in." : "");
   if (!n) return "No " + wd + "s are on file yet to build it from.";
   if (x.basis === "same_holiday") return md(x.day) + " is " + (x.holiday || "a holiday") + ", so this is built from the same holiday a year earlier" + (a[0] ? ", " + md(a[0]) + ", " + a[0].slice(0, 4) : "") + ", not from a usual " + wd + "." + early;
   const last = (n === 1 ? "1 " + wd : "the last " + n + " " + wd + "s") + " on file" + (span ? ", " + span : "");
@@ -194,17 +204,26 @@ export const demandDay = (D: Demand | null, day: string) => (D ? D.days.find((x)
 export const asPct = (v: number | null | undefined) => (v == null || !isFinite(v) || v <= 0 ? null : v <= 1.5 ? v * 100 : v);
 /** People needed in an hour: its usual transactions divided by transactions for each person in an hour, to the nearest whole person, never under one while there is anything to ring up */
 export const needFor = (checks: number, per: number | null | undefined): number | null => (!per || per <= 0 ? null : checks >= 1 ? Math.max(1, Math.round(checks / per)) : 0);
-export type HourLine = { h: number; checks: number; sales: number; on: number; need: number | null; /** thin: a whole person short. heavy: a whole person over. Only said for an hour with transactions */ word: "" | "thin" | "heavy" };
+/** The old line stays next to the forecast until this day, so the two can be compared. After it, it is still used for one thing: an hour that had a visit in it never drops under one person */
+export const BEFORE_UNTIL = "2027-01-15";
+export const showBefore = (today: string) => today <= BEFORE_UNTIL;
+/** The test behind the switch (docs: README, "The schedule plans on the forecast"): every store and day of the weeks from Nov 1 to Dec 31, 2026, seen from the Sunday each week starts. Average miss, percent */
+export const TEST = { from: "2026-11-01", to: "2026-12-31", day: 6.5, dayBefore: 8.3, hour: 18.6, hourBefore: 20.0, holiday: 8.7, holidayBefore: 13.7 };
+/** Any day of the week planned on the forecast */
+export const onForecast = (D: Demand | null, week?: string[]) => !!D && D.days.some((x) => x.basis === "forecast" && (!week || week.includes(x.day)));
+export type HourLine = { h: number; checks: number; sales: number; on: number; /** the same hour on the old line, and what came, where there is one */ before?: number; came?: number; need: number | null; /** thin: a whole person short. heavy: a whole person over. Only said for an hour with transactions */ word: "" | "thin" | "heavy" };
 export function dayNeeds(day: DemandDay | null, on: number[], per: number | null | undefined): HourLine[] {
   const c = Array(24).fill(0) as number[], s = Array(24).fill(0) as number[]; for (const h of day ? day.hours : []) { c[h.hour] += h.checks; s[h.hour] += h.sales; }
-  return c.map((checks, h) => { const need = day ? needFor(checks, per) : null, p = on[h] || 0; return { h, checks, sales: s[h], on: p, need, word: need == null || checks < 1 ? "" : p <= need - 1 ? "thin" : p >= need + 1 ? "heavy" : "" }; });
+  const was = day?.before ? (Array(24).fill(0) as number[]) : null, came = day?.came ? (Array(24).fill(0) as number[]) : null; if (was) for (const h of day!.before!.hours) was[h.hour] += h.checks; if (came) for (const h of day!.came!.hours) came[h.hour] += h.checks;
+  // fewer expected visits never take the last person off: an hour with a visit on either line keeps one
+  return c.map((checks, h) => { const n = day ? needFor(checks, per) : null, need = n === 0 && was && was[h] >= 1 ? 1 : n, p = on[h] || 0; return { h, checks, sales: s[h], on: p, ...(was ? { before: was[h] } : {}), ...(came ? { came: came[h] } : {}), need, word: need == null || need < 1 ? "" : p <= need - 1 ? "thin" : p >= need + 1 ? "heavy" : "" }; });
 }
 const hr = (h: number) => (h % 12 || 12) + (h % 24 < 12 ? " AM" : " PM");
 const onWord = (v: number) => (v <= 0 ? "no one on" : h1(v) + " on");
 /** "7 AM: 3 on, about 4 needed" */
 export const needLine = (x: HourLine) => hr(x.h) + ": " + onWord(x.on) + (x.need == null ? "" : ", about " + x.need + " needed");
 /** The first and last hour with a usual transaction, or nothing */
-export function openHours(day: DemandDay | null): [number, number] | null { const hs = (day ? day.hours : []).filter((h) => h.checks >= 1).map((h) => h.hour); return hs.length ? [Math.min(...hs), Math.max(...hs)] : null; }
+export function openHours(day: DemandDay | null): [number, number] | null { const hs = (day ? day.hours.concat(day.before?.hours || []) : []).filter((h) => h.checks >= 1).map((h) => h.hour); return hs.length ? [Math.min(...hs), Math.max(...hs)] : null; }
 /** The stretch a day's timeline shows, in minutes from that day's midnight and on whole hours: from the store's first usual hour to its last, widened to hold every shift, with an hour of room each side where the day has it. Past 1440 is the next morning, shown only when a shift runs into it */
 export function daySpan(day: DemandDay | null, shifts: Shift[], carriedTo = 0): { from: number; to: number } {
   const o = openHours(day), a: number[] = [], z: number[] = [];
@@ -236,9 +255,9 @@ export function usualShifts(name: string, d: number, weeks: Row[][], most = 4): 
 // ---- planned next to worked, for days already worked
 export type Actual = { days: { day: string; clocked_hours: number | null; overtime_hours: number | null; cost: number | null; net: number | null; checks: number | null }[] };
 export function tidyActual(x: any): Actual { return { days: (Array.isArray(x?.days) ? x.days : []).filter((d: any) => d && day10(d.day)).map((d: any) => ({ day: day10(d.day), clocked_hours: nn(d.clocked_hours), overtime_hours: nn(d.overtime_hours), cost: nn(d.cost), net: nn(d.net), checks: nn(d.checks) })) }; }
-export type PlanDay = { day: string; d: number; /** hours on the schedule, by the day a shift starts */ planned: number; clocked: number | null; overtime: number | null; cost: number | null; net: number | null; checks: number | null; usualSales: number | null; usualChecks: number | null; worked: boolean };
+export type PlanDay = { day: string; d: number; /** hours on the schedule, by the day a shift starts */ planned: number; clocked: number | null; overtime: number | null; cost: number | null; net: number | null; checks: number | null; /** what the day was planned on: the forecast, or the average of past weekdays */ usualSales: number | null; usualChecks: number | null; worked: boolean; forecast?: boolean };
 export function plannedWorked(W: Week, week: string[], D: Demand | null, A: Actual | null): PlanDay[] {
-  return week.map((day, d) => { const a = A ? A.days.find((x) => x.day === day) || null : null, u = demandDay(D, day), has = !!u && u.hours.length > 0; return { day, d, planned: W.written[d], clocked: a ? a.clocked_hours : null, overtime: a ? a.overtime_hours : null, cost: a ? a.cost : null, net: a ? a.net : null, checks: a ? a.checks : null, usualSales: has ? u!.sales : null, usualChecks: has ? u!.checks : null, worked: !!a }; });
+  return week.map((day, d) => { const a = A ? A.days.find((x) => x.day === day) || null : null, u = demandDay(D, day), has = !!u && u.hours.length > 0; return { day, d, planned: W.written[d], clocked: a ? a.clocked_hours : null, overtime: a ? a.overtime_hours : null, cost: a ? a.cost : null, net: a ? a.net : null, checks: a ? a.checks : null, usualSales: has ? u!.sales : null, usualChecks: has ? u!.checks : null, worked: !!a, ...(has && u!.basis === "forecast" ? { forecast: true } : {}) }; });
 }
 
 // ---- how a shift is said

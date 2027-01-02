@@ -31,7 +31,7 @@ const lastYear = (S7: { ly: number | null; ly_net: number | null } | undefined) 
 /** One bar a day, the range on its card */
 function Bars({ D, what, height = 190 }: { D: ADay[]; what: "Sales" | "Checks"; height?: number }) {
   const s = what === "Sales", f = s ? money : num;
-  return <Columns height={height} latest={false} name={what} markName={"A year ago, stores open then"} fmt={s ? k : num} data={D.map((d) => ({ l: wd(d.day), l2: String(Number(d.day.slice(8))), v: s ? d.net : d.checks, f: f(s ? d.net : d.checks), mark: s ? d.ly ?? null : d.ly_checks ?? null, mf: s ? (d.ly ? f(d.ly) : undefined) : d.ly_checks ? f(d.ly_checks) : undefined, soft: false,
+  return <Columns height={height} latest={false} name={what} markName={"A year ago, stores open then"} fmt={s ? k : num} data={D.map((d) => ({ l: wd(d.day), l2: String(Number(d.day.slice(8))), v: s ? d.net : d.checks, f: f(s ? d.net : d.checks), mark: s ? d.ly ?? null : d.ly_checks ?? null, mf: s ? (d.ly ? f(d.ly) : undefined) : d.ly_checks ? f(d.ly_checks) : undefined, told: s && change(d.ly_net, d.ly) != null,
     t: day(d.day) + ": Likely " + both(s ? d.range : d.checks_range, f) + (d.name ? ". " + d.name : "") + (s && change(d.ly_net, d.ly) != null ? ". " + pc(change(d.ly_net, d.ly)!) + " on last year, same stores" : "") }))} />;
 }
 /** What moves the days on screen, said once each: a holiday, an offer, snow. At most this many */
