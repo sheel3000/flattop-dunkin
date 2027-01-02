@@ -1,0 +1,2 @@
+-- The checks run each morning at 8:24 AM Central, after the night's bills and orders are in and a few minutes from the other kept answers. Set for both UTC hours that can be 8 AM Central; it runs only in the one that is. About 16 seconds.
+select cron.schedule('kept-bills', '24 13,14 * * *', $$ select case when extract(hour from now() at time zone 'America/Chicago') = 8 then public.keep_bills() end $$);

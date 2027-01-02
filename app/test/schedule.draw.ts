@@ -96,6 +96,8 @@ async function open(look: Look, how: How = {}) {
     if ((how.down || []).includes(fn)) return json(500, { code: "XX000", message: "made-up failure" });
     if (how.slow && /^dunkin_(schedule_demand|schedule_actual|roster_get)$/.test(fn)) await sleep(how.slow);
     if (fn === "dunkin_history") return json(200, { allowed: true, stores: [{ code: STORE, name: "101 - Elm Street", city: "Springfield", state: "IL" }, { code: "S2", name: "102 - Oak Avenue", city: "Springfield", state: "IL" }], sales: [], labor: [], checks: [], item_days: [], feeds: [], pulled: null });
+    // the shell reads this on every page; it has nothing to do with the schedule
+    if (fn === "dunkin_number_checks") return json(200, { allowed: true });
     if (fn === "dunkin_me") return json(200, { allowed: true, role: "owner" });
     if (fn === "dunkin_schedule_get") { const s = saved[a.p_store + "|" + a.p_week]; return json(200, { allowed: true, saved: !!s, rows: s ? s.rows : [], updated_at: s ? s.at : null }); }
     if (fn === "dunkin_schedule_list") return json(200, { allowed: true, weeks: Object.keys(saved).filter((k) => k.startsWith(a.p_store + "|")).map((k) => ({ week: k.split("|")[1], people: saved[k].rows.length, updated_at: saved[k].at })) });

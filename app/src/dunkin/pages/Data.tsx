@@ -6,6 +6,7 @@ import { Big, Card, Fold, Info, Insight, Page, Tag } from "@/components/kit";
 import { H, R, gapLine, md, num, set, states, useAsk, useS, wd } from "@/dunkin/core";
 import { Meter, None, Ranked, Stats, Wait } from "@/dunkin/parts";
 import { Facts, TableCard } from "@/dunkin/parts2";
+import { ChecksCard } from "@/dunkin/checkparts";
 import { readAt } from "@/dunkin/pages/Dcp";
 import { kitchenLoad, kitchenShort, shortMonths } from "@/dunkin/pages/Donuts";
 
@@ -66,6 +67,7 @@ export function Data() {
   const at = d.pulled ? new Date(d.pulled) : null, items = Object.fromEntries((d.item_days || []).map((x) => [x.day, x.stores])), file = Object.fromEntries((d.days || []).map((x) => [x[0], x])), all = Array.from(new Set(H.all.concat(Object.keys(file), Object.keys(H.labor), Object.keys(items)))).sort().reverse(), n = (o: Record<string, unknown> | undefined) => (o ? Object.keys(o).length : 0), [every, setEvery] = React.useState(false), days = every ? all : all.slice(0, 35), gap = gapLine(), count3 = (x: string) => [file[x] ? Number(file[x][1]) : n(H.sales[x]), file[x] ? Number(file[x][2]) : n(H.labor[x]), Number(items[x]) || 0], full = Math.max(1, ...all.flatMap(count3));
   return <Page title="Data" sub="Where every number comes from" info={["Where every number comes from and which days are on file.", "Read-only: nothing is ever changed in Crunchtime, Oracle, National DCP or Supplyit."]}>
     <Stats items={[["Stores in Crunchtime", num(st?.all), by || undefined], ["Open stores", num(st?.active)], ["Feeds that work", feeds.length ? ok + " of " + feeds.length : "Not in"], ["Last Crunchtime read", at ? at.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Not in", at ? at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : undefined]]} />
+    <ChecksCard />
     <DailyRead />
     <DonutRead />
     <Sources />

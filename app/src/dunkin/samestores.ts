@@ -1,17 +1,17 @@
 // The sums behind "Same stores and new stores" (dunkin_same_stores) and behind every number read for one store. No imports that run, so test/samestores.test.ts can read it as it is.
 export type NewStore = [code: string, opened: string, net: number];
 export type SMonth = { month: string; whole: boolean; through: string | null; net: number; ly_net: number; change: number; stores: number; ly_stores: number; store_days: number; ly_store_days: number;
-  same: { stores: number; days: number; net: number; ly_net: number; change: number }; new: { count: number; net: number; stores: NewStore[] }; closed: { count: number; ly_net: number }; other: { net: number; ly_net: number; change: number } };
+  same: { stores: number; days: number; net: number; ly_net: number; change: number }; new: { count: number; net: number; stores: NewStore[] }; closed: { count: number; ly_net: number }; other: { net: number; ly_net: number; change: number }; /** open between 52 and 78 weeks: not in the same stores yet. Absent on an older answer */ settling?: { count: number; net: number; ly_net: number; change: number } };
 export type SameAns = { allowed?: boolean; state?: string | null; first?: string; last?: string; months?: SMonth[] };
 /** Whole months only, oldest first: a month still running would read as a drop */
 export const wholeOf = (d: SameAns | null): SMonth[] => (d?.months || []).filter((m) => m.whole && m.same.ly_net > 0 && m.ly_net > 0).sort((a, b) => a.month.localeCompare(b.month));
 /** The same stores against their own sales a year before, in percent */
 export const samePct = (m: SMonth) => (100 * m.same.change) / m.same.ly_net;
 export const allPct = (m: SMonth) => (100 * m.change) / m.ly_net;
-export type PartRow = { k: "same" | "new" | "closed" | "other"; usd: number; /** its share of the all-store change, in points of last year's sales */ pts: number };
+export type PartRow = { k: "same" | "settling" | "new" | "closed" | "other"; usd: number; /** its share of the all-store change, in points of last year's sales */ pts: number };
 /** What the all-store change is made of. The dollars add up to it to the cent, and the points to its percent. A part that is nothing is left out, apart from the first two */
 export function partsOf(m: SMonth): PartRow[] {
-  const L: [PartRow["k"], number][] = [["same", m.same.change], ["new", m.new.net], ["closed", -m.closed.ly_net], ["other", m.other.change]];
+  const L: [PartRow["k"], number][] = [["same", m.same.change], ["settling", m.settling?.change || 0], ["new", m.new.net], ["closed", -m.closed.ly_net], ["other", m.other.change]];
   return L.filter(([k, v]) => k === "same" || k === "new" || Math.abs(v) >= 0.005).map(([k, usd]) => ({ k, usd, pts: (100 * usd) / m.ly_net }));
 }
 /** The rest of a sentence on the all-store change: how much of a rise is only new stores. Nothing to add when the month is down or new stores are the smaller part */

@@ -8,6 +8,7 @@ import { k } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { H, S, fmtD, go, ids, money, num, useAsk, useS } from "@/dunkin/core";
 import { None, Oops, Wait } from "@/dunkin/parts";
+import { SETTLED, SETTLING, VISITS, settleNote, useSettling } from "@/dunkin/visits";
 import { holidaySay, long, longest, milestone, nearSay, plus, since, slipping, units, when, why, type Cell, type Group, type Line, type Per, type Run, type SRow, type Streaks } from "@/dunkin/streaks";
 
 /** Up is blue, down is gray: shown, not judged */
@@ -34,7 +35,7 @@ export const rules = (d: Streaks): Why[] => [
   ["Tiny moves", "Within " + d.band + "% either way is flat. A flat week doesn't add to a streak and doesn't end one. That was 3 in 100 store weeks in 2026."],
   ["Holidays", holidayRule(d)],
   ["What drives it", "Sales are checks times average check. The one behind two thirds or more of the change is named, otherwise both."],
-  ["New stores", "A store needs a year of sales behind it. Until then it says no year ago yet."],
+  SETTLED, VISITS,
   ["No red or green", "Blue is up, gray is down. Shown, not judged."],
 ];
 
@@ -108,10 +109,10 @@ export function StoreSlip({ code, none = null }: { code: string; /** shown when 
 const runT = (r: Run | null | undefined, per: Per = "week") => (r ? units(r.n, per) : "None"), runD = (r: Run | null | undefined) => (r ? when(r.from) + " to " + when(r.to) : null);
 /** A store's page: its streak, what drives it, and a box for each week of the year */
 export function StoreStreak({ code }: { code: string }) {
-  useS(); const q = useStreaks("store", code), d = q.d, r = d && !d.none ? d.stores[0] : null, wait = d?.waiting?.[0], c = r?.week?.cur, mo = r?.month?.cur;
+  useS(); const q = useStreaks("store", code), d = q.d, r = d && !d.none ? d.stores[0] : null, wait = d?.waiting?.[0], c = r?.week?.cur, mo = r?.month?.cur, mine = useSettling(null, null, !!wait).find((x) => x.code === code);
   if (!d) return q.err ? <Oops t={q.err} again={q.again} /> : <Wait h={330} />;
   const head = { title: "Streak", sub: "Weeks in a row against a year ago", info: rules(d) };
-  if (!r || !d.store) return <Card {...head}><None icon="calendar" t="No year ago yet" s={wait ? "Opened " + full(wait.opened) + ". The week of " + full(wait.first) + " is the first that can be compared." : "This store has no sales a year ago to hold these weeks against."} /></Card>;
+  if (!r || !d.store) return <Card {...head} tags={wait ? <Tag>{SETTLING}</Tag> : undefined}><None icon="calendar" t={mine && mine.sales != null ? "No streak while it settles" : "No year ago yet"} s={wait ? (mine && mine.sales != null ? "Last 28 days: " + settleNote(mine) + " " : "Opened " + full(wait.opened) + ". ") + "The week of " + full(wait.first) + " is the first that counts." : "This store has no sales a year ago to hold these weeks against."} /></Card>;
   const say = milestone(r.ws || "", d.weeks);
   return <Card {...head} data-store-streak right={<See label="Streaks for every store" onClick={() => go("stores", "streaks")}>All stores</See>}>
     {c ? <Big v={long(c)} d={since(c).replace(/^s/, "S") + ", " + usd1(c.usd) + " against a year ago" + (say ? ". " + say : "")} /> : <Big v="No streak" d="Every week so far is too close to a year ago to call" />}

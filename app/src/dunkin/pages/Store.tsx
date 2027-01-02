@@ -8,6 +8,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Card, Empty, Insight, Legend, Page, Pager, See, Seg, Tag, Tile, Tiles, type Why } from "@/components/kit";
 import { k } from "@/lib/format";
 import { H, S, addD, cents, go, hasOt, hrs, md, mdY, money, num, otOnly, otWhy, range, scoped, set, useAsk, usePeriod, useS, wd, where } from "@/dunkin/core";
+import { SETTLING, useSettling } from "@/dunkin/visits";
 import { Fixed, Part as PartTag, PeriodHead, PeriodLine } from "@/dunkin/PeriodCards";
 import { StoreCash, StorePlaces, placeOn, useStorePeriod } from "@/dunkin/PeriodStores";
 import { periodLooks } from "@/dunkin/periodLooks";
@@ -45,6 +46,7 @@ const NOTHING = { allowed: true, day: null, last: null, head: { cmp: {} }, items
 export function Store() {
   useS(); const id = S.sub, s = H.by[id], day = S.day, v = usePeriod(), long = v.k !== "day" && !!s, /* a longer stretch has its own answer, then the same reads follow it one at a time */ { one, all } = useStorePeriod(long && v.have.length ? v : null, id), ready = !long || !!all || !!one.err || !v.have.length, { w, dn, fd, sq, latest, next: worthIn } = useStoreWorth(s && ready ? id : null, long), wx = useWeather(!!s && worthIn, id), sky = wx.by, /* the weather before the rest: one read at a time */ settled = worthIn && (!!wx.d || !!wx.err), [m, setM] = React.useState("Sales"), [laborIn, setLaborIn] = React.useState(""), here = id + "|" + day;
   // then labor over time, and the kitchen screen once that has answered: one read at a time
+  const mine = useSettling(null, day || null, !!s && !long).find((r) => r.code === id);
   const kq = useAsk<Kitchen>("dunkin_orc_kitchen", s && day && settled && laborIn === here ? { p_from: long ? v.from : addD(day, -27), p_to: long ? v.to : day, p_under: 300 } : null);
   // then Oracle's months for this store, then how people order: still one read at a time
   // the store's months: Crunchtime's first (the only ones shown as fact), then Oracle's to fill what Crunchtime does not hold in both years
@@ -75,7 +77,7 @@ export function Store() {
     {long ? null : <Part t="Sales" sub={"28 days to " + wd(day) + ", " + md(day)} tags={hol.length ? <Tag icon="calendar">Holiday week</Tag> : undefined} to={{ l: "Years", run: () => go("stores", "years") }} info={["Net sales for " + upTo + ", against the same weekdays a year ago.", x && x.year && yr != null && ["A year ago", money(x.year.cur) + " against " + money(x.year.prev) + " over the " + x.year.days + " days both years have sales" + (cm ? ", " + span(cm.was_from, cm.was_to) + " a year ago" : "") + "." + (why ? " What moved it: " + why + "." : "")], midYr != null && ["Middle store", signed(midYr) + " against a year ago. Half the stores are above it and half below."], !!hol.length && !!c7 && ["Holiday", hol.join(" and ") + " fall in the last 7 days, on different weekdays than a year ago."], ["Place", "No. 1 is the biggest."]]}>
       {x && x.net ? <Four>
         <Tile l="Sales, 28 days" v={money(x.net)} d={place(rNet)} trend={trend28} />
-        <Tile l="On a year ago" v={yr == null ? "Not in yet" : signed(yr)} d={yr == null ? "that stretch isn't on file" : midYr != null ? "middle store " + signed(midYr) : null} />
+        <Tile l="On a year ago" v={yr == null ? (mine ? SETTLING : "Not in yet") : signed(yr)} d={yr == null ? (mine ? (mine.sales == null ? "no year ago yet" : signed(mine.sales) + " on its opening weeks") : "that stretch isn't on file") : midYr != null ? "middle store " + signed(midYr) : null} />
         <Tile l="Last 7 days" v={x.week ? money(x.week.net) : "Not in yet"} d={yr7 == null ? null : signed(yr7) + " on a year ago"} />
         <Tile l="On the 7 days before" v={b7 == null ? "Not in yet" : signed(b7)} d={x.before7 ? "from " + money(x.before7.prev) : null} /></Four> : <None t="No sales on file for these 28 days" />}</Part>}
 

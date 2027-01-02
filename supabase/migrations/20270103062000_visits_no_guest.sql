@@ -1,6 +1,6 @@
 -- What a visit is, settled. Oracle's count holds an order type that isn't one, and without it the two systems agree.
 --
--- Oracle's "Mobile Guest" checks ring about 12 cents each on average (61,905 checks and $8,234 in December 2026), 13 stores have none and others up to 22% of their checks. They are not
+-- Oracle's "Mobile Guest" checks ring about 13 cents each on average (61,905 checks and $8,234 in December 2026), 8 stores have none and others up to 22% of their checks. They are not
 -- steady: at store 346590 they went from 2.6% to 12% of its checks in a year. Oracle's whole count said that store's visits fell 4% while its sales fell 9% and its average check 5%; without
 -- them visits fell 13% and the average check rose 5%, as it did everywhere else. So a store can't be held against a year ago with them in.
 --   * Crunchtime's daily count never had them. Up to February 21, 2026 it IS Oracle's count without them: 0.06% to 0.09% apart in every month of 2025, 0.16% at the middle store.

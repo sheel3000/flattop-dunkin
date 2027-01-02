@@ -1,5 +1,5 @@
 // Comp streaks: the words, the turning points and the lists, on made-up stores. Run, from the repo: node app/test/streaks.test.ts
-import { atRisk, flats, halfSay, holidaySay, justEnded, longest, milestone, onceUp, peaks, records, runs, since, slipping, turned, why, young, type Run, type SRow, type Streaks } from "../src/dunkin/streaks.ts";
+import { atRisk, flats, halfSay, holidaySay, justEnded, longest, milestone, onceUp, peaks, records, runs, since, slipping, turned, why, type Run, type SRow, type Streaks } from "../src/dunkin/streaks.ts";
 const bad: string[] = []; let n = 0; const is = (got: unknown, want: unknown, t: string) => { n++; if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(t + ": got " + JSON.stringify(got) + ", not " + JSON.stringify(want)); };
 const at = Array.from({ length: 20 }, (_, i) => new Date(Date.UTC(2030, 0, 7 + i * 7)).toISOString().slice(0, 10));
 const R = (s: 1 | -1, k: number, x: Partial<Run> = {}): Run => ({ s, n: k, from: at[1], to: at[5], flat: 0, open: false, usd: s * 900, comp: s * 5, checks: s * 4, avg: s, by: "checks", ...x });
@@ -17,7 +17,6 @@ const D = (days: number, holiday: string | null): Streaks => ({ last: at[9], ban
 const K = [S("a", R(1, 9), null, { now: { days: 4, comp: -3, checks: 0, avg: 0 } }), S("b", R(1, 9), null, { now: { days: 4, comp: -0.9, checks: 0, avg: 0 } }), S("c", R(1, 3), null, { now: { days: 4, comp: -3, checks: 0, avg: 0 } }), S("d", R(-1, 20), null, { now: { days: 4, comp: 6, checks: 0, avg: 0 } }), S("e", R(1, 9), null, { now: { days: 2, comp: -9, checks: 0, avg: 0 } })];
 is(atRisk(D(4, null), K).map((r) => r.code), ["d", "a"], "at risk"); is(atRisk(D(4, "Easter"), K), [], "never in a holiday week"); is(atRisk(D(2, null), K), [], "not before the third day");
 is(halfSay({ s: -1, n: 9, from: at[0] }), "9 weeks with fewer than half up", "breadth"); is(halfSay({ s: 1, n: 1, from: at[0] }), "Half or more up last week", "breadth, one week");
-is([young(S("a", null, null, { opened: "2029-01-01" }), "2030-02-01"), young(S("a", null, null, { opened: "2029-01-01" }), "2030-09-01"), young(S("a", null), "2030-02-01")], [true, false, false], "first half-year");
 // slipping is four weeks or more; a run up that ends is only news in the week it ends; a record only while it is recent
 is(slipping([S("a", R(-1, 4)), S("b", R(-1, 3)), S("c", R(1, 9)), S("d", R(-1, 9))]).map((r) => r.code), ["d", "a"], "slipping");
 is(justEnded([S("a", R(-1, 1), R(1, 48)), S("b", R(-1, 1, { to: at[4] }), R(1, 48)), S("c", R(-1, 1), R(1, 3)), S("d", R(-1, 2), R(1, 9))], at[5]).map((r) => r.code), ["a"], "just ended");

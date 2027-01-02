@@ -759,6 +759,19 @@ The live donut test watches these database functions: `donut_trim`, `donut_trim_
 - **The business day**: the register's day turns at midnight. Two 24-hour stores shut from about 4 PM on Christmas Eve to midnight after Christmas: the checks from midnight to 4 AM sit on the 24th, before closing, and none on the 25th. The clock keeps a shift whole on one day, it is not cut at midnight (a punch at the 24-hour stores is longer than elsewhere, 7.8 hours against 7.1, where a cut would make it shorter). Which day a night shift lands on can't be seen without punch times, which are not kept. Weekly totals are right either way.
 - Checks: `app/test/hours.test.ts`, `app/test/schedule2.test.ts`, `app/test/hours.draw.ts`, `app/test/schedule.draw.ts` (flow "hours").
 
+## Jan 2, 2027: To do (branch `todo`, database files applied, not merged)
+
+- **Where**: To do, right after Home (`#/todo` My list, `#/todo/stores` Every store, `#/todo/week` The week), and a card at the top of Home. The owner's page on it: `docs/products/todo.md`. Logic and words: `app/src/dunkin/todo.ts`; pieces: `todoparts.tsx`; page: `pages/Todo.tsx`.
+- **Database** (`20270103030000` to `20270103034000`): `todo_rules` (each rule on or off, how many at once, days to do it, how long it stays away), `todo_tasks`, `todo_log`, `todo_runs`, `todo_people` (job and stores, apart from who gets in; empty), `todo_week`, `todo_week_log`, `todo_ticks`. Members: `dunkin_todo()`, `dunkin_todo_save(p, id)`, `dunkin_todo_week_save(p, key)`. Nothing is ever taken away.
+- **A to-do about a finding is a row in `finding_marks`**, shared with Results, and written only through `dunkin_finding_mark` and `finding_mark_propose`. `dunkin_todo()` shows both kinds as one list: ids start with `t` or `f`. Today those are labor and visits.
+- **To add a rule**: a row in `todo_rules`, a branch in `todo_found()` and one in `todo_over()` (or a finding's name in `todo_rules.finding` and its words in `todo_finding_words()`).
+- **The timer** `todo-morning` is ON, 8:25 AM Central. First run on January 2. Running it twice makes nothing twice.
+- **Visits** (`todo_visits()`): one store at a time, at least 8 points worse than the middle store in the same state and hours, never one with a new sister store nearby. It reads the finding, which counts visits by the hour and leaves out stores still settling in.
+- **Off**: the morning message: `morning()` writes it, the screen shows it, nothing sends it, and `todo_people.digest` is false for everybody.
+- **When somebody joins**: a row in `todo_people` with their job and stores. A store manager then sees only their stores' to-dos, on the server too. Until somebody has a job, its to-dos come to the owner.
+- **Size** decides the order: dollars a year, sales at a quarter, a bill at half, and set numbers for what has no dollars (questions 4,000, schedule 3,000, reviews 1,500). It is never shown.
+- **Checks**: `node app/test/todo.test.ts`, `app/test/todo.draw.ts` (pictures and presses), `supabase/checks/todo.sql` (a local Postgres with made-up stores).
+
 ## Jan 2, 2027: What to order (branch `orderguide`)
 
 - **Buying > Orders > What to order** (`#/orders/guide`, a store with `?store=<number>`; `pages/OrderGuide.tsx`, `orderguide.ts`). A store's usual National DCP order for the next truck: the average of its last 8 trucks, rounded to a case. Tap a thing to say what's on the shelf or to put in your own number; copy the list or download the sheet. Nothing is ordered or sent, and what is put in stays in the browser (`ft-order-<store>-<truck day>`).
@@ -766,6 +779,14 @@ The live donut test watches these database functions: `donut_trim`, `donut_trim_
 - Database, additive: table `order_guide_kept`, `order_guide_moves(day)`, `order_guide_store(store, day, moves)`, `keep_order_guide()` (8 seconds, timer `kept-order-guide`, 8:14 AM Central), `dunkin_order_guide(store)` for members. Files `20270103010000` to `20270103012000`; the last one holds the store function as it is now.
 - Left out with the reason: new or for a season, going away, stopped or new at the store, and now and then (fewer than 4 of the last 8 trucks).
 - Check it: `cd app && npx tsx test/orderguide.test.ts`; pictures with `test/orderguide.draw.ts`.
+
+## Jan 2, 2027: visits counted a better way, and stores still settling (branch `visits`, database applied)
+
+- **Visits and the average check held against a year ago were wrong on every page.** Crunchtime's daily count of checks changed on February 22, 2026. Visits come from the view `sales_day` now. The rule, the proof and what is still open: `docs/visits_and_comps.md`. Read it before using checks or making a comp.
+- December 2026, same stores: visits -1.3% and average check +2.5%, not -3.9% and +5.3%. The year: -2.3% and +5.1%, not -4.6% and +7.7%.
+- **A store counts in a comp from 78 weeks after it opens** (`same_store_from()`). Until then it is shown apart as Still settling.
+- Functions were changed in place by migrations 20270103060000 to 065000. Anyone with an older copy of one of them must take the database's text first: applying an old copy brings the old numbers back.
+- Checks: `node app/test/settle.test.ts`, `app/test/visits.draw.ts`.
 ## Jan 2, 2027: profit by store (branch `profit`, database applied, not merged)
 
 - **Profit > By store**, three parts: Every store (`#/profit`), Over time (`#/profit/time?store=..`), Royalty, rent and taxes (`#/profit/numbers`). Page `pages/Profit.tsx`, arithmetic `profit.ts`, and a card on each store's page (`StoreProfit`).
@@ -778,6 +799,17 @@ The live donut test watches these database functions: `donut_trim`, `donut_trim_
 - **Not in it**: delivery app fees join by themselves once a payout file is added (`delivery_statements`, by the day paid). Card fees, utilities, insurance and repairs are nowhere on file. Whether labor holds payroll taxes is a question for payroll (`profit-labor`), rent is `profit-rent`, royalty was there already.
 - **Reads**: `dunkin_profit` (one stretch, before, a year ago) about 0.05 s, `dunkin_profit_months` 0.2 to 0.3 s, both live, no timer. Keep row-by-row joins off in them: one store took 3.5 s with them on.
 - Checks: `node app/test/profit.test.ts`, `app/test/profit.draw.ts`. In the app once: `<Toaster />` in `App.tsx`, for every page that says "saved".
+
+## Jan 2, 2027: To claim, every vendor bill checked (branch `billcheck`)
+
+- **Buying > Prices > To claim** (`#/claims`, `pages/Claims.tsx`; names, sums and the words to send are in `bills.ts`): three things to ask about this week, the rest below, a panel with the lines side by side, and Ask the vendor (words to copy, nothing is sent), It's right (with a reason that can quiet that kind for a store or for all), Credit came. For the owner: `docs/products/billcheck.md`.
+- **Database** (`20270103050000` to `20270103056000`, all applied): `bill_numbers` (the vendor's number on each Crunchtime bill, kept once, so no check reads 2M lines again), `bill_flags` (one row a finding, never deleted: `gone_on` says when it stopped being true), `bill_marks` and `bill_mark_changes`, `bill_rules`, `bill_runs`. Members read `dunkin_bills()` (28 ms) and `dunkin_bill(id)`, and write only through `dunkin_bill_mark(p)`.
+- **For To do**: `bills_week(3)` (service role) gives `{n, bills, amount, text, groups, page}`; `text` reads "3 things to ask vendors about, $4,957".
+- **Each morning at 8:24 AM Central** `keep_bills()` (timer `kept-bills`, about 16 seconds). Everything but prices is read whole, because a credit can settle an old bill; prices read the last five weeks. `bill_check_prices(from, to)` reads any stretch.
+- **The migration list on the project has one more, `bill_mark_save`**: it repaired the save in `dunkin_bill_mark` and the totals, and the file here already has both.
+- **How the systems tie together**: a DCP order number is the first part of Crunchtime's invoice number, a Supplyit order number the last part. A DCP credit names the order, or the fee memo's own order number, it pays back. Crunchtime keeps the kitchen's order as sent; Supplyit keeps what was billed in the end.
+- **Left out by hand, and why**: two $2,811.48 bills that shared 22 of 58 items by chance; same-day split orders; a $425.45 pair that had a return credit; items never on the first bill; opening stock; a fee for boxes on an add-on order; every price difference (a price change reaching one store first); ten stores on an older kitchen list.
+- **Checks**: `node app/test/bills.test.ts` (290), `app/test/claims.draw.ts` (the three jobs with taps counted, six sizes; its answers folder is never kept in the repo).
 
 ## Jan 2, 2027: Draft the week (branch `autosched`, database file applied)
 

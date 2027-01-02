@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 export type Spot = { l: string; page: string; sub: string; also?: string[]; own?: boolean; on: boolean };
 export type Here = { /** the group's name, in place of the page's old one */ title: string; was: string[]; tab: string; tabs: Spot[]; parts: Spot[] };
 export const PlaceCtx = React.createContext<Here | null>(null);
+/** A small tag the app puts in every page's head: "Being checked" (dunkin/checkparts.tsx). Nothing when all is right */
+export const CheckCtx = React.createContext<React.ReactNode>(null);
 
 type Own = { k: string; l: string; n?: number };
 /** One row that scrolls sideways when it has to, with a fade where there is more, and the current one in view */

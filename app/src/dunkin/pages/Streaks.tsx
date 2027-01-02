@@ -4,14 +4,15 @@ import { Tips } from "@/components/hover";
 import { Big, Card, CardHead, Chips, Fold, Insight, Seg, Tag, Tile, Tiles } from "@/components/kit";
 import { fmtD, go, money, num, useS, where, H } from "@/dunkin/core";
 import { None, Oops, SortTable, Wait, type TC } from "@/dunkin/parts";
+import { Better, Settling } from "@/dunkin/visits";
 import { GroupStrip, RunRow, groupIn, inView, nameFor, rules, runSay, stores, useStreaks, usdOf } from "@/dunkin/streakparts";
-import { justEnded, long, milestone, onceUp, peaks, plus, records, slipping, turned, units, when, why, young, type Per, type Run, type SRow, type Streaks as D } from "@/dunkin/streaks";
+import { justEnded, long, milestone, onceUp, peaks, plus, records, slipping, turned, units, when, why, type Per, type Run, type SRow, type Streaks as D } from "@/dunkin/streaks";
 
 const span = (r: Run, per: Per) => (r.from === r.to ? when(r.from, per) : when(r.from, per) + " to " + when(r.to, per));
 /** The same stores together: where the run stands, and the best and the worst of the year */
 function Together({ d }: { d: D }) {
   const [v, setV] = React.useState("Weeks"), per: Per = v === "Weeks" ? "week" : "month", G = groupIn(d), wk = per === "week", C = wk ? G.weeks : G.months, at = wk ? d.weeks : d.months, last = C[C.length - 1], run = (wk ? G.week : G.month)?.cur, up = (wk ? G.week : G.month)?.up, P = peaks(C, wk ? G.ws : G.ms, at), mark = wk ? d.marks?.[d.week] : null, say = milestone(wk ? G.ws : G.ms, at, per);
-  return <Card title="Same stores together" sub={last ? (wk ? "Week of " + when(d.week) : when(d.month, "month")) + ", " + stores(last[3]) : undefined} tags={mark ? <Tag icon="calendar">{mark[0]} week</Tag> : undefined} info={rules(d)} right={<Seg o={["Weeks", "Months"]} v={v} on={setV} />}>
+  return <Card title="Same stores together" sub={last ? (wk ? "Week of " + when(d.week) : when(d.month, "month")) + ", " + stores(last[3]) : undefined} tags={<>{mark ? <Tag icon="calendar">{mark[0]} week</Tag> : null}<Better /></>} info={rules(d)} right={<Seg o={["Weeks", "Months"]} v={v} on={setV} />}>
     {last ? <div className="grid grid-cols-2 gap-4 sm:max-w-[560px]"><Big l="On a year ago" v={plus(last[0])} d={"checks " + plus(last[1]) + ", average check " + plus(last[2])} /><Big l="Stores up" v={last[4] + " of " + last[3]} d={last[6] + " down, " + last[5] + " flat"} /></div> : <None t="No year ago yet" />}
     {run ? <p className="mt-3 text-[15px] leading-snug text-fu-body"><b className="font-medium text-foreground">{long(run, per)}</b>, {usdOf(run)} against a year ago. {why(run)}.{say ? " " + say + "." : ""}</p> : null}
     {P ? <Tiles n={4} className="mt-4"><Tile l="Longest run up" v={up ? units(up.n, per) : "None"} d={up ? span(up, per) : null} /><Tile l="Most stores up" v={P.wide.c[4] + " of " + P.wide.c[3]} d={when(P.wide.d, per)} /><Tile l={"Best " + per} v={plus(P.best.c[0])} d={when(P.best.d, per)} /><Tile l={"Worst " + per} v={plus(P.worst.c[0])} d={when(P.worst.d, per)} /></Tiles> : null}
@@ -52,14 +53,14 @@ const COLS: TC<SRow>[] = [
 function Every({ d, L }: { d: D; L: SRow[] }) {
   const [f, setF] = React.useState("All"), of = (x: string) => (x === "All" ? L : L.filter((r) => r.week?.cur?.s === (x === "Up" ? 1 : -1))), R = of(f);
   return <Card className="overflow-hidden p-0 sm:p-0"><div className="flex flex-col gap-3 p-4 sm:px-5"><CardHead title="Every store" sub="The run it is on now" info={["Everything beside the weeks is for the run the store is on now. Longest is the longest in the weeks shown above.", "Tap a heading to sort, a store to open it.", ...rules(d)]} /><Chips label="Which way" o={["All", "Up", "Down"]} v={f} on={setF} n={(x) => of(x).length} /></div>
-    <SortTable key={f} rows={R} cols={COLS} id={(r) => r.code} name={(r) => nameFor(r.code)} sub={(r) => (H.by[r.code] ? where(H.by[r.code]) : "")} note={(r) => (young(r, d.week) ? "Opened " + fmtD(r.opened!, { month: "short", year: "numeric" }) + ", held against its first months" : "")} nameL="Store" first="wk" up={f !== "Up"} show={innerWidth < 640 ? 10 : 15} word="stores" onPick={(r) => go("store", r.code)} /></Card>;
+    <SortTable key={f} rows={R} cols={COLS} id={(r) => r.code} name={(r) => nameFor(r.code)} sub={(r) => (H.by[r.code] ? where(H.by[r.code]) : "")} nameL="Store" first="wk" up={f !== "Up"} show={innerWidth < 640 ? 10 : 15} word="stores" onPick={(r) => go("store", r.code)} /></Card>;
 }
 function Rest({ d, L }: { d: D; L: SRow[] }) {
-  const best = records(L, d.weeks), on = new Set(L.map((r) => r.code)), wait = d.waiting.filter((w) => H.by[w.code] && !on.has(w.code) && (groupIn(d).key === "all" || w.state === groupIn(d).key));
-  if (!best.length && !wait.length) return null;
-  return <div className={best.length && wait.length ? "grid gap-4 md:grid-cols-2" : ""}>
+  const best = records(L, d.weeks), wait = d.waiting.some((w) => H.by[w.code] && (groupIn(d).key === "all" || w.state === groupIn(d).key));
+  if (!best.length && !wait) return null;
+  return <div className={best.length && wait ? "grid gap-4 md:grid-cols-2" : ""}>
     {best.length ? <Card title="Best sales week on file" sub="Set in the last 4 weeks" info={["The biggest whole week of sales a store has had since January 2025. Dollars, not a change on a year ago.", "Only stores with a year or more behind them."]}><Some L={best} n={5}>{(X) => <div>{X.map((r) => <Small key={r.code} r={r} sub={"Week of " + when(r.top![0])} v={money(r.top![1])} />)}</div>}</Some></Card> : null}
-    {wait.length ? <Card title="No year ago yet" sub="New stores join once they have a year"><div>{wait.map((w) => <Insight key={w.code} t={nameFor(w.code)} sub={"Opened " + fmtD(w.opened, { month: "short", day: "numeric", year: "numeric" })} v={fmtD(w.first, { month: "short", year: "numeric" })} vsub="first week" onClick={() => go("store", w.code)} />)}</div></Card> : null}
+    {wait ? <Settling /> : null}
   </div>;
 }
 export function StreaksTab() {

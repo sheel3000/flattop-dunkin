@@ -12,7 +12,7 @@ import { StorePeek, Wait } from "@/dunkin/parts";
 import { GROUPS, find as findPages, first, type Group } from "@/dunkin/nav";
 
 /** Settings (accounts, emails, data) sits at the bottom of the sidebar. The first four fit the phone's bottom bar; the rest are in More there */
-const MAIN = GROUPS.filter((g) => g.k !== "settings"), SETTINGS = GROUPS.find((g) => g.k === "settings")!, BAR = ["home", "today", "stores", "labor"];
+const MAIN = GROUPS.filter((g) => g.k !== "settings"), SETTINGS = GROUPS.find((g) => g.k === "settings")!, BAR = ["home", "todo", "today", "stores"];
 const open = (g: Group) => go(...first(g));
 /** Which pages read one day without asking for it. A page that calls usePeriod (core.ts) gets the picker by itself and doesn't need to be here. The day sits in the top bar, on a phone where the logo is on other pages. On Today so far two cards follow it: sales by store and the kitchen screen times */
 const byDay = (p: string) => p === "home" || p === "store" || p === "today" || (p === "stores" && S.sub !== "years" && S.sub !== "order") || p === "labor" || (p === "items" && (!S.sub || S.sub === "items" || S.sub === "offers")) || (p === "donuts" && S.sub === "day");
