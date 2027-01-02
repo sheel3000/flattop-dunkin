@@ -711,6 +711,27 @@ Every page under these three answers for the days in the top bar, next to the st
 - **Moved**: Menu items today is the second part of Today > Today so far. Its address (`#/items/menu`) is the same.
 - **Not in Find money**: nobody has tried either, and the add-on gap may be who comes. A question for the owner is on Find money > Questions (`offers-sit-out`).
 - Checks: `node app/test/addons.test.ts`, `node app/test/offersbring.test.ts`, and `app/test/ops.draw.ts` with `items/addons items/bring`.
+## Jan 2, 2027: what drives sales (branch `drivers`, database applied, not merged)
+
+- **Find money > What drives sales**, three parts: Prices and visits (`#/money/check`), Drive-thru speed (`#/money/speed`), Overnight (`#/money/overnight`). Page `pages/Drivers.tsx`, arithmetic `drivers.ts`, one read `dunkin_drivers(part)` from `kept_answers`. Worked out at 8:19 AM Central by the timer `kept-drivers` (about 10 seconds), by hand with `select public.keep_drivers();`.
+- **Crunchtime's daily count of checks changed in the week of February 23, 2026.** It was 4 to 5% under Oracle's count until then and is about 7% under since, more on free coffee and free donut days: it looks like checks that come to $0 are left out now. Against a year ago it makes visits about 3 points worse and the average check about 3 points better than they are. December 2026, same 99 stores: visits -3.9% on the daily count, -1.1% in Oracle, -1.3% by Crunchtime's own hours. This page uses Oracle's monthly count. **Every other page that holds visits or the average check against a year ago still uses the daily count** (`comp_periods`, `dunkin_years`, Streaks). From the last week of February 2027 both years are counted the new way.
+- **Prices and visits: can't tell.** Each 1% more on a store's check goes with 0.5% fewer visits, give or take 0.5. Losing small orders does the same with no price in it: orders 9% smaller than the rest going away would be enough. Menu prices are nearly equal inside a state and did not move at 46 stores from September 14 to December 31, 2026, so no store held its prices to compare with.
+- **Drive-thru speed: can't tell.** No timer feeds Oracle. Kitchen screen time reads as a service time at 2 of 87 stores, and it is longer on quiet days than on busy ones, so it times how late an order is cleared. Never call it speed.
+- **Overnight.** Midnight to 4 AM pays for one person at five of six stores and for two at one, after the same assumed 55 cents as the last-hour finding. The register shows about one person on, for one night only.
+- **Not added to the findings**: none of the three passes two tests with dollars behind it. Questions added: `drive-timer`, `menu-price-dates`, `check-count`, `night-work`.
+- **When the branch `hours` is merged**, `drivers_night_make` can take its open hours from `store_hours`. It reads them from sales by itself for now, with its own rule at the top of the function.
+- Checks: `node app/test/drivers.test.ts`, `app/test/drivers.draw.ts`.
+
+## Jan 2, 2027: profit by menu item (branch `itemprofit`, database applied, not merged)
+
+- **Profit > By menu item**, three parts: Every item (`#/itemprofit`, one store `#/itemprofit/<store>`), Who sells more (`#/itemprofit/stores`), Offers and prices (`#/itemprofit/prices`). Page `pages/ItemProfit.tsx`, arithmetic `itemprofit.ts`. Reads `dunkin_item_profit(from, to, store)` and `dunkin_item_stores()`.
+- **How an item gets its cost.** `menu_read(name)` turns a register name into an item, a size and a group. `menu_refresh()` prices every recipe in `recipe_uses` at the newest bill (`menu_prices`, Illinois apart from Indiana and Michigan) and at July's. `menu_units` holds the conversions, `menu_fixes` the recipes put right by hand, each with its reason. `menu_calc(from, to, store)` adds it up from `item_days_kept`.
+- **Parts of a sandwich or drink rung on their own $0 lines** have no item on them, so their cost is shared over the items of that kind (`pool`). Totals are right; one item's share of them is worked out, not measured. Offers and meal deals go to the items they are used on the same way.
+- **Kept each morning at 8:17 AM Central** (`kept-itemprofit`, about 8 seconds). By hand after loading items, recipes or bills: `select public.keep_item_profit();`.
+- **Checked**: items, extras, offers and what is left out add up to the register's net to the dime. Units used by recipe match Crunchtime's own book at 43 to 46 stores for most products. Recipes explain 92% of a month's food and drink bills, 96% of cups and boxes, 59% of donuts.
+- **Not in it**: labor, royalty, rent, napkins, bags and straws. About 70 register buttons with no recipe or a wrong one are left out and listed on the page.
+- **Not added to the findings**: who sells more is an estimate from four weeks at 46 stores, and the kitchen's rise is a question before it is money. Question added: `kitchen-august`.
+- Checks: `node app/test/itemprofit.test.ts`, `app/test/itemprofit.draw.ts`.
 
 ## Locked until February 5, 2027
 
