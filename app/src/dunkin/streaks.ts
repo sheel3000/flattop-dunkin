@@ -71,8 +71,6 @@ export const records = (L: SRow[], weeks: string[]) => { const late = weeks.slic
 export const longest = (L: SRow[], s: 1 | -1) => L.filter((r) => cur(r)?.s === s).sort((a, b) => cur(b)!.n - cur(a)!.n || s * (cur(b)!.comp - cur(a)!.comp));
 /** Streaks of four weeks or more that this week, so far, goes against. From the third day on, and never in a week a holiday tilts */
 export const atRisk = (d: Streaks, L: SRow[]) => (!d.now || d.now.holiday || d.now.days < 3 ? [] : L.filter((r) => { const c = cur(r); return !!c && c.n >= RUN && !!r.now && (r.now.days || 0) >= 3 && Math.abs(r.now.comp) > d.band && Math.sign(r.now.comp) !== c.s; }).sort((a, b) => cur(b)!.n - cur(a)!.n));
-/** A store still held against its own first half-year after opening, when sales often run high or low */
-export const young = (r: SRow, week: string) => !!r.opened && (DT(week).getTime() - DT(r.opened).getTime()) / 864e5 < 364 + 182;
 /** What a holiday does to a week, in words, or nothing */
 export const holidaySay = (d: Pick<Streaks, "holidays" | "marks">, week: string) => { const h = d.holidays[week], m = d.marks?.[week]; return h ? h + " was in this week in only one of the two years, so it isn't counted." : m ? m[0] + " week in both years" + (m[1] ? ", on another weekday" : "") + ". It counts." : ""; };
 /** The best, the worst and the widest of the group's weeks or months that count */
