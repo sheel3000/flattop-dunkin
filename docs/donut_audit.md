@@ -406,6 +406,62 @@ The rule, the limits and the conditions are exam 1's. Spring and summer must eac
 
 **Settled before the run**: nothing is read again after it. If a Munchkin button without a number turns up on a scored day, the result is also given without those store-days. If that or a price 20% up or down changes the verdict, it is "not shown".
 
+## Exam 2, redone from raw rows
+
+Redone January 2, 2027, from `orc_items_day`, `orc_items_week` and `sup_order_lines` with the checker's own loader, before opening the helper's line files. **It holds: +$4.45 a store and day on Munchkins**, 1,616 store-days, 46 stores, 42 days. Every order is the same as in the helper's repaired run. The first run has the same orders on the 1,615 store-days it holds, and lacks one: 344422 on August 15.
+
+| | Gain | 95%, by day and store together | Stores better, worse, same |
+|---|---|---|---|
+| **Both stretches** | **+$4.45** | **$3.14 to $5.76** | 36, 0, 10 |
+| Spring | +$4.30 | $2.81 to $5.79 | 32, 0, 4 |
+| Summer | +$4.58 | $2.96 to $6.20 | 32, 0, 14 |
+
+Redrawn by store and day, the low end is $3.09. All 42 days are above zero. Every pack the limits allow makes $4.46, so claim B fails again.
+
+### Was "one look" broken?
+
+**It was scored twice, and that has to be said. It doesn't spoil the result.** The plan, written before, says: if a mistake is found after the result is seen, both are shown. The fault was in closing two files. Between the clearance and the second run, only the loader and its new check changed: no rule, limit, day or condition. The first run stays the result of record. Write:
+
+> Scored twice. After the first run we found that our loader had dropped 65 donut order lines and the sales of 48 store-days, one of which belonged in the result. Repaired, it gives $4.45 instead of $4.44, with the same verdicts. The first run stands. The checker's own loader gives $4.45.
+
+"Run once" and "one look" should come out of the result and the log.
+
+## Both exams side by side
+
+| | Days | Everyone takes another kind | Half do | Nobody does |
+|---|---|---|---|---|
+| Exam 1, November | 14 | +$5.82 | +$3.99 | +$2.17 |
+| Exam 2, March and summer | 42 | +$4.44 | +$2.20 | -$0.05 |
+| Exam 2, a quarter handed out first | 42 | +$4.12 | +$0.15 | -$3.81 |
+| Exam 2, half handed out first | 42 | +$3.10 | -$3.24 | -$9.57 |
+
+The flavor columns are the helper's, which are the lower ones. The checker's own, with kinds swinging 30% from day to day: +$4.01 and +$2.26 for exam 1, +$2.25 and +$0.18 for exam 2.
+
+**The claim may now be made, in "would have" words:**
+
+> On 56 days in three seasons that the rule had never seen, taking a pack of Munchkins off, where a store gets two or more of a kind, would have been worth about $4 to $6 a store a day if people take another kind when theirs is gone, and about $2 to $4 if only half do. No store came out worse. Nobody has tried it in a store yet.
+
+**Beside it, always**
+
+1. **If nobody takes another kind, there is no gain.** If a quarter is handed out during the day and only half the people take another, it is about nothing as well. Nobody has counted either.
+2. **Which stores**: the 46 Illinois stores on the donut kitchen's sheet, and only those that take two packs or more of a kind. Over both exams it changes something at 42 of them. 18 stores bring 81% of the money, mostly the big ones. Four never change. Not the other stores.
+3. At most a fifth of an order, whole packs, one pack of every kind kept. Any simple way of doing it does as well.
+4. Without the 24-hour stores exam 2 gives $3.87.
+
+**No yearly figure yet.** 56 days in three stretches aren't a year, the size hangs on two things nobody has measured, and it hasn't been tried in a store. After the live test is read on February 5, a range could be given for the stores that change, if stores have counted by then.
+
+## Do donuts run out? The hours study
+
+Read, not rebuilt: `docs/donut_sellouts.md`. **The "no" is fair as "the hours can't tell us". It isn't fair as "donuts don't run out".**
+
+- The pass lines stood before the days were opened, both questions failed, and nothing was changed after. Good.
+- **Question 1** fails by its own line (69 in 100, needed 75). There is a real pattern on average: the more rings up, the weaker the evening. It is too often wrong for one store on one day.
+- **Question 2 gives no answer.** On the look days its own check had already failed: a made-up tightness showed a 17% gap where under 5% was allowed. So the measure was known to be off before the judge days. The result says nothing about flavors either way.
+- **The owner's sentence should change**: "by flavor the hours show no sell-outs at all" reads as if flavors don't run out. Better: "by flavor, the hours can't tell us either way."
+- The commit that settles the judge days was pushed 41 seconds before the one with the answer. The order is right, but the push times can't show that the days were settled before they were opened.
+
+What follows is right: donut orders stay as they are until stores tap in flavors or count.
+
 ## Still open
 
-Exam 2 and the live test. The checker redoes each from raw rows and adds the result here.
+The live test, read on February 5. The checker redoes it from raw rows and adds the result here.
