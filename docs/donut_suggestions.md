@@ -65,7 +65,17 @@ Holidays and 65 store-days that may have sold out are left out. Cost = left at t
 | Both, half and half with the middle of the last 8 | 17.2% / 24.4% |
 
 - Better than the middle of the last 8 at 40 of 46 stores for donuts, 41 for Munchkins.
-- **Visits times donuts per check is no better than going straight from donuts** on days like these. It is kept because checks go back two years, so it carries season, holidays and snow.
+- With our own simple visits forecast, visits times donuts per check is no better than going straight from donuts with last year's season on top.
+- **With the sales and visits forecast (branch `forecast`, `forecast_days`) it is a little better.** Same 15 days, one day ahead, only what was known that morning:
+
+| Way | Donuts | Munchkins |
+|---|---|---|
+| Straight from donuts, no season | 17.6% | 24.3% |
+| In use now | 16.1% | 23.0% |
+| Checks from the `forecast` branch times donuts per check | 15.6% | 22.4% |
+| The real checks, had they been known | 14.8% | 21.9% |
+
+  So most of the miss that is left is in donuts per check, not in visits. Not switched over yet: `forecast_kept` was still empty at 5:35 PM on January 1, and 15 days around one Christmas is thin. To switch, take `visits` in `donut_expect()` from `forecast_days(day, day, null, known_to + 1)`, fall back to today's sum where there is no row, and leave `season` and the holiday's checks out, since that forecast has them. Keep our own snow step: its snow days were worse than a plain average.
 - Picked on one half of the stores and scored on the other, or picked on December 12 to 19 and scored on December 20 to 30, the settings in use come within a point of the best pick.
 - Last year's season was checked on visits over all of 2026: the miss goes from 5.5% to 5.3% (half strength is best there).
 - Tried later: pooling stores that behave alike. No gain. Limited-time flavors as a cause: not tried.
