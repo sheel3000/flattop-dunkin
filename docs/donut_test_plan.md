@@ -214,6 +214,36 @@ The morning job may work out orders for these days by itself, because the rule l
 
 Kept for the checker: one line for each store, day and rule with order, came, rung up, cost and price, so the whole thing can be added up again from the raw rows by someone else's code.
 
+## Exam 1: the result
+
+Run once, January 1, 2027, 10:31 PM Central, program a17ef93 (at commit a0dc2a7). 644 store-days, 46 stores, 14 days, November 15 to December 2 without Thanksgiving's four. One store-day left out (no register items). No store-day had too little history. Written down as it came out.
+
+**Munchkins, the main question. If everybody whose kind is gone takes another: at least $3.72 a store and day more, $5.82 on average, $8.19 at most (95%). Half take another: $3.99. Nobody does: $2.17.**
+
+| | Order | Left | Short | Gain a store and day | 95% range | Stores better, worse |
+|---|---|---|---|---|---|---|
+| **Main rule** | 662 | 326 | 0.3 | **+$5.82** | $3.72 to $8.19 | 37, 0 |
+| As it came | 731 | 394 | 0 | $0 | | |
+| Share rule, every pack the limits allow (the same) | 660 | 324 | 0.6 | +$5.81 | $3.68 to $8.22 | 36, 1 |
+| The same packs off at random | | | | +$5.63 | | |
+| Main rule without the limit of a fifth, for reading | 582 | 252 | 6.3 | +$10.33 | $6.36 to $15.34 | 38, 0 |
+| Same weekday last week | 779 | 442 | 0 | -$3.07 | -$7.30 to $1.17 | 4, 42 |
+| Version 2, the old forecast | 723 | 387 | 0.2 | +$1.76 | -$3.76 to $7.27 | 22, 24 |
+
+- **Claim A, "one pack less where two don't sell" makes more money: PASS.** All seven conditions hold. Low end at the raised bar $3.53. If the drink goes too $5.70. If a quarter of what wasn't rung up was wanted $5.70. Without any one week $4.66 or more, without the three biggest stores $5.00.
+- **Claim B, this is the rule to use: NO.** It beats nothing under the same limits: +$0.01, +$0.01 and +$0.19, low ends below zero. The gain comes from the limits. Any simple way does as well.
+- It changed 299 of the 644 store-days and made $12.54 on each of those. Every one of the 14 days was above zero ($1.33 to $11.17).
+- **Where the money is**: the third of the stores that take most $12.75, the middle third $3.74, the smallest $0.51. Nine stores take one pack of each kind already and have nothing to trim.
+- Leak tests hold: 0 of 644 orders change when the future is left in.
+- Thanksgiving's four days, apart: +$6.73 to +$11.01.
+- **What it doesn't show**: what was given away or not rung up. On December's days the checker found that if half of it was handed out before it could be sold, the gain is gone.
+
+**Donuts, for reading, no claim.** The two small things we suggest made +$0.37 (-$0.07 to $0.98): nothing shown. Version 2 made +$1.31 if everybody takes another flavor (-$6.88 to $9.20), -$7.41 if half do, -$16.14 if nobody does. The program also prints donut orders trimmed by up to a fifth: +$15 on totals. **That isn't a result**: it assumes everybody whose flavor is gone takes another, nobody asked that question beforehand, and on December such trims lost money once half the people don't. It says how much is at stake in finding out which flavors run out.
+
+**Flavors, an estimate**: at the same total our split would miss 4.9 donuts a day fewer than the store's own (2.9 to 7.1), better at 44 of 46 stores. Both sides of that come from the same picks, which lean toward what sells one at a time.
+
+By the plan, no saving is claimed until exam 2 passes as well.
+
 ## Log
 
 | When (Eastern) | What |
@@ -232,3 +262,4 @@ Kept for the checker: one line for each store, day and rule with order, came, ru
 | Jan 1, 9:03 PM | **The live test is switched on** (version `2027-01-a`, rule print c74d1128091ac3261ddce5a5bc21c8c1), after the checker's third attack found nothing. The exam program is commit a17ef93 |
 | Jan 1, 10:05 PM | Exam 2's days named anew by the coordinator, with Oracle's counts, before any was looked at (above). Exam 1 still waiting: items are in back to November 3 |
 | Jan 1, 11:05 PM | **Ready for exam 1, nothing looked at.** Items in for October 25 to December 2, 46 stores a day, but one: 345176 was closed on Thanksgiving. On November 3 (warm-up) four stores' items are 1.4 to 1.9% under net sales, cause unknown; left in. Sales by hour are in for these days too. The run: `tools/donut_exam.py` as committed in a17ef93, once with the rule as it stands, once with the future left in (leak test 1), once without the visits forecast, once two days ahead, then one `score` |
+| Jan 1, 11:31 PM | **Exam 1 run, one look.** Claim A passes, claim B doesn't (above). Nothing was changed or run again. The old forecast's named days were worked out without the weather and holiday table, which that copy doesn't have; it touches only its own four Thanksgiving figures. The line-by-line output is with the checker |
