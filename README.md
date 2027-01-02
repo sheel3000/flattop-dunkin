@@ -695,6 +695,17 @@ Every page under these three answers for the days in the top bar, next to the st
 - **Saved schedules** are never read or written by any of this. `forecast_hours()` is now `forecast_hours_between()` for one day; its numbers are the same.
 - Checks: `node app/test/schedule2.test.ts`, and `app/test/schedule.draw.ts` (flow "forecast").
 
+## Jan 2, 2027: what drives sales (branch `drivers`, database applied, not merged)
+
+- **Find money > What drives sales**, three parts: Prices and visits (`#/money/check`), Drive-thru speed (`#/money/speed`), Overnight (`#/money/overnight`). Page `pages/Drivers.tsx`, arithmetic `drivers.ts`, one read `dunkin_drivers(part)` from `kept_answers`. Worked out at 8:19 AM Central by the timer `kept-drivers` (about 10 seconds), by hand with `select public.keep_drivers();`.
+- **Crunchtime's daily count of checks changed in the week of February 23, 2026.** It was 4 to 5% under Oracle's count until then and is about 7% under since, more on free coffee and free donut days: it looks like checks that come to $0 are left out now. Against a year ago it makes visits about 3 points worse and the average check about 3 points better than they are. December 2026, same 99 stores: visits -3.9% on the daily count, -1.1% in Oracle, -1.3% by Crunchtime's own hours. This page uses Oracle's monthly count. **Every other page that holds visits or the average check against a year ago still uses the daily count** (`comp_periods`, `dunkin_years`, Streaks). From the last week of February 2027 both years are counted the new way.
+- **Prices and visits: can't tell.** Each 1% more on a store's check goes with 0.5% fewer visits, give or take 0.5. Losing small orders does the same with no price in it: orders 9% smaller than the rest going away would be enough. Menu prices are nearly equal inside a state and did not move at 46 stores from September 14 to December 31, 2026, so no store held its prices to compare with.
+- **Drive-thru speed: can't tell.** No timer feeds Oracle. Kitchen screen time reads as a service time at 2 of 87 stores, and it is longer on quiet days than on busy ones, so it times how late an order is cleared. Never call it speed.
+- **Overnight.** Midnight to 4 AM pays for one person at five of six stores and for two at one, after the same assumed 55 cents as the last-hour finding. The register shows about one person on, for one night only.
+- **Not added to the findings**: none of the three passes two tests with dollars behind it. Questions added: `drive-timer`, `menu-price-dates`, `check-count`, `night-work`.
+- **When the branch `hours` is merged**, `drivers_night_make` can take its open hours from `store_hours`. It reads them from sales by itself for now, with its own rule at the top of the function.
+- Checks: `node app/test/drivers.test.ts`, `app/test/drivers.draw.ts`.
+
 ## Locked until February 5, 2027
 
 The live donut test watches these database functions: `donut_trim`, `donut_trim_off`, `donut_special`, `donut_group`, `holiday_on` and every `donut_live_` function. Do not edit or replace them before February 5: an edit stops the test and it cannot be restarted on the same days.
