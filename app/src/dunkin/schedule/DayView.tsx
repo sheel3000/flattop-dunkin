@@ -10,10 +10,12 @@ import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { fmtD, md, money, num } from "@/dunkin/core";
 import { DAY3, DAYS, clock, h1, hoursOf, type Shift } from "@/dunkin/schedule";
-import { Dot, Mark, NotSetUp, coarse, shiftLook, useSync } from "./bits";
-import { builtFrom, builtShort, dayNeeds, daySpan, demandDay, lenWords, long, nameKey, needLine, openHours, pullEnd, pullStart, removeShift, setShift, shiftsIn, slide, snap, type At, type HourLine } from "./model";
+import { Dot, HowGood, Mark, NotSetUp, coarse, shiftLook, useSync } from "./bits";
+import { builtFrom, builtShort, dayNeeds, daySpan, demandDay, lenWords, long, nameKey, needLine, openHours, pullEnd, pullStart, removeShift, setShift, shiftsIn, showBefore, slide, snap, type At, type HourLine } from "./model";
 import type { Ctx } from "./ctx";
 
+/** "3% over", "right on it" */
+const offBy = (came: number, exp: number) => { const g = exp > 0 ? Math.round((came / exp - 1) * 100) : 0; return g ? Math.abs(g) + "% " + (g > 0 ? "over" : "under") : "right on it"; };
 const people = (n: number) => n + (n === 1 ? " person" : " people");
 const ROW = 48;
 
@@ -37,12 +39,13 @@ function DayNotes({ c, d, lines }: { c: Ctx; d: number; lines: HourLine[] }) {
   const dd = demandDay(c.demand, c.ds[d]), thin = lines.filter((x) => x.word === "thin"), heavy = lines.filter((x) => x.word === "heavy"), ly = c.demand ? c.demand.last_year.find((x) => x.weekday === d) : undefined;
   if (c.demandPart !== "ok") return <div className="border-t border-border px-4 py-4 sm:px-5">{c.demandPart === "wait" ? <div role="status" aria-label="Loading" className="h-16 animate-pulse rounded-xl bg-fu-track-soft" /> : c.demandPart === "no" ? <NotSetUp what="Your sign-in can't see this store's usual transactions." /> : <NotSetUp what="The store's usual transactions by hour aren't in the database yet, so people needed can't be shown. Shifts, hours and warnings all work without it." />}</div>;
   const has = !!dd && dd.hours.length > 0, list = (t: string, rows: HourLine[], none: string) => <div className="min-w-0"><h3 className="mb-1.5 text-[15px] font-medium text-foreground">{t}</h3>{rows.length ? <ul className="flex flex-col gap-1 text-[15px] leading-snug text-fu-body">{rows.map((x) => <li key={x.h} className="tabular-nums">{needLine(x)}</li>)}</ul> : <p className="text-[15px] text-muted-foreground">{none}</p>}</div>;
+  const fc = dd?.basis === "forecast", old = fc && showBefore(c.today) ? dd!.before : undefined, came = dd?.came;
   return <div className="flex flex-col gap-4 border-t border-border px-4 py-4 sm:px-5" data-day-notes>
     {!has ? <p className="text-[15px] text-fu-body"><b className="font-medium text-foreground">Not in yet.</b> A usual {DAYS[d]} at this store isn't on file, so there is nothing to hold the day against.</p> : <>
-      <div><h3 className="mb-2 text-[15px] font-medium text-foreground">A usual {DAYS[d]} here</h3><Tiles n={ly ? 3 : 2}><Tile l="Transactions" v={num(dd!.checks)} /><Tile l="Sales" v={money(dd!.sales)} />{ly ? <Tile l={"Same week last year, " + fmtD(ly.day, { weekday: "short", month: "short", day: "numeric" })} v={money(ly.sales)} d={[ly.checks != null ? num(ly.checks) + " transactions" : "", ly.holiday || ""].filter(Boolean).join(", ") || undefined} /> : null}</Tiles><p className="pt-2 text-[14px] leading-snug text-muted-foreground">{builtFrom(dd!, md)}</p></div>
+      <div><h3 className="mb-2 text-[15px] font-medium text-foreground">{fc ? "Expected " + DAYS[d] + ", " + md(c.ds[d]) : "A usual " + DAYS[d] + " here"}</h3><Tiles n={(2 + Number(!!ly) + Number(!!came)) as 2 | 3 | 4}><Tile l="Transactions" v={num(dd!.checks)} d={old ? num(old.checks) + " before" : undefined} /><Tile l="Sales" v={money(dd!.sales)} d={old ? money(old.sales) + " before" : undefined} />{came ? <Tile l="Came in" v={num(came.checks)} d={"transactions, " + offBy(came.checks, dd!.checks) + (old ? ". Before: " + offBy(came.checks, old.checks) : "")} /> : null}{ly ? <Tile l={"Same week last year, " + fmtD(ly.day, { weekday: "short", month: "short", day: "numeric" })} v={money(ly.sales)} d={[ly.checks != null ? num(ly.checks) + " transactions" : "", ly.holiday || ""].filter(Boolean).join(", ") || undefined} /> : null}</Tiles><p className="pt-2 text-[14px] leading-snug text-muted-foreground">{builtFrom(dd!, md)}</p>{fc ? <HowGood /> : null}</div>
       <PerControl c={c} />
       {c.per ? <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">{list("Thin hours", thin, "No hour is a whole person short.")}{list("Heavy hours", heavy, "No hour is a whole person over.")}</div> : null}
-      {c.per ? <Note about="thin and heavy hours" more={["People needed is the hour's usual transactions divided by your number, to the nearest whole person.", "Thin is a whole person short, heavy a whole person over.", "It is said, not judged: you know the store."]}>Thin is a person short, heavy a person over</Note> : null}</>}
+      {c.per ? <Note about="thin and heavy hours" more={["People needed is the hour's " + (fc ? "expected" : "usual") + " transactions divided by your number, to the nearest whole person. An hour with a visit never goes under one person. If you want two on at all times, this doesn't know it.", "Thin is a whole person short, heavy a whole person over.", "It is said, not judged: you know the store."]}>Thin is a person short, heavy a person over</Note> : null}</>}
   </div>;
 }
 
@@ -86,9 +89,9 @@ export function DayView({ c, d, setD }: { c: Ctx; d: number; setD: (d: number) =
   const on = cells.filter((q) => q[d].shifts.length).length, hol = dd?.holiday, grid = "repeating-linear-gradient(to right, var(--fu-line) 0 1px, transparent 1px " + pph + "px)";
   const side = "sticky left-0 z-[2] shrink-0 border-r border-border", stripCell = "flex shrink-0 items-center justify-center border-l border-border text-[13px] tabular-nums first:border-l-0";
   const closed = open ? [[sp.from, open[0] * 60], [(open[1] + 1) * 60, Math.min(sp.to, 1440)]].filter(([a, z]) => z > a) : [];
-  const strip = (label: string, cell: (x: HourLine | null, h: number) => React.ReactNode, cls?: string, sub?: string) => <div className="flex">
+  const old = dd?.basis === "forecast" && showBefore(c.today), strip = (label: string, cell: (x: HourLine | null, h: number) => React.ReactNode, cls?: string, sub?: string, tall = 32) => <div className="flex">
     <div className={cn(side, "flex flex-col justify-center bg-fu-sunken px-2.5 py-1.5 text-[13px] font-medium leading-tight text-foreground sm:px-4", cls)} style={{ width: nm }}>{label}{sub ? <span className="font-normal text-muted-foreground">{sub}</span> : null}</div>
-    <div className={cn("flex bg-card", cls)} style={{ width: TW }}>{hours.map((h) => <div key={h} className={stripCell} style={{ width: pph, minHeight: 32 }}>{cell(line(h), h)}</div>)}</div></div>;
+    <div className={cn("flex bg-card", cls)} style={{ width: TW }}>{hours.map((h) => <div key={h} className={stripCell} style={{ width: pph, minHeight: tall }}>{cell(line(h), h)}</div>)}</div></div>;
 
   return <Card className="overflow-clip p-0 sm:p-0" data-view="day">
     <div className="sticky top-[var(--lab,0px)] z-10 border-b border-border bg-card">
@@ -127,7 +130,9 @@ export function DayView({ c, d, setD }: { c: Ctx; d: number; setD: (d: number) =
           : <div className="sticky left-0 flex flex-col items-center gap-2 px-5 py-10 text-center" style={{ width: Wd || undefined }}><p className="text-[15px] font-medium text-foreground">Nobody on this week yet</p><p className="max-w-[420px] text-[14px] leading-snug text-muted-foreground">Add people, then tap a row at the hour a shift starts.</p></div>}
         <div className="flex border-b border-border"><div className={cn(side, "bg-card p-1.5")} style={{ width: nm }}><button type="button" aria-label="Add person" onClick={c.addPeople} className="flex h-9 w-full items-center gap-1.5 rounded-md px-1 text-[14px] font-medium text-fu-body outline-offset-[-2px] hover:bg-accent hover:text-foreground sm:px-2.5"><Icon name="plus" size={16} className="shrink-0" /><span className="truncate">Add<span className="max-sm:hidden"> person</span></span></button></div><div style={{ width: TW }} /></div>
         <div data-strip>
-          {c.demandPart === "ok" ? strip("Transactions", (x) => (x && x.checks >= 0.5 ? <span className="flex size-full items-center justify-center text-foreground" style={{ background: "color-mix(in srgb, var(--fu-blue) " + Math.round(6 + 44 * (x.checks / topTx)) + "%, var(--card))" }}>{num(x.checks)}</span> : null), "border-b border-border", "usual" + (dd && dd.n_days ? ", " + builtShort(dd) : "")) : null}
+          {c.demandPart === "ok" ? strip("Transactions", (x) => (x && x.checks >= 0.5 ? <span className="flex size-full items-center justify-center text-foreground" style={{ background: "color-mix(in srgb, var(--fu-blue) " + Math.round(6 + 44 * (x.checks / topTx)) + "%, var(--card))" }}>{num(x.checks)}</span> : null), "border-b border-border", dd?.basis === "forecast" ? "expected" : "usual" + (dd && dd.n_days ? ", " + builtShort(dd) : "")) : null}
+          {c.demandPart === "ok" && old ? <div data-before>{strip("Before", (x) => (x && (x.before || 0) >= 0.5 ? <span className="text-muted-foreground">{num(x.before!)}</span> : null), "border-b border-border [&]:font-normal text-muted-foreground", undefined, 24)}</div> : null}
+          {c.demandPart === "ok" && dd?.came ? <div data-came>{strip("Came", (x) => (x && (x.came || 0) >= 0.5 ? <span className="font-medium text-foreground">{num(x.came!)}</span> : null), "border-b border-border", "rung up")}</div> : null}
           {strip("On", (x) => (x ? <span className={x.on > 0 ? "font-medium text-foreground" : "text-fu-faint"}>{x.on > 0 ? h1(x.on) : x.checks >= 1 ? "0" : ""}</span> : null), "border-b border-border", "people")}
           {c.demandPart === "ok" ? <>
             {strip("Needed", (x) => (x && x.need != null && x.checks >= 1 ? <span className="text-foreground">{x.need}</span> : null), c.per ? "border-b border-border" : undefined, c.per ? "about" : "set your number")}
@@ -138,6 +143,6 @@ export function DayView({ c, d, setD }: { c: Ctx; d: number; setD: (d: number) =
       </div>
     </div></div>
     <DayNotes c={c} d={d} lines={lines} />
-    <div className="flex items-center gap-1 border-t border-border py-2 pl-4 pr-2 text-[14px] leading-snug text-muted-foreground sm:pl-5"><p className="min-w-0 flex-1">{touch ? "Tap a row to add a shift, a shift to change it." : "Click a row to add a shift, drag one to move it."}{sp.to > 1440 ? " Past the line at 12a is the next morning." : ""}</p><Info t="the day view" b={[touch ? "Tap a row at the hour a shift starts to add one. Tap a shift to change its times, copy it or remove it." : "Drag a shift to move it, or drag an end to stretch it. Both land on quarter hours. Click a row to add a shift at that hour.", touch ? "" : ["Keys", "Left and Right move the shift in focus, Shift with them moves its end, Alt its start."], open ? "The shaded hours have no usual transactions." : ""]} /></div>
+    <div className="flex items-center gap-1 border-t border-border py-2 pl-4 pr-2 text-[14px] leading-snug text-muted-foreground sm:pl-5"><p className="min-w-0 flex-1">{touch ? "Tap a row to add a shift, a shift to change it." : "Click a row to add a shift, drag one to move it."}{sp.to > 1440 ? " Past the line at 12a is the next morning." : ""}</p><Info t="the day view" b={[touch ? "Tap a row at the hour a shift starts to add one. Tap a shift to change its times, copy it or remove it." : "Drag a shift to move it, or drag an end to stretch it. Both land on quarter hours. Click a row to add a shift at that hour.", touch ? "" : ["Keys", "Left and Right move the shift in focus, Shift with them moves its end, Alt its start."], open ? "The shaded hours have no " + (dd?.basis === "forecast" ? "expected" : "usual") + " transactions." : ""]} /></div>
   </Card>;
 }

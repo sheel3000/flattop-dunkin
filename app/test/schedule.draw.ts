@@ -53,6 +53,10 @@ function demandFor(week: string, hols: Record<string, string> = {}, thin = false
     return { day, weekday: i, holiday: hols[day] || null, n_days: n, based_on: Array.from({ length: n }, (_, j) => addDays(day, -7 * (n - j))), basis: n ? "weekdays" : null, hours, checks: n ? Math.round(hours.reduce((a, h) => a + h.checks, 0) * 100) / 100 : null, sales: n ? Math.round(hours.reduce((a, h) => a + h.sales, 0) * 100) / 100 : null }; });
   return { allowed: true, store: STORE, week, days, last_year: [{ day: addDays(week, -364), weekday: 0, holiday: null, checks: 588, sales: 4712.4 }, { day: addDays(week, -363), weekday: 1, holiday: null, checks: null, sales: 4390 }], rate: { hourly: 14.25, from: "2026-12-03", to: "2026-12-30", days: 28 }, usual: { checks_per_labor_hour: 9.4, sales_per_labor_hour: 79.1, labor_share: 18.2, from: "2026-12-03", to: "2026-12-30", days: 27 } };
 }
+/** The same week with a forecast on its first days: fewer transactions than the average, and what came on the days that are over */
+function forecastFor(week: string, days: number, over = 0) {
+  const d = demandFor(week); return { ...d, days: d.days.map((x: any, i: number) => ({ ...x, ...(i < days ? { forecast: { made: week, ahead: i + 1, checks: Math.round(x.checks * 92) / 100, sales: Math.round(x.sales * 93) / 100, hours: x.hours.map((h: any) => ({ hour: h.hour, checks: Math.round(h.checks * 92) / 100, sales: Math.round(h.sales * 93) / 100 })) } } : {}), ...(i < over ? { came: { checks: Math.round(x.checks * 0.9), sales: Math.round(x.sales * 0.91), hours: x.hours.map((h: any) => ({ hour: h.hour, checks: Math.round(h.checks * 0.9), sales: Math.round(h.sales * 91) / 100 })) } } : {}) })) };
+}
 function actualFor(week: string) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i)).filter((d) => d < NOW.slice(0, 10)).map((day, i) => ({ day, clocked_hours: [66.5, 71.25, 69, 70.75, 73.5, 78, 72][i], overtime_hours: [0, 0, 1.5, 0, 2.25, 6, 0][i], cost: [948, 1015, 990, 1008, 1060, 1142, 1026][i], net: [4810.2, 5180.4, 5302, 5365.75, 5240.1, 5822.6, 5460][i], checks: i === 2 ? null : [570, 612, 0, 640, 618, 690, 648][i] }));
   return { allowed: true, store: STORE, week, days };
@@ -65,7 +69,7 @@ type Look = { name: string; w: number; h: number; phone: boolean; dark: boolean 
 const LOOKS: Look[] = [{ name: "phone-light", w: 390, h: 844, phone: true, dark: false }, { name: "phone-dark", w: 390, h: 844, phone: true, dark: true }, { name: "laptop-light", w: 1280, h: 800, phone: false, dark: false }, { name: "laptop-dark", w: 1280, h: 800, phone: false, dark: true }, { name: "wide-light", w: 1440, h: 900, phone: false, dark: false }];
 /** In-between sizes, drawn when WIDE_CHECK is set: a small phone, a tablet upright and a small laptop */
 if (process.env.WIDE_CHECK) LOOKS.push({ name: "small-phone", w: 360, h: 740, phone: true, dark: false }, { name: "tablet", w: 768, h: 1024, phone: true, dark: false }, { name: "small-laptop", w: 1024, h: 768, phone: false, dark: true });
-type How = { /** weeks already saved: "store|week" to rows */ saved?: Record<string, Row[]>; roster?: { people: Person[]; settings: any } | null; /** which functions are not in the database */ missing?: string[]; /** which fail outright */ down?: string[]; week?: string; view?: string; hols?: Record<string, string>; thin?: boolean; slow?: number; draft?: Row[] };
+type How = { /** weeks already saved: "store|week" to rows */ saved?: Record<string, Row[]>; roster?: { people: Person[]; settings: any } | null; /** which functions are not in the database */ missing?: string[]; /** which fail outright */ down?: string[]; week?: string; view?: string; hols?: Record<string, string>; thin?: boolean; slow?: number; draft?: Row[]; /** days of the week that have a forecast, and how many of them are over */ forecast?: number; over?: number; /** what time it is */ now?: string };
 let browser: any, shots = 0; const problems: string[] = [];
 
 async function open(look: Look, how: How = {}) {
@@ -91,7 +95,7 @@ async function open(look: Look, how: How = {}) {
     if (fn === "dunkin_schedule_get") { const s = saved[a.p_store + "|" + a.p_week]; return json(200, { allowed: true, saved: !!s, rows: s ? s.rows : [], updated_at: s ? s.at : null }); }
     if (fn === "dunkin_schedule_list") return json(200, { allowed: true, weeks: Object.keys(saved).filter((k) => k.startsWith(a.p_store + "|")).map((k) => ({ week: k.split("|")[1], people: saved[k].rows.length, updated_at: saved[k].at })) });
     if (fn === "dunkin_schedule_save") { state.sent.push({ fn, body: a }); saved[a.p_store + "|" + a.p_week] = { rows: a.p_rows, at: "2026-12-31T15:0" + (state.sent.length % 10) + ":00Z" }; return json(200, { allowed: true, saved: true, updated_at: saved[a.p_store + "|" + a.p_week].at }); }
-    if (fn === "dunkin_schedule_demand") return json(200, a.p_store === STORE ? real("demand_" + a.p_week + ".json") || demandFor(a.p_week, how.hols, how.thin) : { allowed: true, store: a.p_store, week: a.p_week, days: [], last_year: [], rate: null, usual: null });
+    if (fn === "dunkin_schedule_demand") return json(200, a.p_store === STORE ? real("demand_" + a.p_week + ".json") || (how.forecast ? forecastFor(a.p_week, how.forecast, how.over) : null) || demandFor(a.p_week, how.hols, how.thin) : { allowed: true, store: a.p_store, week: a.p_week, days: [], last_year: [], rate: null, usual: null });
     if (fn === "dunkin_schedule_actual") return json(200, a.p_store === STORE ? real("actual_" + a.p_week + ".json") || actualFor(a.p_week) : { allowed: true, store: a.p_store, week: a.p_week, days: [] });
     if (fn === "dunkin_roster_get") return json(200, { allowed: true, store: a.p_store, ...(a.p_store === STORE ? roster : { people: [], settings: {}, updated_at: null }) });
     if (fn === "dunkin_roster_save") { state.sent.push({ fn, body: a }); keepSent(fn, a);
@@ -104,7 +108,7 @@ async function open(look: Look, how: How = {}) {
     state.stray.push("rpc " + fn); return json(404, { code: "PGRST202", message: "not drawn here" });
   });
   const page = await ctx.newPage(), errors: string[] = [];
-  await page.clock.setFixedTime(new Date(NOW));
+  await page.clock.setFixedTime(new Date(how.now || NOW));
   page.on("pageerror", (e: Error) => errors.push(String(e.message)));
   page.on("console", (m: any) => { if (m.type() === "error" && !/Failed to load resource|net::ERR_FAILED/.test(m.text())) errors.push(m.text()); });
   await page.goto(ORIGIN + "/#/schedule/" + STORE + "_" + week);
@@ -385,6 +389,19 @@ flow("past", async (look) => {
   await o.ctx.close();
 });
 
+// ---- planned on the forecast: the new line, the old one next to it, the test in one line, and what came
+flow("forecast", async (look) => {
+  const o = await open(look, { ...BUILT, forecast: 5, over: 2, now: "2027-01-05T15:00:00Z", week: NEXT }), { page } = o; await o.has("Person A"); let text = await o.shot("75-forecast-week", true);
+  for (const t of ["Expected transactions", "before ", "came", "forecast", "How good: off by 6.5% a day in the test. Before: 8.3%.", "Before: the average of past weekdays, until Jan 15", "from 6 days"]) assert.ok(text.includes(t), "the week on the forecast says " + t);
+  assert.equal(await page.locator("[data-demand-row] [data-before]").count(), 5, "a thin old line on each day with a forecast"); await page.locator("[data-demand-row]").scrollIntoViewIfNeeded(); await o.shot("76-forecast-week-foot");
+  await page.getByRole("radio", { name: "Day" }).click(); await page.getByRole("tab", { name: /^Monday/ }).click(); await o.has("Expected Monday"); await page.locator("[data-strip]").scrollIntoViewIfNeeded(); text = await o.shot("77-forecast-day", true);
+  for (const t of ["Expected Monday", "before", "Came in", "under", "Forecast made", "How good: off by 6.5% a day"]) assert.ok(text.includes(t), "the day on the forecast says " + t);
+  assert.equal(await page.locator("[data-strip] > [data-before]").count(), 1); assert.equal(await page.locator("[data-strip] > [data-came]").count(), 1);
+  await page.getByRole("tab", { name: /^Saturday/ }).click(); await o.has("A usual Saturday here"); assert.equal(await page.locator("[data-strip] > [data-before]").count(), 0, "no old line where the average is still used"); await o.ctx.close();
+  // from Jan 16 the old line is gone by itself
+  const p = await open(look, { ...BUILT, forecast: 7, now: "2027-01-16T15:00:00Z", week: NEXT }); await p.has("Expected transactions"); const t2 = await p.shot("78-after-jan-15"); assert.ok(!/\bbefore \d/i.test(t2) && !t2.includes("until Jan 15"), "nothing named before is left"); assert.equal(await p.page.locator("[data-before]").count(), 0); await p.ctx.close();
+});
+
 // ---- slow and failed reads, a week changed somewhere else, and the labor notes
 flow("states", async (look) => {
   const o = await open(look, { ...BUILT, slow: 2500 }), { page } = o; await o.has("Person A"); const text = await o.shot("80-loading"); assert.ok(text.includes("Loading"), "a part still loading says Loading");
@@ -400,13 +417,13 @@ flow("states", async (look) => {
 flow("real", async (look) => {
   if (!REAL) return;
   const o = await open(look, { saved: { [STORE + "|" + NEXT]: SHEET, [STORE + "|" + THIS]: SHEET, [STORE + "|" + LAST]: SHEET }, roster: { people: ROSTER, settings: {} } }), { page } = o; await o.has("Person A");
-  let text = await o.shot("real-10-week", true); assert.ok(/from \d+ days/.test(text), "each day says how many days it is built from");
-  await page.getByRole("radio", { name: "Day" }).click(); await o.has("A usual Sunday here"); await o.shot("real-20-day", true);
-  await page.getByRole("tab", { name: /^Thursday/ }).click(); await o.has("A usual Thursday here"); text = await o.shot("real-21-day-thu", true); console.log("[real] " + look.name + " Thursday: " + (/(Built from[^.]*\.( An early read[^.]*\.)?)/.exec(text) || [""])[0]);
+  let text = await o.shot("real-10-week", true); assert.ok(/from \d+ days|forecast/.test(text), "each day says what it is built from");
+  await page.getByRole("radio", { name: "Day" }).click(); await o.has(/A usual Sunday here|Expected Sunday/); await o.shot("real-20-day", true);
+  await page.getByRole("tab", { name: /^Thursday/ }).click(); await o.has(/A usual Thursday here|Expected Thursday/); text = await o.shot("real-21-day-thu", true); console.log("[real] " + look.name + " Thursday: " + (/((?:Built from|Forecast made)[^.]*\.( An early read[^.]*\.)?)/.exec(text) || [""])[0]);
   await page.locator("[data-labor] button").click(); await o.has("Labor as you build"); await o.shot("real-30-labor-info"); await page.keyboard.press("Escape"); await tick();
-  await page.getByRole("button", { name: "The week before" }).click(); await o.has("Planned and worked"); await page.getByRole("tab", { name: /^Friday/ }).click(); text = await o.shot("real-40-this-week-fri", true); assert.ok(text.includes("Holidays usually run differently"), "New Year's Day built from ordinary Fridays says so");
+  await page.getByRole("button", { name: "The week before" }).click(); await o.has("Planned and worked"); await page.getByRole("tab", { name: /^Friday/ }).click(); text = await o.shot("real-40-this-week-fri", true); assert.ok(/Holidays usually run differently|The forecast counts it/.test(text), "New Year's Day says what it goes by");
   await page.locator("[data-planned]").scrollIntoViewIfNeeded(); await o.shot("real-41-planned");
-  await page.getByRole("button", { name: "The week before" }).click(); await o.has(/Sunday Dec 20 to Saturday Dec 26/); await o.has("Days already worked, Dec 20 to Dec 26"); await page.locator("[data-planned]").scrollIntoViewIfNeeded(); await o.shot("real-50-last-week-planned");
+  await page.getByRole("button", { name: "The week before" }).click(); await o.has("Days already worked, Dec 20 to Dec 26"); await page.locator("[data-planned]").scrollIntoViewIfNeeded(); await o.shot("real-50-last-week-planned");
   await o.ctx.close();
 });
 

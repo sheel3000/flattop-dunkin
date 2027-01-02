@@ -679,5 +679,15 @@ Every page under these three answers for the days in the top bar, next to the st
 - **For other functions**: `forecast_days(from, to, store, made)` gives checks, sales and ranges, one row a store and day; `forecast_hours(store, day)` splits a day over its hours; `forecast_day(store, day)` is the same for a page. To test something on past days, pass `made`, the morning it had to be decided.
 - **Kept**: `forecast_kept`, one row a store and morning, never changed. `how` is 'live' (Jan 1, 2027 on) or 'test' (Jan 11 to Dec 31, 2026, worked out on Jan 1, 2027). About 20 MB a year. Each month's first morning also works out what snow, cold and holidays did (`forecast_fit`, `forecast_moves`, `forecast_season`), 2 to 5 seconds.
 - **The timer** `forecast-morning` runs at 7:48 AM Central, before the suggested donut orders at 7:52. By hand: `select public.forecast_morning(true);`.
-- **Proposed, not done**: `dunkin_schedule_demand` still uses the average of up to eight past weekdays. On Nov 2 to Dec 31, 2026, seen from each Monday, its day total missed by 8.3%; this forecast by 6.8% (holidays: 13.7% and 8.3%). Hour by hour: 20.0% and 18.6%. An hour holds about 20 checks, so most of that is luck. To switch: `forecast_hours()` for days that have a forecast, today's sum otherwise.
+- **The schedule plans on it** since branch `demand`: see "The schedule plans on the forecast" below.
 - Checks: `node app/test/forecast.test.ts`, and `app/test/forecast.draw.ts` (pictures; its answers stay outside the repo).
+
+## Jan 1, 2027: The schedule plans on the forecast (branch `demand`, database file applied)
+
+- **What changed** (`20270102144000_schedule_forecast.sql`): each day of `dunkin_schedule_demand` gains `forecast` (up to 14 days ahead, from real mornings only) and `came` (what was rung up, once the day is over). Everything it answered before is still there and unchanged. In the app, `tidyDemand` plans on `forecast` where there is one and keeps the old average as `before`. Further out than 14 days the old average is still what the page uses, so a week can hold both: each day says which.
+- **One count**: the schedule counts checks by hour of sale, about 2% more than the day's own check count that the forecast is made on. `schedule_forecast()` raises the forecast by the store's own ratio over 8 weeks.
+- **The old line**, thin and gray and named "Before", shows until Jan 15, 2027 (`BEFORE_UNTIL` in `schedule/model.ts`) and then goes by itself.
+- **The floor**: people needed is transactions over transactions for one person, never under one in an hour with a visit. An hour that had a visit on the old line keeps its one person even when the forecast is under one visit, also after Jan 15. There is no setting for a bigger least crew.
+- **The test** (`TEST` in `schedule/model.ts`): every store and day of the weeks from Nov 1 to Dec 31, 2026, seen from the Sunday each week starts, both lines on the same count. A day's transactions missed by 6.5%, before 8.3%. Holidays and Christmas weeks 8.7% and 13.7%, ordinary days 5.8% and 6.5%. By the hour 18.6% and 20.0%.
+- **Saved schedules** are never read or written by any of this. `forecast_hours()` is now `forecast_hours_between()` for one day; its numbers are the same.
+- Checks: `node app/test/schedule2.test.ts`, and `app/test/schedule.draw.ts` (flow "forecast").
