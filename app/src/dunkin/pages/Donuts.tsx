@@ -13,7 +13,7 @@ import { DonutOrders } from "@/dunkin/pages/DonutOrders";
 import { DonutCount } from "@/dunkin/pages/DonutCount";
 import { DonutPilot } from "@/dunkin/pages/DonutPilot";
 import { Billed, ByStore, PiecePrices, Products } from "@/dunkin/pages/DonutsPeriod";
-import { DonutSuggest } from "@/dunkin/pages/DonutSuggest";
+import { DonutStanding } from "@/dunkin/pages/DonutStanding";
 
 export type StoreD = { code: string; name: string | null; days?: { day: string; total: number; units: number; store_changes: number | null }[]; products?: { name: string; category: string | null; units: number; total: number; price: number | null }[]; invoices?: { invoice_date: string; total: number }[]; fees?: { name: string; total: number }[] };
 const SUB = "Orders from the central kitchen";
@@ -130,7 +130,7 @@ export function Donuts() {
   useS(); const tabs = <SubTabs page="donuts" tabs={TABS} cur={S.sub} />;
   if (S.sub === "count") return <Page title="Donuts" sub="What is in the case, morning and close" tabs={tabs}><DonutCount /></Page>;
   if (S.sub === "pilot") return <Page title="Donuts" sub="Counts, what sells by kind, and the pilot" tabs={tabs}><DonutPilot /></Page>;
-  if (S.sub === "suggest") return <Page title="Donuts" sub="What we would order, store by store" info={["Worked out each morning from what the register rang up, the store's checks, the weekday, holidays and snow. It is only shown here: nothing is ordered, changed or sent."]} tabs={tabs}><DonutSuggest /></Page>;
+  if (S.sub === "suggest") return <Page title="Donuts" sub="What to change on the standing orders" info={["Worked out each morning from what came and what was rung up. It is only shown here: nothing is ordered, changed or sent."]} tabs={tabs}><DonutStanding /></Page>;
   return <ByPeriod />;
 }
 function ByPeriod() {

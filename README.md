@@ -638,9 +638,11 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - **Donuts > Orders** now opens on **Suggested** (`#/donuts/suggest`, `?day=`, `?store=`, `?cost=1..3`); the page that was there is the pill "What came" (`#/donuts/orders`, same address). Files: `pages/DonutSuggest.tsx`, `donutsuggest.ts`.
 - **It only shows.** No button orders, sends or saves.
 - **Database**: `20270102120000` to `20270102122500`. Morning job `kept-suggest`, 7:52 Central. The test is one command: `select public.donut_test();`.
-- **By type** (branch `suggest2`, database applied): donuts are ordered kind by kind, and the score counts a flavor running out. Migrations `20270102160000` to `20270102163500`, `docs/donut_types.md`. "Glazed 2" and "Chocolate" are Munchkin buttons, never donuts.
+- **Since the evening of Jan 1, 2027** (branch `suggest2`): Suggested shows **what to change on each store's standing order**, Munchkins first (`pages/DonutStanding.tsx`, `donutstanding.ts`, `dunkin_donut_standing()`, worked out at 7:57 by `kept-standing`). Donuts have no general cut: nobody can tell which flavors run out. No savings are shown until the tests are in. The rule is `donut_trim()` and `donut_trim_off()`.
+- **DON'T EDIT UNTIL FEBRUARY 5, 2027** (it stops the live test, which can't be restarted on the same days): `donut_trim`, `donut_trim_off`, `donut_special`, `donut_group`, `holiday_on`, `donut_live_score`, `donut_live_keep`, `donut_live_guard`, `donut_live_print`, `donut_live_prints`, `donut_live_text`, `donut_live_check`. Leave `donut_suggest_set` and the old forecast's functions alone too: the rivals would no longer be saved.
+- **The tests, what may be claimed, and the log of every version tried**: `docs/donut_test_plan.md`. The program: `tools/donut_exam.py`. By flavor, withdrawn dollars and all: `docs/donut_types.md`. "Glazed 2" and "Chocolate" are Munchkin buttons, never donuts.
+- **Checks**: `npx tsx app/test/donutstanding.test.ts`, `app/test/donutstanding.draw.ts`.
 - **How it works, the test, what was tried and the gaps**: `docs/donut_suggestions.md`. No yearly dollar figure goes on the page until the test on days it never saw is in.
-- **Checks**: `node app/test/donutsuggest.test.ts`, and `app/test/donutsuggest.draw.ts`.
 
 ## Jan 1, 2027: Labor, Buying and Donuts by day, week, month or range (branch `period-ops`, not live)
 
