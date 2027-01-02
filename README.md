@@ -486,6 +486,8 @@ Before this, a chart's label opened in six different ways or not at all: bar lis
 - Moving along a chart draws only the card. The highlight is an attribute on the page's own elements, so no chart and no page is drawn again.
 - `Ranked` takes `whole={{ n: "All sales", v }}` and a `SortTable` column takes `adds` when the rows add up to something: the card then gives the share and the total. Leave both out for averages and rates.
 
+**Which picture for which question:** docs/look.md, and the gallery at `/kit.html`.
+
 **Labels on charts.** The rule is `labelled` in `charts.tsx`:
 
 1. 8 bars or fewer, and every number fits: each bar has its number. Otherwise only the picked one (or the latest), the highest and the lowest; the rest are in the card. A day's hours label the highest only. A single line labels its latest, highest and lowest; two or three lines each label their latest.

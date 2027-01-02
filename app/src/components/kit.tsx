@@ -27,18 +27,18 @@ export function Page({ title, sub, info, tags, right, tabs, children }: { title:
   );
 }
 /** A card: a short title, at most one short line under it, tags for what changes how a number is read, and the full story behind the "i" */
-export function Card({ title, sub, tags, right, info, about, className, body, children, ...p }: Omit<React.ComponentProps<"section">, "title"> & { title?: React.ReactNode; /** one line, about 60 characters */ sub?: React.ReactNode; /** <Tag>, kept in sight */ tags?: React.ReactNode; right?: React.ReactNode; info?: Why[]; /** what the "i" is called when the title isn't plain words */ about?: string; body?: string }) {
+export function Card({ title, say, sub, tags, right, info, about, className, body, children, ...p }: Omit<React.ComponentProps<"section">, "title"> & { title?: React.ReactNode; /** the takeaway, worked out from the rows (components/takeaway.ts): it takes the big line and the title goes small above it. null keeps the plain title */ say?: string | null | false; /** one line, about 60 characters */ sub?: React.ReactNode; /** <Tag>, kept in sight */ tags?: React.ReactNode; right?: React.ReactNode; info?: Why[]; /** what the "i" is called when the title isn't plain words */ about?: string; body?: string }) {
   return (
     <section className={cn("flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-fu-card sm:p-5", className)} {...p}>
-      {title ? <CardHead title={title} sub={sub} tags={tags} right={right} info={info} about={about} className="mb-3" /> : null}
+      {title ? <CardHead title={title} say={say} sub={sub} tags={tags} right={right} info={info} about={about} className="mb-3" /> : null}
       <div className={cn("flex min-h-0 flex-1 flex-col", body)}>{children}</div>
     </section>
   );
 }
 /** The top of a card on its own, for a card whose table runs edge to edge (Card with p-0): give it className="p-4 sm:px-5" */
-export function CardHead({ title, sub, tags, right, info, about, className }: { title: React.ReactNode; sub?: React.ReactNode; tags?: React.ReactNode; right?: React.ReactNode; info?: Why[]; about?: string; className?: string }) {
+export function CardHead({ title, say, sub, tags, right, info, about, className }: { title: React.ReactNode; say?: string | null | false; sub?: React.ReactNode; tags?: React.ReactNode; right?: React.ReactNode; info?: Why[]; about?: string; className?: string }) {
   return <div className={cn("flex flex-wrap items-start justify-between gap-x-3 gap-y-2", className)}>
-    <div className="min-w-0 flex-1 basis-[min(55%,15rem)]"><h2 className="text-wrap text-[17px] font-medium leading-[1.4] tracking-[-0.015em] text-foreground">{title}{info ? <span className="inline-flex align-middle"><Info t={about || (typeof title === "string" ? title : "this card")} b={info} className="-my-1.5 ml-0.5" /></span> : null}</h2>{sub || tags ? <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", tags && "mt-0.5")}>{sub ? <p className="text-[14px] leading-snug text-muted-foreground">{sub}</p> : null}{tags}</div> : null}</div>
+    <div className="min-w-0 flex-1 basis-[min(55%,15rem)]"><h2 className={cn("text-wrap font-medium", say ? "text-[14px] leading-[1.35] text-muted-foreground" : "text-[17px] leading-[1.4] tracking-[-0.015em] text-foreground")}>{title}{info ? <span className="inline-flex align-middle"><Info t={about || (typeof title === "string" ? title : "this card")} b={info} className="-my-1.5 ml-0.5" /></span> : null}</h2>{say ? <p data-say className="mb-0.5 text-balance text-[18px] font-medium leading-[1.3] tracking-[-0.015em] text-foreground">{say}</p> : null}{sub || tags ? <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", tags && "mt-0.5")}>{sub ? <p className="text-[14px] leading-snug text-muted-foreground">{sub}</p> : null}{tags}</div> : null}</div>
     {right ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{right}</div> : null}
   </div>;
 }
@@ -82,12 +82,12 @@ export function Drawer({ open, onClose, title, sub, children, foot, wide }: { op
 }
 export const Stat = ({ l, v, d, bad, className }: { l: React.ReactNode; v: React.ReactNode; d?: React.ReactNode; bad?: boolean; className?: string }) => <div className={cn("min-w-0", className)}><p className="text-[14px] text-muted-foreground">{l}</p><p className={cn("text-[21px] font-medium leading-tight tracking-[-0.025em] tabular-nums", bad ? "text-fu-negative-text" : "text-foreground")}>{v}</p>{d ? <p className="text-[14px] text-muted-foreground">{d}</p> : null}</div>;
 /** A number in its own small box: the value, its change, a few words, and a tiny line of how it has run. Red only when it needs a look. With onClick it is a button, ringed when it is the one picked */
-export function Tile({ l, v, d, chg, trend, bad, on, onClick, className }: { l: React.ReactNode; v: React.ReactNode; /** a few words under it */ d?: React.ReactNode; /** <Move> or <Chg> */ chg?: React.ReactNode; /** the last days or months, oldest first */ trend?: (number | null)[]; bad?: boolean; on?: boolean; onClick?: () => void; className?: string }) {
+export function Tile({ l, v, d, chg, trend, trendL, bad, on, onClick, className }: { l: React.ReactNode; v: React.ReactNode; /** a few words under it */ d?: React.ReactNode; /** <Move> or <Chg> */ chg?: React.ReactNode; /** the last days or months, oldest first */ trend?: (number | null)[]; /** what the tiny line covers, under it: "Last 14 days" */ trendL?: string; bad?: boolean; on?: boolean; onClick?: () => void; className?: string }) {
   const C: any = onClick ? "button" : "div", T = (trend || []).filter((x): x is number => x != null);
   return <C type={onClick ? "button" : undefined} aria-pressed={onClick ? !!on : undefined} onClick={onClick} className={cn("flex min-w-0 flex-col rounded-[12px] px-3 py-2.5 text-left", bad ? "bg-fu-negative-soft" : "bg-fu-track", onClick && "transition-colors hover:bg-fu-selected", on && "ring-2 ring-[var(--fu-blue)]", className)}>
     <span className="block text-[14px] leading-snug text-muted-foreground">{l}</span><span className={cn("block text-[21px] font-medium leading-tight tracking-[-0.025em] tabular-nums", bad ? "text-fu-negative-text" : "text-foreground")}>{v}</span>
     {d || chg ? <span className="mt-0.5 flex min-h-6 flex-wrap items-center gap-x-1.5 text-[14px] leading-snug text-muted-foreground [&_[data-chg]]:bg-transparent [&_[data-chg]]:px-0">{chg}{d}</span> : null}
-    {T.length > 2 ? <span className="mt-auto block pt-1.5"><Spark fluid v={T} w={120} h={26} /></span> : null}</C>;
+    {T.length > 2 ? <span className="mt-auto block pt-1.5"><Spark fluid v={T} w={120} h={26} />{trendL ? <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">{trendL}</span> : null}</span> : null}</C>;
 }
 /** Tiles side by side: two across on a phone, up to six on a laptop. A row is never left with one wide hole */
 export const Tiles = ({ children, n, className }: { children: React.ReactNode; /** how many across on a laptop */ n?: 2 | 3 | 4 | 5 | 6; className?: string }) => { const c = n || Math.min(6, Math.max(2, React.Children.toArray(children).length)); return <div className={cn("grid grid-cols-2 gap-2", c === 3 ? "md:grid-cols-3" : c === 4 ? "md:grid-cols-4" : c === 5 ? "md:grid-cols-5" : c === 6 ? "md:grid-cols-3 xl:grid-cols-6" : "", React.Children.toArray(children).length % 2 && "max-md:[&>*:last-child]:col-span-2", className)}>{children}</div>; };
