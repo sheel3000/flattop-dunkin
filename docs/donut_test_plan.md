@@ -254,13 +254,13 @@ By the plan, no saving is claimed until exam 2 passes as well.
 
 Run once, January 1, 2027, 11:13 PM Central, both programs as cleared (e9a9be5). 1,615 store-days, 46 stores, 42 days: March 8 to 28 and July 26 to August 15, 2026. All 552 store-weeks on file and whole. Left out: 279 store-days without a kitchen delivery on file (mostly stores that weren't on the order sheet yet in spring), 38 without register items or doubled by Oracle. **The independent checker hasn't redone it yet.**
 
-**Munchkins, the main question. Without the packs the rule takes off, it would have made $4.44 a store and day more, if everybody whose kind is gone takes another ($3.08 to $5.83, 95%). Half take another: $2.20. Nobody does: nothing (-$0.05).**
+**Munchkins, the main question. Ordering without the packs the rule takes off would have made $4.44 a store and day more, if everybody whose kind is gone takes another ($3.08 to $5.83, 95%). Half take another: $2.20. Nobody does: nothing (-$0.05).**
 
 | | Days | Order | Left | Gain a store and day | 95% range | Stores better, worse |
 |---|---|---|---|---|---|---|
 | **Both together, the result** | 42 | 583 (came: 649) | 247 | **+$4.44** | $3.08 to $5.83 | 36, 0 |
 | Spring on its own | 21 | 590 | 242 | +$4.31 | $2.80 to $5.95 | 32, 0 |
-| Summer on its own | 21 | | | +$4.57 | $3.02 to $6.22 | 32, 0 |
+| Summer on its own | 21 | 578 | 252 | +$4.57 | $3.02 to $6.22 | 32, 0 |
 
 - **Claim A, "one pack less where two don't sell" makes more money: PASS**, in both seasons, all seven conditions. Low end at the raised bar $2.88. If the drink goes too $3.84. Price 20% down +$4.57, 20% up +$4.32: the sign doesn't turn.
 - **Claim B, this is the rule to use: NO**, as in exam 1. Every pack the limits allow does as well (+$4.45).
