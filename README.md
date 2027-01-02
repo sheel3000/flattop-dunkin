@@ -656,3 +656,15 @@ Every page under these three answers for the days in the top bar, next to the st
 - **Book stock** leaves out lines with no storage place on every date, and dates with fewer than 20 stores.
 - **Shared code**: `app/src/dunkin/between.tsx`.
 - **Checks**: `app/test/ops.draw.ts` draws any address from saved answers named `<function>__<from>_<to>.json`. `home.draw.ts` now wants one file for each part of a question (`dunkin_insights_list.json`, `dunkin_streaks_card.json`).
+
+## Jan 1, 2027: what donuts cost, sell for and keep (branch `donutmoney`, database applied, not merged)
+
+- **Donuts > Prices and fees > What they earn** (`#/donuts/earn`, `pages/DonutMoney.tsx`, arithmetic in `donutmoney.ts`): follows the day, week, month or range and the stores in view. One line on the Donuts overview and a card on a store's page read the same function.
+- **Database** (`20270102170000_donut_money_days.sql`, `20270102171000_donut_money.sql`, applied): `donut_money_days` (one row a store and day: what came, what it cost, every button's dollars), `donut_kinds`, `donut_menu_prices`. `dunkin_donut_money(from, to, store)` for members, under 0.2 seconds. `donut_money(store, days)` service side, for the suggested order: cost and price a piece, kept, one missed against one left. Timer `donut-money`, 22 past every hour. After loading older register items: `select public.donut_money_refresh(date 'from', date 'to');`.
+- **Every store, not only Supplyit's**: the 57 stores that aren't on the Supplyit sign-in are costed from Crunchtime's copy of the kitchen's bills (vendor SUP). That is also why the kitchen is $768K in Crunchtime for December 2026 and $311K in Supplyit: $467K of it is those 57 stores.
+- **Two price lists**: Illinois, and Indiana with Michigan. A glazed donut is 31.6 and 35.4 cents, a glazed Munchkin 6.3 and 11. Why isn't on file (question `kitchen-lists`).
+- **The kitchen's fees are by week, the same whatever is ordered** ($160 a store, $210 at five, $360 at one), on every weekly invoice since 2025 but for a few one-time lines. Ordering less saves none of them, so they are never in the cost of a piece.
+- **Delivery prices**: an app's price is a quarter over the menu's. In 3,073 store hours with no donut check from register centers 19, 20 or 21, all but one rang up at the menu price; above it only when one of those was there. That is how pieces sold on the apps are told apart (`apd`, `apm`).
+- **Taken off the price**: offers that name a donut or Munchkins. **Not taken off**, because it isn't on file by store: a senior's 10%, app money off an order, the free bakery reward. Oracle has it by item for the whole company on December 31: 1.8% of donut dollars in all, 1.0% from offers that name one.
+- **Left** is what came minus what was rung up. It isn't a count. Days when more was rung up than came (big orders, yesterday's donuts) make what is kept read high, and the store's row says so.
+- **Checks**: `node app/test/donutmoney.test.ts`; `app/test/ops.draw.ts` with `donuts/earn?when=2026-12`.
