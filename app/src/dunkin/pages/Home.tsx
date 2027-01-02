@@ -3,6 +3,7 @@
 // Nothing is judged except against the owner's one target, and that one is colored only once he says what it counts.
 import { TopInsights } from "@/dunkin/money/parts";
 import { HomeQuestions } from "@/dunkin/money/questions";
+import { HomeTodo } from "@/dunkin/todoparts";
 import { ClockTag } from "@/dunkin/clock";
 import * as React from "react";
 import { BLUE, Mark, Trend } from "@/components/charts";
@@ -205,6 +206,7 @@ export function Home() {
       {!P ? wait || <Card><None icon="clock" t={"Nothing on file for " + v.label} /></Card> :
         sub === "worth" ? <><WorthTab L={list} ready={ready} w={own ? null : d} missing={own ? [] : missing} busy={own ? "" : busy} v={own ? v : undefined} tags={in7 || <Part v={v} d={P} labor />} />{own ? <PeriodGaps v={v} d={P} /> : null}</> :
         sub === "ranks" ? <RanksTab w={null} L={PS} fd={null} day={S.day} by={rankBy} setBy={setRankBy} P={P} /> : <>
+          <HomeTodo />
           <PeriodHead v={v} d={P} codes={codes} />
           <PeriodLine v={v} d={P} />
           <HomeAhead />
@@ -219,6 +221,7 @@ export function Home() {
     </Page>;
   }
   return <Page title="Home" sub={lede} tabs={tabs} info={[["Source", "Read from Crunchtime, which has each day the morning after. Today as it happens is on the Today page."], ["No grades", "Only food cost has a target, and every other number is a store against its own history or against the middle store."]]}>
+    {sub === "" ? <HomeTodo /> : null}
     {w.err && !d ? <Oops t={w.err} again={w.again} /> : !d || !h ? <><Wait h={innerWidth < 768 ? 520 : 330} /><Wait h={340} /></> :
       sub === "ahead" ? <AheadTab /> :
       sub === "worth" ? <WorthTab L={L} ready={short} w={d} missing={missing} busy={busy} /> :

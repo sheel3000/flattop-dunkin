@@ -759,6 +759,19 @@ The live donut test watches these database functions: `donut_trim`, `donut_trim_
 - **The business day**: the register's day turns at midnight. Two 24-hour stores shut from about 4 PM on Christmas Eve to midnight after Christmas: the checks from midnight to 4 AM sit on the 24th, before closing, and none on the 25th. The clock keeps a shift whole on one day, it is not cut at midnight (a punch at the 24-hour stores is longer than elsewhere, 7.8 hours against 7.1, where a cut would make it shorter). Which day a night shift lands on can't be seen without punch times, which are not kept. Weekly totals are right either way.
 - Checks: `app/test/hours.test.ts`, `app/test/schedule2.test.ts`, `app/test/hours.draw.ts`, `app/test/schedule.draw.ts` (flow "hours").
 
+## Jan 2, 2027: To do (branch `todo`, database files applied, not merged)
+
+- **Where**: To do, right after Home (`#/todo` My list, `#/todo/stores` Every store, `#/todo/week` The week), and a card at the top of Home. The owner's page on it: `docs/products/todo.md`. Logic and words: `app/src/dunkin/todo.ts`; pieces: `todoparts.tsx`; page: `pages/Todo.tsx`.
+- **Database** (`20270103030000` to `20270103034000`): `todo_rules` (each rule on or off, how many at once, days to do it, how long it stays away), `todo_tasks`, `todo_log`, `todo_runs`, `todo_people` (job and stores, apart from who gets in; empty), `todo_week`, `todo_week_log`, `todo_ticks`. Members: `dunkin_todo()`, `dunkin_todo_save(p, id)`, `dunkin_todo_week_save(p, key)`. Nothing is ever taken away.
+- **A to-do about a finding is a row in `finding_marks`**, shared with Results, and written only through `dunkin_finding_mark` and `finding_mark_propose`. `dunkin_todo()` shows both kinds as one list: ids start with `t` or `f`. Today those are labor and visits.
+- **To add a rule**: a row in `todo_rules`, a branch in `todo_found()` and one in `todo_over()` (or a finding's name in `todo_rules.finding` and its words in `todo_finding_words()`).
+- **The timer** `todo-morning` is ON, 8:25 AM Central. First run on January 2. Running it twice makes nothing twice.
+- **Visits** (`todo_visits()`): one store at a time, at least 8 points worse than the middle store in the same state and hours, never one with a new sister store nearby. It reads the finding, which counts visits by the hour and leaves out stores still settling in.
+- **Off**: the morning message: `morning()` writes it, the screen shows it, nothing sends it, and `todo_people.digest` is false for everybody.
+- **When somebody joins**: a row in `todo_people` with their job and stores. A store manager then sees only their stores' to-dos, on the server too. Until somebody has a job, its to-dos come to the owner.
+- **Size** decides the order: dollars a year, sales at a quarter, a bill at half, and set numbers for what has no dollars (questions 4,000, schedule 3,000, reviews 1,500). It is never shown.
+- **Checks**: `node app/test/todo.test.ts`, `app/test/todo.draw.ts` (pictures and presses), `supabase/checks/todo.sql` (a local Postgres with made-up stores).
+
 ## Jan 2, 2027: What to order (branch `orderguide`)
 
 - **Buying > Orders > What to order** (`#/orders/guide`, a store with `?store=<number>`; `pages/OrderGuide.tsx`, `orderguide.ts`). A store's usual National DCP order for the next truck: the average of its last 8 trucks, rounded to a case. Tap a thing to say what's on the shelf or to put in your own number; copy the list or download the sheet. Nothing is ordered or sent, and what is put in stays in the browser (`ft-order-<store>-<truck day>`).

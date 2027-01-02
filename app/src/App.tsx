@@ -33,6 +33,7 @@ import { qualitySlot } from "@/dunkin/pages/Quality";
 import { Profit } from "@/dunkin/pages/Profit";
 import { Reviews } from "@/dunkin/pages/Reviews";
 import { FoodReviews } from "@/dunkin/reviews/parts";
+import { Todo } from "@/dunkin/pages/Todo";
 import { Goals } from "@/dunkin/pages/Goals";
 import { Results } from "@/dunkin/pages/Results";
 
@@ -52,6 +53,7 @@ P.home = () => (S.sub === "food" ? <Food /> : <Home />);
 P.money = () => (DRIVES.includes(S.sub) ? <Drivers /> : <Money />);
 P.profit = Profit;
 P.store = Store;
+P.todo = Todo;
 P.goals = Goals;
 P.results = Results;
 P.reviews = Reviews; qualitySlot.reviews = FoodReviews;

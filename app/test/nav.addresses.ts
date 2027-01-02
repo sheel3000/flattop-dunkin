@@ -13,6 +13,7 @@ export const WAS: Record<string, string> = {
   "donuts": "Donuts > Overview > Billed", "donuts/suggest": "Donuts > Orders > Suggested", "donuts/orders": "Donuts > Orders > What came", "donuts/day": "Donuts > Overview > Billed", "donuts/stores": "Donuts > Overview > By store", "donuts/rung": "Donuts > Delivered and rung up > Compare", "donuts/count": "Donuts > Delivered and rung up > Count the case", "donuts/pilot": "Donuts > Delivered and rung up > Pilot", "donuts/products": "Donuts > Prices and fees > Products and fees", "donuts/prices": "Donuts > Prices and fees > Price for one piece", "donuts/earn": "Donuts > Prices and fees > What they earn", "donuts/back": "Donuts > Money back",
   "goals": "Profit > Goals", "results": "Profit > Results",
   "reviews": "Guests > Reviews", "reviews/inbox": "Guests > To answer", "reviews/stores": "Guests > By store", "reviews/topics": "Guests > Topics", "reviews/100001": "Guests",
+  "todo": "To do > My list", "todo/stores": "To do > Every store", "todo/week": "To do > The week",
   "data": "Settings > Data", "emails": "Settings > Emails", "settings": "Settings > Accounts > People", "settings/people": "Settings > Accounts > People", "settings/account": "Settings > Accounts > Your account",
   "money/hour": "Find money",
   "money/check": "Find money > What drives sales > Prices and visits",
