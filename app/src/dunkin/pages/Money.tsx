@@ -17,6 +17,7 @@ import { ICON, OneByOne, SureTag, linesOf, TAG, city, dollars, nm, sub, type Ass
 import { leftOf, often, type LRow } from "@/dunkin/donutorders";
 import { CLOCK_ABOUT, ClockCard } from "@/dunkin/clock";
 import { grew } from "@/dunkin/samestores";
+import { TrySlow } from "@/dunkin/pages/SlowHours";
 import { MarkButton } from "@/dunkin/money/mark";
 import { BaconWhy, DrinkWhy, useWhyOf } from "@/dunkin/money/why";
 import { FindingQuestions, LaborStores, LaborTold, QUESTIONS_ABOUT, QuestionsTab, useTold } from "@/dunkin/money/questions";
@@ -111,7 +112,7 @@ function Bacon({ d, row }: P) {
       "Each store is held against the middle store in its state (Indiana and Michigan together), in each of two stretches on their own" + (book ? ", " + wk(d.from, d.half) + " and " + wk(d.half, d.to) + " weeks long" : "") + ". The smaller gap is used, and it has to be " + Math.round(d.assume.bacon_over * 100) + "% or more.",
       reg.length > 0 && ["No book at " + count(reg.length, "store"), reg.map((s) => nm(s.code)).join(", ") + ": strips are counted from the register's own lines on " + Math.min(...reg.map((s) => s.item_days)) + " days or more, and carried over two quarters by visits. That is less sure."],
       left.length > 0 && ["Not judged yet", left.map(nm).join(", ") + ". No book, and fewer than ten days of item sales on file. They join by themselves as the days come in."],
-      "It does not say where the bacon went: portions, waste, stock on the shelf, or items rung under another button.", shaky.size > 0 && ["Less sure", "These stores buy more than the recipes explain, but for their sales they bought about the usual in half or more of the quarters since July 2025. Look there last."], ["Against the recipe", "This holds a store against the middle store in its state. The middle store itself buys more bacon than its recipes use: see Should have used."]]} right={<See label="Bacon against the recipe" onClick={() => go("use", "P10775")}>Against the recipe</See>}>
+      "It does not say where the bacon went: portions, waste, stock on the shelf, or items rung under another button.", shaky.size > 0 && ["Less sure", "These stores buy more than the recipes explain, but for their sales they bought about the usual in half or more of the quarters since July 2025. Look there last."], ["Against the recipe", "This holds a store against the middle store in its state. The middle store itself buys more bacon than its recipes use: see Over-ordered."]]} right={<See label="Bacon against the recipe" onClick={() => go("use", "P10775")}>Against the recipe</See>}>
         <Ranked wide word="stores" first={8} rows={on.map((s) => ({ k: s.code, name: nm(s.code), sub: shaky.has(s.code) ? "Less sure: near normal for its sales" : city(s.code), side: k(s.usd_year) + " a year", t: pct0(s.least), v: s.least, store: s.code }))} /></Card></>}
       right={<Check k="bacon" t={["Do a portion check at the top three stores.", "Count the bacon for one week, start and end.", "Is anything with bacon rung under a button that doesn't say so?"]} />} /></>;
 }
@@ -197,6 +198,7 @@ export function Money() {
   if (S.sub === "questions") return <Page title="Find money" sub="What to ask, and what they said" tabs={tabs} tags={tags} info={QUESTIONS_ABOUT}><QuestionsTab /></Page>;
   const all = linesOf(rows), show = all.filter((r) => t === "All" || TAG[r.tag] === t), A = q.d.assume;
   return <Page title="Find money" sub="Where to look first, in dollars a year" tabs={tabs} tags={scoped ? tags : undefined} info={["Findings from the sales, labor, hours, items and bills on file, most dollars first. Where there is a range, the low end is shown. Where only some days could be measured, the dollars are for those days.", ["Never added together", "Cost to cut is money that could stay in the business. Lost sales are sales, not profit. Some findings also overlap: closing an hour earlier cuts labor at a store that may be on the labor list."], ["One assumption to know", "Where sales are turned into what is left after them, " + Math.round(A.keep * 100) + " cents of the dollar is assumed: after food and paper, royalty, ad fund and card fees. Those rates aren't on file."], "Each finding had to hold up a second way, or in a second period. Many ideas were tested, so one could still look good by luck. Check first, then act.", "These are patterns in records. They don't say why, and they aren't about any person.", asOf ? asOf + ". It is worked out again with the daily read." : ""]}>
+    {t === "All" ? <TrySlow /> : null}
     <Card title={num(show.length) + (show.length === 1 ? " finding" : " findings")} right={<Chips label="Kind of finding" o={TAGS} v={t} on={setT} n={(x) => all.filter((r) => x === "All" || TAG[r.tag] === x).length} />}>{show.length ? <Found rows={show} A={A} split={t === "All"} /> : <None t="Nothing here right now" icon="check" />}</Card>
   </Page>;
 }

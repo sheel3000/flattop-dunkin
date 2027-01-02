@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { host } from "@/lib/host";
 import { moved } from "@/dunkin/nav";
 import { holding, lastIn, read as readWhen, step, view, write as writeWhen, type Kind, type Period, type View } from "@/dunkin/period";
+import { slowAt, stretchOf, type Slow } from "@/dunkin/slow";
 export type { Kind, Period, View };
 
 export const db = createClient("https://aivtwfnbawtiprbtsgma.supabase.co", "sb_publishable_jfJnn7N7ROwQ2KJCtqU4ag_K7zyGvAA");
@@ -57,8 +58,14 @@ export const shown = (): View => view(S.per, H.all, canNow() || ["day"]);
 export function usePeriod(can?: Kind[]): View {
   useS(); const id = useRef({}), key = (can || ["day", "week", "month", "range"]).join(), at = here();
   useLayoutEffect(() => { const me = id.current; live.set(me, { at, can: key.split(",") as Kind[] }); last[at] = canNow()!; notify(); return () => { live.delete(me); }; }, [key, at]);
-  return view(S.per, H.all, key.split(",") as Kind[]);
+  return view(key.includes("range") ? slowed() : S.per, H.all, key.split(",") as Kind[]);
 }
+// ---- a screen whose numbers need weeks: one day picked at the top means the weeks or months that end on it (slow.ts)
+let slowPick: { at: string; n: number } | null = null;
+/** What the screen shown does about one day, and how many days it shows now. null when it isn't such a screen or something longer is picked */
+export function slowNow(): (Slow & { n: number }) | null { const s = S.per.k === "day" && H.LATEST ? slowAt(S.page, S.sub) : null; return s ? { ...s, n: slowPick && slowPick.at === S.page + (S.page === "reviews" ? "" : "/" + S.sub) ? slowPick.n : s.start } : null; }
+export function setSlow(n: number) { slowPick = { at: S.page + (S.page === "reviews" ? "" : "/" + S.sub), n }; notify(); }
+const slowed = (): Period => { const s = slowNow(); return s ? stretchOf(S.per.to, s.n, H.all[0] || S.per.to) : S.per; };
 export const go = (page: string, sub?: string) => { const h = withWhen("#/" + page + (sub ? "/" + encodeURIComponent(sub) : "")); if (location.hash === h) set({ peek: null }); else location.hash = h; };
 export const setDark = (d: boolean) => { try { localStorage.setItem("ft-dark", d ? "1" : "0"); } catch { /* only this visit */ } set({ dark: d }); };
 Object.assign(host, { go, set, dark: () => S.dark });

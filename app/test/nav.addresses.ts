@@ -1,7 +1,7 @@
 // Every address the dashboard has had, and where it lands now. Read by nav.test.ts (the source) and nav.draw.ts (the built app).
 /** Where each old address lands: group > tab > part. A store or a finding sits in its group with no tab picked */
 export const WAS: Record<string, string> = {
-  "home": "Home > Overview", "home/ahead": "Home > Next 7 days", "home/worth": "Home > Worth a look", "home/ranks": "Home > Ranks", "home/food": "Buying > Food cost > Against 28%", "use": "Buying > Food cost > Should have used",
+  "home": "Home > Overview", "home/ahead": "Home > Next 7 days", "home/worth": "Home > Worth a look", "home/ranks": "Home > Ranks", "home/food": "Buying > Food cost > Against 28%", "use": "Buying > Food cost > Over-ordered",
   "money": "Find money > Findings > By finding", "bystore": "Find money > Findings > Store by store", "money/labor": "Find money", "money/use": "Find money", "money/bacon": "Find money", "money/questions": "Find money > Questions", "today": "Today > The day", "today/counter": "Today > The counter", "today/sofar": "Today > Today so far > Sales so far", "sales": "Today > The day",
   "profit": "Profit > By store > Every store", "profit/time": "Profit > By store > Over time", "profit/numbers": "Profit > By store > Royalty, rent and taxes",
   "stores": "Stores > Table > Every store", "stores/table": "Stores > Table > Every store", "stores/hours": "Stores > Table > Hours", "stores/days": "Stores > Over time", "stores/compare": "Stores > Compare", "stores/years": "Stores > Years", "stores/order": "Sales > How people order", "stores/100001": "Stores", "store/100001": "Stores",
@@ -12,7 +12,7 @@ export const WAS: Record<string, string> = {
   "prices": "Buying > Prices > Price changes", "dcp": "Buying > National DCP > Invoices", "dcp/open": "Buying > National DCP > Still open", "dcp/bought": "Buying > National DCP > One store", "dcp/prices": "Buying > Prices > Price list", "dcp/moves": "Buying > Prices > Price changes", "claims": "Buying > Prices > To claim",
   "donuts": "Donuts > Overview > Billed", "donuts/suggest": "Donuts > Orders > Suggested", "donuts/orders": "Donuts > Orders > What came", "donuts/day": "Donuts > Overview > Billed", "donuts/stores": "Donuts > Overview > By store", "donuts/rung": "Donuts > Delivered and rung up > Compare", "donuts/count": "Donuts > Delivered and rung up > Count the case", "donuts/pilot": "Donuts > Delivered and rung up > Pilot", "donuts/products": "Donuts > Prices and fees > Products and fees", "donuts/prices": "Donuts > Prices and fees > Price for one piece", "donuts/earn": "Donuts > Prices and fees > What they earn", "donuts/back": "Donuts > Money back",
   "goals": "Profit > Goals", "results": "Profit > Results",
-  "reviews": "Guests > Reviews", "reviews/inbox": "Guests > To answer", "reviews/stores": "Guests > By store", "reviews/topics": "Guests > Topics", "reviews/100001": "Guests",
+  "reviews": "Guests > Reviews > Overview", "reviews/fix": "Guests > Reviews > What to fix", "reviews/inbox": "Guests > To answer", "reviews/stores": "Guests > By store", "reviews/topics": "Guests > Topics", "reviews/100001": "Guests",
   "todo": "To do > My list", "todo/stores": "To do > Every store", "todo/week": "To do > The week",
   "data": "Settings > Data", "emails": "Settings > Emails", "settings": "Settings > Accounts > People", "settings/people": "Settings > Accounts > People", "settings/account": "Settings > Accounts > Your account",
   "money/hour": "Find money",

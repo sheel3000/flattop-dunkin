@@ -21,12 +21,13 @@ async function save(p: Record<string, unknown>, id: string | null = null): Promi
 /** Puts the move on the to-do list, once, with Undo. Drawn only when the move is open, so the list is asked for then */
 const AddTask = ({ code, a, d }: { code: string; a: Act; d: Ans }) => <AddTodo code={code} w={task(a, d)} made={d.made_at.slice(0, 10)} />;
 /** The button itself, for a page with its own words: the task, and the day it was worked out */
-export function AddTodo({ code, w, made }: { code: string; w: { title: string; role: "manager" | "scheduler"; why: string }; made: string }) {
-  const q = useAsk<Todo>("dunkin_todo", {}), [busy, setBusy] = React.useState(false), on = (q.d?.tasks || []).some((t) => t.title === w.title && t.codes.length === 1 && t.codes[0] === code && ["new", "doing", "later"].includes(t.state));
+export function AddTodo({ code, w, made, by }: { /** one store or several */ code: string | string[]; w: { title: string; role: "owner" | "manager" | "scheduler"; why: string }; made: string; /** the day it is due; a week from today without one */ by?: string }) {
+  const codes = typeof code === "string" ? [code] : code;
+  const q = useAsk<Todo>("dunkin_todo", {}), [busy, setBusy] = React.useState(false), on = (q.d?.tasks || []).some((t) => t.title === w.title && t.codes.length === codes.length && codes.every((c) => t.codes.includes(c)) && ["new", "doing", "later"].includes(t.state));
   if (on) return <See onClick={() => go("todo")} label={"Open the to-do list: " + w.title}>On the to-do list</See>;
   if (q.d && !q.d.me?.owner) return null; // only an owner can make a task
   const add = async () => {
-    setBusy(true); const due = addD(q.d?.today || made, 7), r = await save({ ...w, codes: [code], due }); setBusy(false);
+    setBusy(true); const now = q.d?.today || made, due = by && by >= now ? by : addD(now, 7), r = await save({ ...w, codes, due }); setBusy(false);
     if (!r?.saved || !r.id) { toast.error(r?.why === "owner" ? "Only an owner can add a task." : "It didn't save. Try again in a minute."); return; }
     reread("dunkin_todo"); const id = r.id; toast.success("On the to-do list", { description: ROLE[w.role] + ", by " + md(due), action: { label: "Undo", onClick: () => { save({ state: "cant", reason: "Added by mistake" }, id).then((u) => { reread("dunkin_todo"); if (u?.saved) toast("Taken off"); else toast.error("It didn't save. Try again in a minute."); }); } } });
   };
@@ -42,7 +43,7 @@ export function Move({ code, a, d }: { code: string; a: Act; d: Ans }) {
       <dl className="flex flex-col gap-2.5"><Say l="What we don't know">{w.dont}</Say><Say l="The dollars">{w.dollars}</Say><Say l={SURE[a.sure]}>{w.sure}</Say></dl>
       <div><AddTask code={code} a={a} d={d} /></div></div></Insight></div>;
 }
-const Quiet = ({ icon, t, s }: { icon: IconName; t: string; s: string }) => <div className="flex items-start gap-3 border-t border-border py-3 first:border-t-0"><span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fu-track text-fu-body"><Icon name={icon} size={18} /></span><div className="min-w-0"><p className="text-[15px] font-medium leading-snug text-foreground">{t}</p><p className="text-[14px] leading-snug text-muted-foreground">{s}</p></div></div>;
+export const Quiet = ({ icon, t, s }: { icon: IconName; t: string; s: string }) => <div className="flex items-start gap-3 border-t border-border py-3 first:border-t-0"><span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-fu-track text-fu-body"><Icon name={icon} size={18} /></span><div className="min-w-0"><p className="text-[15px] font-medium leading-snug text-foreground">{t}</p><p className="text-[14px] leading-snug text-muted-foreground">{s}</p></div></div>;
 /** The top of a store's page */
 export function StoreDo({ code }: { code: string }) {
   const q = useAsk<Ans>("dunkin_store_read", { p_store: code }), d = q.d, s0 = d?.stores?.[code], [all, setAll] = React.useState(false);

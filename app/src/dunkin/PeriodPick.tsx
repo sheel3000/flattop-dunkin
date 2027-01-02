@@ -1,12 +1,13 @@
 // The one button in the top bar that says which days the page shows: a day, a week, a month or any range. A bottom sheet on a phone, a small panel on a laptop.
 // Only what is on file can be picked, and only the kinds the page can show: the rest are grayed out with a few words, so no page ever shows a number for the wrong days.
 import * as React from "react";
-import { Drawer } from "@/components/kit";
+import { Drawer, Seg } from "@/components/kit";
 import { Icon } from "@/components/ui/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
-import { H, S, canNow, fmtD, gapLine, md, mdY, setPeriod, stepPeriod, stepTo, useS, wd, type Kind, type Period } from "@/dunkin/core";
-import { addDays, addMonths, holding, lastIn, monthEnd, monthStart, only, quick, sameP, view, weekStart } from "@/dunkin/period";
+import { H, S, canNow, fmtD, gapLine, md, mdY, setPeriod, setSlow, slowNow, stepPeriod, stepTo, useS, wd, type Kind, type Period } from "@/dunkin/core";
+import { addDays, addMonths, holding, label, lastIn, monthEnd, monthStart, only, quick, sameP, view, weekStart } from "@/dunkin/period";
+import { LENGTHS } from "@/dunkin/slow";
 
 const KINDS: [Kind, string][] = [["day", "Day"], ["week", "Week"], ["month", "Month"], ["range", "Range"]], MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
 const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
@@ -57,4 +58,7 @@ export function PeriodPick() {
     {phone ? <Drawer open={open} onClose={() => setOpen(false)} title="Which days">{panel}</Drawer> : open ? <div role="dialog" aria-label="Which days" className="absolute left-0 top-[calc(100%+8px)] z-40 w-[348px] rounded-xl border border-border bg-popover p-4 shadow-fu-overlay animate-in fade-in-0 zoom-in-95 duration-150">{panel}</div> : null}</div>;
 }
 /** One quiet line under the top bar when the page shows something near what was picked, not the pick itself */
+/** On a screen whose numbers need weeks, with one day picked: how far back it looks, and why */
+export function SlowPick() { useS(); const s = slowNow(); if (!s) return null; const O: [number, string][] = (s.day ? [[1, label(S.per, H.LATEST)] as [number, string]] : []).concat(LENGTHS), at = O.find((x) => x[0] === s.n) || O[0];
+  return <div data-slow className="no-print flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-border bg-card px-4 py-2 sm:px-6"><p className="text-[14px] leading-snug text-muted-foreground">{s.why}. {s.n > 1 ? "Showing " + at[1] + " to " + label(S.per, H.LATEST) : "Showing one day"}</p><Seg className="max-sm:[&_button]:px-2" o={O.map((x) => x[1])} v={at[1]} on={(x) => setSlow(O.find((q) => q[1] === x)![0])} /></div>; }
 export function Instead() { useS(); const v = H.LATEST ? view(S.per, H.all, canNow() || ["day"]) : null; return v?.instead ? <p role="status" data-instead className="no-print border-b border-border bg-fu-track px-4 py-2 text-[14px] leading-snug text-fu-body sm:px-6">{v.instead}</p> : null; }

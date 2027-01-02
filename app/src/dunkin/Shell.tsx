@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { AccountMenu } from "@/components/AccountMenu";
 import { Drawer } from "@/components/kit";
 import { cn } from "@/lib/utils";
-import { Instead, PeriodPick } from "@/dunkin/PeriodPick";
+import { Instead, PeriodPick, SlowPick } from "@/dunkin/PeriodPick";
 import { H, R, S, STATE, canNow, dayIn, go, mdY, num, scopeLabel, set, setDark, signOut, states, useS, wd, where } from "@/dunkin/core";
 import { StorePeek, Wait } from "@/dunkin/parts";
 import { GROUPS, find as findPages, first, type Group } from "@/dunkin/nav";
@@ -67,7 +67,7 @@ export function Shell({ page, group, children }: { page: string; /** the group t
         <span className="lg:hidden"><IconButton icon="search" label="Search" onClick={() => setFind(true)} /></span><ViewAs className={cn("min-w-0 max-w-[190px] max-lg:gap-1 max-lg:px-2.5 max-[23.4rem]:px-2 [&>span]:block [&>span]:truncate [&_[data-slot=select-icon]]:shrink-0", dated ? "max-[26rem]:[&_[data-slot=select-icon]]:hidden" : "max-[23.4rem]:[&_[data-slot=select-icon]]:hidden")} /><span className="-mr-2 lg:hidden"><AccountMenu small who={who} role="" dark={S.dark} onDark={() => setDark(!S.dark)} onSignOut={signOut} /></span></header>
       {busy ? <i role="status" aria-label="Loading" className="absolute inset-x-0 top-[59px] z-30 h-[2px] animate-pulse" style={{ background: "var(--fu-blue)" }} /> : null}
       {S.note ? <p role="status" className="no-print flex items-start justify-between gap-3 border-b border-border bg-fu-track px-4 py-2 text-[14px] leading-snug text-fu-body sm:px-6"><span>{S.note}</span><button type="button" aria-label="Close this note" onClick={() => set({ note: null })} className="-my-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><Icon name="x" size={16} /></button></p> : null}
-      {dated ? <Instead /> : null}
+      {dated ? <><Instead /><SlowPick /></> : null}
       <main id="main" className="min-h-0 flex-1 overflow-y-auto">{dated && oneDay && !(page === "today" && (S.sub === "sofar" || S.sub === "counter")) && S.day && !dayIn(S.day) && R.dayWait === S.day ? <div role="status" aria-label={"Loading " + wd(S.day, "long") + ", " + mdY(S.day)} className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 pb-28 pt-5 sm:px-6 lg:pt-7"><p className="text-[15px] text-muted-foreground">Loading {wd(S.day, "long")}, {mdY(S.day)}</p><Wait h={62} /><Wait h={360} /></div> : children}</main>
     </div>
     <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pb-[calc(env(safe-area-inset-bottom)+var(--nb))] lg:hidden">{MAIN.filter((p) => BAR.includes(p.k)).sort((x, y) => BAR.indexOf(x.k) - BAR.indexOf(y.k)).map((p) => { const on = group === p.k; return <button key={p.k} type="button" aria-current={on ? "page" : undefined} onClick={() => open(p)} className={cn("flex h-[52px] flex-1 flex-col items-center justify-center text-[13px] font-medium leading-[17px]", on ? "text-foreground" : "text-fu-axis")}><Icon name={p.i} size={21} strokeWidth={on ? 2 : 1.5} />{p.l}</button>; })}
