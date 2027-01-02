@@ -209,19 +209,29 @@ The only donut cut that stayed above zero with half taking another: a tenth off 
 
 ## The live exam
 
-Checked January 1, 2027, evening. **Nothing that saves it was in the database yet.** `donut_suggestions` can't be used for it: it is written again when the morning job runs twice, its scores are written again for 14 days, the service role can change or delete its rows, nothing stops that, and it holds no rivals. What it needs was sent to the helper: insert only, blocked from change or deletion, a chained fingerprint, the database's own clock, every rival saved that morning, settings and function fingerprints with each row, scores in a table of their own, and a stopping day written down first.
+Checked January 1, 2027, 7:30 PM Central. The live save is built (`20270102166000_donut_live_test.sql`) and **off: it holds no rows. It should stay off until the faults below are fixed.** The checker read the real definitions and rights, and attacked a local copy with made-up rows. Nothing was written to the real database.
 
-At 6:54 PM Central the plan (commit `d716797`) described a table for it, `donut_live_test`, but neither the table nor its file existed. **So that it can't be rewritten is not confirmed.**
+**Holds**: changing, deleting, emptying and overwriting rows are all refused. The app's service key can only read. Scores for the registered rule are refused before the read day.
 
-Five points sent on that version of the plan:
+| Fault | How it was found |
+|---|---|
+| **It will stop itself.** It stops for good when the pack list changes at all, and that list holds 53 products with a share worked out over a rolling 90 days. Plain Croissant's is 0.629, so new orders will move it | Read, and one added product stopped the copy |
+| The read-day lock can be passed: a score for an unregistered version, or for a second rule with a past read day, goes in today | Done on the copy |
+| The scoring isn't written yet, so it could be chosen after the fact | Read |
+| What feeds the rule isn't watched: how buttons become pieces, deliveries, holidays | Read |
+| The fingerprint changes with the time zone it is worked out in. The log and the rule aren't in the chain. A row added outside the job goes unnoticed | Done on the copy |
+| One database mode skips the locks, and every helper works as the owner | Done on the copy |
+| It can be run just after midnight, which locks in older numbers | Read |
+| Version 2's live result is still scored every morning, so it can be read early | Read |
 
-1. A new main rule, `donut_trim`, was written after the checker's December results were seen. The plan still freezes the old one. Name one main rule, with its fingerprint, before the exam.
-2. `donut_trim` says all its numbers are fixed inside it. They aren't: it reads `half_life` from the settings table through `donut_mix`, and packs from a kept answer.
-3. It needs 3 normal same weekdays, which the first exam week only just has. Print how many store-days got no change.
-4. "Proven" after 28 live days is too strong for donuts. 28 days shows about $4 to $5 a store and day, on totals only.
-5. The plan's 30 days for $3 and 70 for $2 are a coin toss. For 4 chances in 5 it is about 50 and 115.
+**What really stops a rewrite is a copy outside the database.** Each day's fingerprint should be committed to the repo by someone other than the job.
 
-Rows already saved for January 2 knew the register only to December 30, a day less than the plan allows for. The live exam should print that.
+### Dropping the condition that version 3 beats the simple rule
+
+The helper reports that in December "last 8 plus spare" made $2.47 a store and day more than version 3 on Munchkins, and that taking packs off at random did as well (not rebuilt here). It asked to drop beating them as a condition. The checker disagrees in part. Two claims, each with its own line, written before the exam:
+
+- **"Ordering fewer Munchkins makes more money"** can pass without beating those rules.
+- **"Version 3 is the rule to use"** can't. If it doesn't beat them, use the simpler one.
 
 ## Still open
 
