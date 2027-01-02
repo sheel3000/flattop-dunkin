@@ -17,7 +17,7 @@ import { TextField } from "@/components/ui/text-field-clean";
 import { Toaster, toast } from "@/components/ui/toaster-clean";
 import { ToggleGroup } from "@/components/ui/toggle-group-clean";
 import { cn } from "@/lib/utils";
-import { H, count, db, fmtD, ids, mdY, money, num, reread, useAsk, useS } from "@/dunkin/core";
+import { H, count, db, fmtD, ids, md, mdY, money, num, reread, useAsk, useS } from "@/dunkin/core";
 import { NotLoaded, Oops } from "@/dunkin/parts";
 import { KIND, ORDER, VENDOR, claim, groups, nice, picked, placeOf, sureness, title, totals, usd, why, type Answer, type Flag, type Group, type Kind, type Line, type Shown, type State } from "@/dunkin/bills";
 
@@ -25,7 +25,7 @@ const nm = (c: string) => H.by[c]?.short || c, ICON: Record<Kind, IconName> = { 
 const TABS: [string, Shown][] = [["To ask", "ask"], ["Asked", "asked"], ["Crunchtime", "books"], ["Done", "done"]];
 const DID: Record<State, string> = { asked: "Asked", credited: "Credit came", right: "It's right", refused: "Vendor said no" };
 const iso = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"), at = (s: string) => new Date(s + "T12:00:00");
-const when = (g: Group) => (g.kind === "missing" && !g.L[0].facts.estimate ? "since " + fmtD(g.from, { month: "long", year: "numeric" }) : g.from === g.to ? mdY(g.to) : mdY(g.from) + " to " + mdY(g.to)), where = (g: Group) => (g.codes.length === 1 ? nm(g.codes[0]) : count(g.codes.length, "store"));
+const when = (g: Group) => (g.kind === "missing" && !g.L[0].facts.estimate ? "since " + fmtD(g.from, { month: "long", year: "numeric" }) : g.from === g.to ? mdY(g.to) : (g.from.slice(0, 4) === g.to.slice(0, 4) ? md(g.from) : mdY(g.from)) + " to " + mdY(g.to)), where = (g: Group) => (g.codes.length === 1 ? nm(g.codes[0]) : count(g.codes.length, "store"));
 type Press = (g: Group, L: Flag[], p: { state?: State; undo?: boolean; day?: string; amount?: number; reason?: string; like?: "store" | "all" }, say: string) => Promise<boolean>;
 
 function Row({ g, on }: { g: Group; on: () => void }) {
@@ -128,7 +128,7 @@ export function Claims() {
     {!A.length ? <Card><EmptyState bare title={on ? "Nothing with this filter" : NONE[tab][0]} text={on ? undefined : NONE[tab][1]} action={on ? <Button variant="secondary" onClick={() => setFilter({})}>Show all</Button> : undefined} /></Card>
       : tab === "ask" ? <>
         {now.length ? <Card title={on ? "To ask" : "Start with these"} sub={on ? undefined : "Three are enough for one week"}><List L={on ? now : now.slice(0, 3)} on={setOpen} /></Card> : null}
-        {!on && now.length > 3 ? <Card title="After that" right={<Tag>{num(now.length - 3)}</Tag>}><Short L={now.slice(3)} on={setOpen} first={6} /></Card> : null}
+        {!on && now.length > 3 ? <Card title="After that" sub="By dollars and how sure we are" right={<Tag>{num(now.length - 3)}</Tag>}><Short L={now.slice(3)} on={setOpen} first={6} /></Card> : null}
         {owe.length ? <Card title="May still be owed" sub="Not money back: ask before it is drawn"><List L={owe} on={setOpen} /></Card> : null}
         {old.length ? <Card><Fold l="Older than a year" n={old.length} start={!now.length}><p className="pb-2 text-[14px] leading-snug text-muted-foreground">It may be too late to claim these. Ask the vendor how far back it goes.</p><Short L={old} on={setOpen} /></Fold></Card> : null}</>
       : <Card title={tab === "books" ? "Fix in Crunchtime" : tab === "asked" ? "Waiting for the vendor" : "Done"} sub={tab === "books" ? "No money back, but food cost reads wrong until they're fixed" : undefined}><Short L={A} on={setOpen} /></Card>}
