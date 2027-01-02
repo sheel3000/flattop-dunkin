@@ -61,8 +61,8 @@ begin
   for r in select s.k code, w from jsonb_each(j->'stores') s(k, v) cross join lateral jsonb_array_elements(s.v->'acts') w loop
     select * into a from star_actions q where q.key = r.w->>'key' and q.ended_at is null; mx := star_measure(r.w);
     if a.id is null then
-      -- one that ended lately stays away: 90 days after "leave it", 4 weeks otherwise
-      if exists (select 1 from star_actions q where q.key = r.w->>'key' and q.ended_at > v_day - case when q.state = 'cant' then 90 else 28 end and q.state in ('cant', 'done')) then continue; end if;
+      -- one that ended lately stays away: 4 weeks after it was done, 90 days after "leave it"
+      if exists (select 1 from star_actions q where q.key = r.w->>'key' and q.ended_at > v_day - case when q.state = 'done' then 28 else 90 end and (q.state in ('cant', 'done') or q.ended_why = 'Left as it is')) then continue; end if;
       insert into star_actions (key, code, area, kind, title, line, steps, why, dont, dollars, sure, sure_why, usd, usd_high, role, measure, x, goal, due, made_on, counts, size) values (r.w->>'key', r.code, r.w->>'area', r.w->>'kind', r.w->>'title', r.w->>'line', r.w->'steps', j->'stores'->r.code->'areas'->(r.w->>'area')->>'say', r.w->>'dont', r.w->>'dollars', r.w->>'sure', r.w->>'sure_why', (r.w->>'usd')::numeric, (r.w->>'usd_high')::numeric, r.w->>'who', mx->>'m', mx, (mx->>'goal')::numeric, v_day + 7, v_day, (r.w->>'counts')::boolean, (r.w->>'size')::numeric) returning * into a;
       insert into star_log (action_id, via, what) values (a.id, 'flattop', 'On the plan'); n_new := n_new + 1;
     elsif a.state = 'open' and a.given_at is null then -- nobody has been told: it keeps up with the numbers. Once told, it stays as they read it
@@ -89,6 +89,8 @@ begin
         insert into star_log (action_id, via, what, num) values (a.id, 'flattop', case vd when 'none' then 'Four weeks on: too little on file to tell' else 'Four weeks on: it moved' end, v); end if;
     end if;
   end loop;
+  -- nothing to measure (finding out how an item is rung up): said done is done
+  update star_actions q set ended_at = now(), ended_why = 'Done', updated_at = clock_timestamp() where q.ended_at is null and q.state = 'done' and q.measure is null and q.done_at < now() - interval '7 days';
   insert into kept_answers (k, answer, took_ms, made_at) values ('superstar', j, (extract(epoch from clock_timestamp() - t0) * 1000)::int, now()) on conflict (k) do update set answer = excluded.answer, took_ms = excluded.took_ms, made_at = excluded.made_at;
   return jsonb_build_object('day', v_day, 'week', wk, 'new', n_new, 'over', n_over, 'checked', n_check, 'ms', (extract(epoch from clock_timestamp() - t0) * 1000)::int);
 end $fn$;
