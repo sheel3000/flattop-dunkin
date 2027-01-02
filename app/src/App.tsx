@@ -22,6 +22,7 @@ import { Stock } from "@/dunkin/pages/Stock";
 import { Orders } from "@/dunkin/pages/Orders";
 import { Data } from "@/dunkin/pages/Data";
 import { Use } from "@/dunkin/pages/Use";
+import { ItemProfit } from "@/dunkin/pages/ItemProfit";
 import { Prices } from "@/dunkin/pages/Prices";
 import { Delivery } from "@/dunkin/pages/Delivery";
 import { qualitySlot } from "@/dunkin/pages/Quality";
@@ -34,6 +35,7 @@ P.settings = Settings;
 P.emails = Emails;
 P.prices = Prices;
 P.use = Use;
+P.itemprofit = ItemProfit;
 P.delivery = Delivery;
 /** Food cost kept the address it had as a tab of Home (#/home/food) when it moved to Buying */
 P.home = () => (S.sub === "food" ? <Food /> : <Home />);
