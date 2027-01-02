@@ -1,4 +1,4 @@
--- NOT APPLIED YET (Jan 1, 2027). Apply it after a good morning read, before 3:55 AM or after 7:45 AM Central.
+-- Applied January 2, 2027, 8:31 AM Central, after a clean first morning read (written January 1).
 --
 -- Turns the add-on totals on for the morning read: the three places where ct_nightly asks for items also say addons: true. Not one request
 -- more. crunchtime-pull (version 11 or later) works the totals out of the pages it already has, writes them last, and a fault in them is only

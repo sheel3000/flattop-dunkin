@@ -145,10 +145,10 @@ export function agg(codes: string[], a: string, z = a): Agg {
   const L = days > 0 && lOk, C = days > 0 && cOk && tx > 0;
   return { days, stores: seen.size, net, gross, comps, voids, voidN, cost: L ? cost : null, hours: L ? hours : null, ot: L && codes.some(hasOt) ? ot : null, people: L ? people : null, open: L ? open : null, pct: L && lnet > 0 ? (100 * lcost) / lnet : null, perHour: L && lhours > 0 ? lnet / lhours : null, laborStores: lSeen.size, tx: C ? tx : null, ticket: C ? txAmt / tx : null, compPct: net > 0 ? (100 * comps) / net : null };
 }
-/** Percent up or down on the same days a week before, counting only stores with a number on both. Missing unless both sides are on file */
+/** Percent up or down on the same days a week before, counting only stores that took $100 or more on both days, the same rule as every other comparison. A store shut for a holiday that rang a few dollars isn't a day to hold another against. Missing unless both sides are on file */
 export function versus(codes: string[], a: string, z = a, what: "net" | "tx" = "net", back = 7): number | null {
   const T = what === "net" ? H.sales : H.checks; let now = 0, was = 0, any = false;
-  for (const d of between(a, z)) { const s = T[d]; if (!s) { if (H.sales[d]) return null; continue; } const p = T[addD(d, -back)]; if (!p) return null; any = true; for (const id of codes) if (s[id] && p[id]) { now += s[id][0]; was += p[id][0]; } }
+  for (const d of between(a, z)) { const s = T[d]; if (!s) { if (H.sales[d]) return null; continue; } const p = T[addD(d, -back)]; if (!p) return null; any = true; const sn = H.sales[d], sp = H.sales[addD(d, -back)]; for (const id of codes) if (s[id] && p[id] && sn?.[id]?.[0] >= 100 && sp?.[id]?.[0] >= 100) { now += s[id][0]; was += p[id][0]; } }
   return any && was > 0 ? (now / was - 1) * 100 : null;
 }
 /** The same stretch a week before, only when all of it is on file */
