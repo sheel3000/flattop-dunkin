@@ -263,6 +263,28 @@ So:
 - History could only start to matter if the limit of a fifth were loosened, which needs counts first.
 - Freeze the words of the limit: whole packs, and never past a fifth. Rounded the other way the same rule shows $9.13, a different rule.
 
+## The live exam, second attack
+
+Checked January 1, 2027, evening: commit `bc80480`, on local copies. It is still off and holds no rows. **The locks and the scoring hold. Two faults must be fixed before it goes on.** The faults in the first table above are mended, except that the saver's own functions aren't watched.
+
+**Holds**
+
+- Changing, deleting and emptying are refused, in replica mode too. So are early scores, unknown versions, past start days and tests under 28 days.
+- The chain comes out the same in another time zone and after a column is added. It names a row slipped in and a price edited with the locks off.
+- **The frozen scoring matches the checker's own code on all 575 December store-days**, order and dollars: +$6.99 a store and day on the 414 normal ones, December 18 to 30.
+
+| Still wrong | How it was found |
+|---|---|
+| **When the rule changes, the job crashes instead of logging "STOPPED".** Nothing is saved, but nobody is told why | Done on the copy |
+| **Registering a later version stops the running one** | Done on the copy |
+| The saver and its locks can be replaced without the fingerprints changing | Done on the copy |
+| The score leaves out store-days without saying so | Done on the copy |
+| Scores aren't in the chain | Read |
+
+**If something that feeds the rule changes** during the test, saving with a note is right, as long as the result is shown both for all days and for the days before the change. If they disagree on above or below zero, it is "not shown".
+
+**Exam 1, before it runs**: the claim "this is the rule to use" passes on any difference above zero, though the rules tie. It should need a range above zero. And the claim on Munchkins should name its limits: at most a fifth, whole packs, one of each kind kept, where a store has room.
+
 ## Still open
 
 The exam. When it has run, the checker runs it again with its own code from raw rows and adds the result here.
