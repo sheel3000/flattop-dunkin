@@ -100,7 +100,7 @@ export function HomeStreaks({ wait }: { wait?: boolean }) {
   if (!d) return q.err ? <Oops t={q.err} again={q.again} /> : <Wait h={330} />; if (d.none) return null;
   const L = inView(d), G = groupIn(d), c = G.weeks[d.weeks.length - 1], dn = longest(L, -1).slice(0, 3), up = longest(L, 1).slice(0, 3), m = max(dn.concat(up)), mark = d.marks?.[d.week] || null, run = G.week?.cur;
   return <Card title="Streaks, weeks in a row against a year ago" about="Streaks" data-streaks say={c ? c[4] + " of " + c[3] + " stores sold more than a year ago" : null} sub={c ? "Week of " + when(d.week) + ". Same stores " + plus(c[0]) + (run && run.n > 1 ? ", " + long(run) : "") : undefined} tags={mark ? <Tag icon="calendar">{mark[0]} week</Tag> : undefined} info={rules(d)} right={<See label="Streaks for every store" onClick={() => go("stores", "streaks")}>All stores</See>}>
-    <Tips get={runSay(L)} className="grid gap-x-10 gap-y-4 md:grid-cols-2"><div className="min-w-0"><p className="text-[14px] text-muted-foreground">Down the longest</p>{dn.length ? dn.map((r) => <RunRow key={r.code} r={r} max={m} />) : <None t="No store is down" />}</div><Ups l="Up the longest" n={up.length}>{up.length ? up.map((r) => <RunRow key={r.code} r={r} max={m} />) : <None t="No store is up" />}</Ups></Tips>
+    <Tips get={runSay(L)} className="grid gap-x-10 sm:gap-y-4 md:grid-cols-2"><Ups l="Down the longest" n={dn.length}>{dn.length ? dn.map((r) => <RunRow key={r.code} r={r} max={m} />) : <None t="No store is down" />}</Ups><Ups l="Up the longest" n={up.length}>{up.length ? up.map((r) => <RunRow key={r.code} r={r} max={m} />) : <None t="No store is up" />}</Ups></Tips>
   </Card>;
 }
 

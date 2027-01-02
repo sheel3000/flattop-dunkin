@@ -226,4 +226,4 @@ export function looks(w: Worth | null, dn: DonutsMore | null, pr: Prices | null,
   return out.sort((a, b) => b.usdWeek - a.usdWeek);
 }
 /** What the row's store page section is */
-export const MISSING: Record<string, string> = { no_sales: "No sales on file for this day", never: "Marked open, with no day of sales on file yet", no_labor: "Sales but no clock-ins on file", no_deposit: "No deposit keyed in the 28 days" };
+export const MISSING: Record<string, string> = { no_sales: "No sales on file for this day", never: "Marked open, with no day of sales on file yet", no_labor: "Sales but no clock-ins on file", no_deposit: "No deposit keyed in 4 weeks" };
