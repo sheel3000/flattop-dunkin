@@ -17,7 +17,7 @@ export const SPARE = 0.25;
 /** The test, trucks from Nov 22 to Dec 31, 2026, 46 stores (docs/order_guide.md): rule, short in 100, dollars of a thing left on the shelf when the next truck came */
 export const TEST: [string, number, number][] = [["Average of the last 8 trucks", 4.8, 55], ["Average of the last 4", 6.0, 57], ["Same as last time", 14.5, 54], ["A forecast of use, less what should be left", 18.9, 37]];
 
-const KEEP = new Set(["Dairy", "Meat", "Bev Prep", "Bev Base", "Bev Topping", "Condiment", "Cleaning", "Equipment", "Bagel Topping"]);
+const KEEP = new Set(["Dairy", "Meat", "Bev Prep", "Bev Base", "Bev Topping", "Condiment", "Cleaning", "Equipment", "Bagel Topping", "Fancy"]);
 /** "Dairy, Coffee Milk" is Coffee Milk; "Lid, Hot Optima" stays as it is */
 export const named = (n: string) => { const s = n.replace(/\s*\(Deplete\)/i, "").trim(), i = s.indexOf(", "); return i > 0 && KEEP.has(s.slice(0, i)) ? s.slice(i + 2) : s; };
 export const GROUPS = ["Hot food", "Bread and bagels", "Coffee and tea", "Milk and foam", "Syrups and cold drinks", "Bottles", "Donut supplies", "Cups, lids and paper", "Supplies and retail"];
@@ -37,19 +37,26 @@ const c1 = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.roun
 export function why(x: Item, have: number | null, v: One["v"]): string {
   const u = have == null ? null : uses(x, v), q = x[4], lo = Math.min(...q), hi = Math.max(...q), last = q[q.length - 1];
   if (u) return "Uses about " + c1(u.then) + " by the truck after. " + (have! > u.first ? c1(have! - u.first) + " still there when this one comes" : "None left when this one comes");
-  if (last - x[6] >= 2) return "Last truck brought " + cs(last - x[6]) + " more than usual. Look first";
-  if (x[6] - last >= 2) return "Last truck brought " + cs(x[6] - last) + " less than usual. Look first";
+  if (last - x[6] >= 2) return "Last truck brought " + cs(last - x[6]) + " more than usual";
+  if (x[6] - last >= 2) return "Last truck brought " + cs(x[6] - last) + " less than usual";
   return lo === hi ? "The same every truck" : "Between " + c1(lo) + " and " + c1(hi) + " a truck";
 }
-export type Line = { x: Item; g: string; n: string; have: number | null; q: number; usd: number; why: string };
-export const lines = (o: One, have: Record<string, number>): Line[] => (o.items || []).map((x) => { const h = have[x[0]] ?? null, q = order(x, h, o.v); return { x, g: group(x), n: named(x[1]), have: h, q, usd: q * x[7], why: why(x, h, o.v) }; }).sort((a, b) => GROUPS.indexOf(a.g) - GROUPS.indexOf(b.g) || b.x[5] * b.x[7] - a.x[5] * a.x[7]);
+/** from: the usual, a shelf count, or the person's own number */
+export type Line = { x: Item; g: string; n: string; have: number | null; q: number; from: "usual" | "count" | "yours"; usd: number; why: string; /** the last truck was two cases or more from the usual */ look: number };
+/** What a person put in for one truck, by product: cases on the shelf, or the number they want */
+export type Mine = { have: Record<string, number>; want: Record<string, number> };
+export const NOTHING: Mine = { have: {}, want: {} };
+export const lines = (o: One, m: Mine = NOTHING): Line[] => (o.items || []).map((x): Line => { const h = m.have[x[0]] ?? null, w = m.want[x[0]] ?? null, q = w ?? order(x, h, o.v), d = (x[4][7] - x[6]) * x[7]; return { x, g: group(x), n: named(x[1]), have: h, q, from: w != null ? "yours" : h != null && o.v ? "count" : "usual", usd: q * x[7], why: why(x, h, o.v), look: Math.abs(x[4][7] - x[6]) >= 2 ? Math.abs(d) : 0 }; }).sort((a, b) => GROUPS.indexOf(a.g) - GROUPS.indexOf(b.g) || b.x[5] * b.x[7] - a.x[5] * a.x[7]);
+export const first = (L: Line[]) => L.filter((l) => l.look > 0).sort((a, b) => b.look - a.look);
+/** One thing changed, the rest kept. Null takes it out */
+export function put(m: Mine, k: keyof Mine, p: string, v: number | null): Mine { const x = { ...m[k] }; if (v == null) delete x[p]; else x[p] = v; return { ...m, [k]: x }; }
+/** What was kept in the browser for this truck, if it still reads as numbers */
+export function read(t: string | null): Mine { try { const j = JSON.parse(t || "{}"), ok = (r: unknown) => Object.fromEntries(Object.entries(r && typeof r === "object" ? r : {}).filter(([k, v]) => /^\w{1,12}$/.test(k) && typeof v === "number" && v >= 0 && v < 1000)) as Record<string, number>; return { have: ok(j.have), want: ok(j.want) }; } catch { return NOTHING; } }
 export const total = (L: Line[]) => L.reduce((t, l) => t + l.usd, 0);
-/** What was typed in the box: a number of cases, or nothing */
-export function typed(t: string): number | null { const s = t.trim().replace(",", "."); if (!/^\d{1,3}(\.\d{0,2})?$|^\.\d{1,2}$/.test(s)) return null; return Number(s); }
 /** The sheet, for a spreadsheet */
-export const sheet = (o: One, store: string, L: Line[]): (string | number)[][] => [["Store", "Next truck", "Group", "Product number", "Product", "Case", "Last truck", "Usual", "On the shelf", "Order", "From", "Price a case", "Dollars"], ...L.map((l) => [store, o.next || "", l.g, l.x[0], l.n, l.x[3] || "", l.x[4][7], l.x[6], l.have ?? "", l.q, l.have == null ? "usual" : "count", Number(l.x[7].toFixed(2)), Number(l.usd.toFixed(2))])];
+export const sheet = (o: One, store: string, L: Line[]): (string | number)[][] => [["Store", "Next truck", "Group", "Product number", "Product", "Case", "Last truck", "Usual", "On the shelf", "Order", "From", "Price a case", "Dollars"], ...L.map((l) => [store, o.next || "", l.g, l.x[0], l.n, l.x[3] || "", l.x[4][7], l.x[6], l.have ?? "", l.q, l.from, Number(l.x[7].toFixed(2)), Number(l.usd.toFixed(2))])];
 /** The list, to paste in a message. Things at zero are left out */
-export const listText = (head: string, L: Line[]) => [head, ...GROUPS.flatMap((g) => { const R = L.filter((l) => l.g === g && l.q > 0); return R.length ? ["", g, ...R.map((l) => l.q + "  " + l.n + (l.have != null ? " (from your count)" : ""))] : []; })].join("\n");
+export const listText = (head: string, L: Line[]) => [head, ...GROUPS.flatMap((g) => { const R = L.filter((l) => l.g === g && l.q > 0); return R.length ? ["", g, ...R.map((l) => l.q + "  " + l.n + (l.from === "count" ? " (from a count)" : ""))] : []; })].join("\n");
 /** A truck that should have come since the last one on file, and isn't on file yet */
 export function missing(o: One, now: string): boolean { if (!o.last || !o.dows?.length) return false; const d = (Date.parse(now + "T12:00:00Z") - Date.parse(o.last + "T12:00:00Z")) / 864e5; return d >= Math.ceil(7 / o.dows.length); }
 export const OUT: [Out[0], string, string][] = [["new", "New, or for a season", "It reached the stores in the last ten weeks, or far more of it is coming than before. An average would be too low."], ["going", "Going away", "All stores together take under half of what they did."], ["stopped", "Stopped at this store", "None on the last 4 trucks."], ["new here", "New at this store", "First came on one of the last 4 trucks."], ["now and then", "Now and then", "On fewer than 4 of the last 8 trucks. An average doesn't work here: in the test it was short one time in four."]];
