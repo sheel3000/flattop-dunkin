@@ -87,7 +87,7 @@ export function people(rows: Row[], W: Week): Who[] {
 
 // ---- the roster
 export type Window = { from: string; to: string };
-export type RosterPerson = { id: string; name: string; role: string; max_hours: number | null; minor: boolean; /** Sunday first. Nothing means any time. The same time twice means off that day */ avail: (Window | null)[]; note: string };
+export type RosterPerson = { id: string; name: string; role: string; max_hours: number | null; minor: boolean; /** Sunday first. Nothing means any time. The same time twice means off that day */ avail: (Window | null)[]; note: string; /** under 16. Asked only for a minor, because the legal hours differ; no birthday is kept */ under16?: boolean; /** the hours this person usually gets. Nothing means a fair share */ usual_hours?: number | null; /** may be drafted past 40 hours */ over40?: boolean };
 export type RosterSettings = { checks_per_person_hour: number | null; /** the fewest people on in any open hour, and overnight. Nothing means one */ least_on?: number | null; least_night?: number | null; /** roles added to the short list */ roles?: string[]; /** the week saved as the usual one, in the shape of a saved schedule */ usual_week?: Row[] };
 export type Roster = { people: RosterPerson[]; settings: RosterSettings; updated_at: string | null };
 export const ROLES = ["Opener", "Closer", "Shift lead", "Crew", "Baker"];
@@ -100,7 +100,7 @@ const num0 = (x: any): number | null => (typeof x === "number" && isFinite(x) ? 
 const rowsIn = (x: any): Row[] => (Array.isArray(x) ? x.filter((r) => r && typeof r === "object").map((r: any) => ({ n: typeof r.n === "string" ? r.n : "", c: Array.from({ length: 7 }, (_, i) => (Array.isArray(r.c) && typeof r.c[i] === "string" ? r.c[i] : "")) })) : []);
 /** Whatever the database answered, as a clean roster. Anything missing or misshapen becomes its plain default, so the screen never trips on it */
 export function tidyRoster(x: any): Roster {
-  const ppl: RosterPerson[] = (Array.isArray(x?.people) ? x.people : []).filter((p: any) => p && typeof p === "object" && typeof p.name === "string").map((p: any, i: number) => ({ id: typeof p.id === "string" && p.id ? p.id : "p" + i, name: p.name, role: typeof p.role === "string" ? p.role : "", max_hours: num0(p.max_hours), minor: p.minor === true, avail: Array.from({ length: 7 }, (_, d) => win(Array.isArray(p.avail) ? p.avail[d] : null)), note: typeof p.note === "string" ? p.note : "" }));
+  const ppl: RosterPerson[] = (Array.isArray(x?.people) ? x.people : []).filter((p: any) => p && typeof p === "object" && typeof p.name === "string").map((p: any, i: number) => ({ id: typeof p.id === "string" && p.id ? p.id : "p" + i, name: p.name, role: typeof p.role === "string" ? p.role : "", max_hours: num0(p.max_hours), minor: p.minor === true, avail: Array.from({ length: 7 }, (_, d) => win(Array.isArray(p.avail) ? p.avail[d] : null)), note: typeof p.note === "string" ? p.note : "", ...(p.under16 === true ? { under16: true } : {}), ...(num0(p.usual_hours) ? { usual_hours: num0(p.usual_hours) } : {}), ...(p.over40 === true ? { over40: true } : {}) }));
   const s = x?.settings && typeof x.settings === "object" ? x.settings : {}, per = num0(s.checks_per_person_hour), usual = rowsIn(s.usual_week);
   const settings: RosterSettings = { checks_per_person_hour: per != null && per > 0 ? per : null };
   for (const k of ["least_on", "least_night"] as const) { const v = num0(s[k]); if (v != null && v >= 1 && v <= 20) settings[k] = Math.round(v); }
@@ -121,13 +121,13 @@ export const windowWords = (w: Window | null) => { if (!w) return ""; const f = 
 export function inWindow(x: Shift, w: Window | null): boolean { if (!w) return true; const f = hm(w.from), t0 = hm(w.to); if (f == null || t0 == null) return true; if (f === t0) return false; const t = t0 < f ? t0 + 1440 : t0; return x.s >= f && x.e <= t; }
 
 // ---- what is worth a second look. Said in words and marked quietly; nothing here stops a save
-export type WarnKind = "over40" | "near40" | "max" | "rest" | "long" | "avail" | "double";
-export type Warn = { kind: WarnKind; /** the line on the sheet */ i: number; /** the day and the shift in it, or nothing for the person's whole week */ d: number | null; k: number | null; /** two or three words for the mark */ tag: string; /** the plain line */ text: string };
+export type WarnKind = "over40" | "near40" | "max" | "rest" | "long" | "avail" | "double" | "days7" | "young" | "alone";
+export type Warn = { kind: WarnKind; /** the line on the sheet */ i: number; /** the day and the shift in it, or nothing for the person's whole week */ d: number | null; k: number | null; /** two or three words for the mark */ tag: string; /** the plain line */ text: string; /** the official page a legal line was read on */ src?: { label: string; url: string } };
 export type Warns = { list: Warn[]; /** by "line:day:shift" */ shift: Record<string, Warn[]>; /** by line, for the person's whole week */ row: Record<number, Warn[]>; over: { name: string; hours: number; over: number }[]; near: number };
 export const OVER = 40, NEAR = 36, REST = 600, LONG = 600;
 const named = (w: Who) => w.name || "Line " + (w.rows[0] + 1);
 const fromTo = (s: number, e: number) => clock(s, true) + " to " + clock(e, true);
-export function warnings(rows: Row[], W: Week, roster: RosterPerson[] = [], before: Row[] = []): Warns {
+export function warnings(rows: Row[], W: Week, roster: RosterPerson[] = [], before: Row[] = [], /** the store's own fewest hours between two days' shifts, in minutes */ rest = REST): Warns {
   const list: Warn[] = [], over: Warns["over"] = []; let near = 0;
   const was = new Map<string, number>(); for (const r of before) { const k = nameKey(r.n), x = shiftsIn(r.c[6] || ""); if (k && x.length) was.set(k, Math.max(was.get(k) ?? -Infinity, ...x.map((q) => q.e - 1440))); }
   for (const w of people(rows, W)) {
@@ -144,12 +144,12 @@ export function warnings(rows: Row[], W: Week, roster: RosterPerson[] = [], befo
       if (a && !inWindow(q.x, a)) list.push({ kind: "avail", i: q.i, d: q.d, k: q.k, tag: "Outside usual hours", text: who + ", " + DAY3[q.d] + ": " + fromTo(q.x.s, q.x.e) + (windowWords(a) === "Off" ? " is on a day they are usually off." : " is outside their usual " + windowWords(a) + ".") });
     }
     const z0 = was.get(w.key);
-    if (z0 != null && all.length) { const q = all[0], gap = q.a - z0; if (gap < 0) list.push({ kind: "double", i: q.i, d: q.d, k: q.k, tag: "Twice at once", text: who + ": last Saturday's shift runs into " + DAYS[q.d] + "'s." }); else if (gap < REST) list.push({ kind: "rest", i: q.i, d: q.d, k: q.k, tag: "Short rest", text: who + ": last Sat ends " + clock(z0, true) + ", " + DAY3[q.d] + " starts " + clock(q.a, true) + ", " + hw(gap / 60) + " between." }); }
+    if (z0 != null && all.length) { const q = all[0], gap = q.a - z0; if (gap < 0) list.push({ kind: "double", i: q.i, d: q.d, k: q.k, tag: "Twice at once", text: who + ": last Saturday's shift runs into " + DAYS[q.d] + "'s." }); else if (gap < rest) list.push({ kind: "rest", i: q.i, d: q.d, k: q.k, tag: "Short rest", text: who + ": last Sat ends " + clock(z0, true) + ", " + DAY3[q.d] + " starts " + clock(q.a, true) + ", " + hw(gap / 60) + " between." }); }
     let last = all[0];
     for (let j = 1; j < all.length; j++) {
       const q = all[j], gap = q.a - last.z;
       if (gap < 0) { const t = who + ", " + DAY3[q.d] + ": scheduled twice at the same time, " + fromTo(last.x.s, last.x.e) + (last.d !== q.d ? " from " + DAY3[last.d] : "") + " and " + fromTo(q.x.s, q.x.e) + "."; list.push({ kind: "double", i: q.i, d: q.d, k: q.k, tag: "Twice at once", text: t }, { kind: "double", i: last.i, d: last.d, k: last.k, tag: "Twice at once", text: t }); }
-      else if (q.d !== last.d && gap < REST) { const t = who + ": " + DAY3[last.d] + " ends " + clock(last.z, true) + ", " + DAY3[q.d] + " starts " + clock(q.a, true) + ", " + hw(gap / 60) + " between."; list.push({ kind: "rest", i: q.i, d: q.d, k: q.k, tag: "Short rest", text: t }, { kind: "rest", i: last.i, d: last.d, k: last.k, tag: "Short rest", text: t }); }
+      else if (q.d !== last.d && gap < rest) { const t = who + ": " + DAY3[last.d] + " ends " + clock(last.z, true) + ", " + DAY3[q.d] + " starts " + clock(q.a, true) + ", " + hw(gap / 60) + " between."; list.push({ kind: "rest", i: q.i, d: q.d, k: q.k, tag: "Short rest", text: t }, { kind: "rest", i: last.i, d: last.d, k: last.k, tag: "Short rest", text: t }); }
       if (q.z > last.z) last = q;
     }
   }
@@ -158,7 +158,7 @@ export function warnings(rows: Row[], W: Week, roster: RosterPerson[] = [], befo
   return { list, shift, row, over, near };
 }
 /** The lines to read out, each once (a short rest or a double booking marks two shifts with the same words) */
-export function warnLines(w: Warns): Warn[] { const seen = new Set<string>(), order: WarnKind[] = ["over40", "max", "double", "rest", "long", "avail", "near40"]; return w.list.filter((x) => (seen.has(x.text) ? false : (seen.add(x.text), true))).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)); }
+export function warnLines(w: Warns): Warn[] { const seen = new Set<string>(), order: WarnKind[] = ["double", "young", "alone", "days7", "over40", "max", "rest", "avail", "long", "near40"]; return w.list.filter((x) => (seen.has(x.text) ? false : (seen.add(x.text), true))).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)); }
 
 // ---- what the store usually does, and how many people that takes by the manager's own number
 export type DemandHour = { hour: number; checks: number; sales: number };
