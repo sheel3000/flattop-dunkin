@@ -1,6 +1,6 @@
 // The arithmetic and the words of Donuts > Orders > Suggested. Run: npx tsx test/donutstanding.test.ts. Made-up numbers only.
 import assert from "node:assert/strict";
-import { asking, byStore, changes, dayWords, listText, off, packsOff, proof, risk, type Row, type Standing } from "../src/dunkin/donutstanding";
+import { asking, byStore, changes, dayWords, listText, off, packsOff, proof, risk, startSet, subLine, type Row, type Standing } from "../src/dunkin/donutstanding";
 let n = 0; const is = (a: unknown, b: unknown, m: string) => { assert.deepEqual(a, b, m); n++; };
 is([dayWords([1, 2, 3, 4]), dayWords([1, 3]), dayWords([6, 7]), dayWords([7, 5, 1, 2, 3]), dayWords([1, 2, 3, 4, 5, 6, 7]), dayWords([4])], ["Monday to Thursday", "Monday and Wednesday", "Saturday and Sunday", "Monday to Wednesday, Friday and Sunday", "Every day", "Thursday"], "weekdays in words");
 const K = (now: number, less: number, full = less) => ["Glazed Munchkin", 120, now, less, full, 0.1] as Row[11] extends (infer T)[] | null ? T : never, wk = (c: number, r: number): Row[10] => [["2026-12-28", c, r, false], ["2026-12-21", c, r - 20, false]];
@@ -14,4 +14,5 @@ const S = { allowed: true, today: "2027-01-01", rows: [...R, D, M], names: {}, s
 is(byStore(S, () => true).map((x) => [x.code, x.packs, x.usd, x.share]), [["1", 3, 36, 50], ["2", 0, 0, null]], "stores by dollars"); is(asking(S, () => true).map((x) => [x.code, x.share]), [["1", 62.5], ["2", 95]], "worth asking: two weeks on file or more");
 const T = listText("Main St", R, []); assert(/Monday and Tuesday: Glazed 2 packs to 1\./.test(T) && /Thursday: no change\./.test(T) && /Nothing was sent/.test(T) && /Leave them as they are/.test(T)); n++;
 assert(![T, proof(R), risk(R)].some((x) => /[—]|waste|sav(e|ing)s?\b/i.test(x))); n++;
+is([...startSet(["2", "1", "9"], byStore(S, () => true))], ["1"], "start here: on the list and with a pack to take off"); is(subLine(R, true, true), "Start here. Open 24 hours. Monday and Tuesday: Glazed 2 packs to 1", "both marks, then the first change"); is(subLine([], false, false), "No change", "nothing to say");
 console.log(n + " checks"); console.log("no problems");
