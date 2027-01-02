@@ -7,7 +7,7 @@ import { Tips, standing, type Say } from "@/components/hover";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardHead, Drawer, Tag, type Why } from "@/components/kit";
+import { Card, CardHead, Drawer, Seg, Tag, type Why } from "@/components/kit";
 import { None } from "@/dunkin/parts";
 import { BLUE } from "@/lib/palette";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ import { read as readMonths, type SM } from "@/dunkin/pages/Months";
 import { Part, prevWord, rowOf, why } from "@/dunkin/PeriodCards";
 import { hasOtIn, total, type PData } from "@/dunkin/periodData";
 import type { View } from "@/dunkin/core";
+import { useHours } from "@/dunkin/storehours";
 
 type Span = { from: string; to: string };
 type Periods = { /** set (and empty) when the days picked aren't one day: every column but the monthly ones stands on them, so only those say their period */ label?: string; d28?: Span; d7?: Span; year?: Span; prior7?: Span; cash?: Span; donuts?: Span; month?: { month: string; through: string | null; stores: number }; oracle_month?: string | null; oracle_stores?: number | null; voids?: Span };
@@ -74,6 +75,7 @@ export function WideTable({ per }: { per?: { v: View; d: PData } }) {
   useS(); const COLS = React.useMemo(() => (per ? COLS0.filter((c) => c.k !== "net_7" && c.k !== "donuts_delivered_7").map((c) => (c.k === "net_vs_prior7_pct" ? { ...c, l: prevWord(per.v), s: "On before", p: D28, what: "Sales against " + per.v.prev.label + ", only days both have" } : c)) : COLS0), [per]); // eslint-disable-line react-hooks/exhaustive-deps
   const [on, setOn] = React.useState<string[]>(kept), [by, setBy] = React.useState<{ k: string; d: 1 | -1 }>({ k: "net_28", d: -1 }), [pick, setPick] = React.useState(false), [all, setAll] = React.useState(false), [ph, setPh] = React.useState<[string, string]>(["net_28", "labor_pct_28"]);
   // a stretch comes from its own answer; the table's own read is asked only for the columns Oracle has by the month
+  const open = useHours(), [night, setNight] = React.useState(false);   // stores open 24 hours: marked, and shown on their own on a tap
   const monthly = MONTHLY.some((k) => on.includes(k) || ph.includes(k)), q = useAsk<Wide>("dunkin_stores_table", S.day && (!per || monthly) ? { p_day: S.day } : null), d = React.useMemo(() => (per ? wideOf(per.v, per.d, q.d) : q.d), [per?.d, q.d]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (a0: string[]) => { /* a column this view doesn't have stays picked for the day view */ const a = a0 === START ? a0 : a0.concat(on.filter((k) => !a0.includes(k) && !COLS.some((c) => c.k === k))); setOn(a); try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* only this visit */ } };
   // given away, by store: from Oracle's store months (a large answer), asked only while that column is on, and after the table itself has answered
@@ -83,12 +85,12 @@ export function WideTable({ per }: { per?: { v: View; d: PData } }) {
   // the month the given-away column stands on: the latest month on file up to the month of the day shown
   const gMonth = d.day ? GR.periods.filter((x) => x.p <= d.day!.slice(0, 7) && x.disc != null).map((x) => x.p).pop() || "" : "", gOf = (code: string): number | null => { const c = gMonth ? GR.by.get(code)?.get(gMonth) : null; return c && c.disc != null && c.gross != null && c.gross > 0 ? (100 * c.disc) / c.gross : null; }, gStores = gMonth ? [...GR.by.keys()].filter((c) => gOf(c) != null) : [];
   const P = { ...P0, given_month: gMonth } as Periods;
-  const every: Row[] = (d.rows || []).filter((r) => view.has(String(r[0]))).map((r) => { const code = String(r[0]), st = H.by[code]; return { code, name: st ? st.short : code, sub: st ? where(st) : "", v: Object.fromEntries(COLS.map((c) => { if (c.k === GK) return [c.k, gOf(code)]; const i = ix.get(c.k), x = i == null ? null : r[i]; return [c.k, x == null ? null : Number(x)]; })) }; });
-  const rows = every.filter((r) => COLS.some((c) => r.v[c.k] != null)), none = every.length - rows.length, has = (k: string) => k === GK || (!!per && MONTHLY.includes(k)) || (d.rows || []).some((r) => { const i = ix.get(k); return i != null && r[i] != null; });
+  const every: Row[] = (d.rows || []).filter((r) => view.has(String(r[0]))).map((r) => { const code = String(r[0]), st = H.by[code]; return { code, name: st ? st.short : code, sub: (st ? where(st) : "") + (open.all.has(code) ? ". Open 24 hours" : ""), v: Object.fromEntries(COLS.map((c) => { if (c.k === GK) return [c.k, gOf(code)]; const i = ix.get(c.k), x = i == null ? null : r[i]; return [c.k, x == null ? null : Number(x)]; })) }; });
+  const whole = every.filter((r) => COLS.some((c) => r.v[c.k] != null)), nights = whole.filter((r) => open.all.has(r.code)), only = night && nights.length > 0, rows = only ? nights : whole, none = every.length - whole.length, has = (k: string) => k === GK || (!!per && MONTHLY.includes(k)) || (d.rows || []).some((r) => { const i = ix.get(k); return i != null && r[i] != null; });
   const can = COLS.filter((c) => has(c.k)), notIn = COLS.filter((c) => !has(c.k)), cols = can.filter((c) => on.includes(c.k)), shown = cols.length ? cols : can.filter((c) => START.includes(c.k));
   if (!d.day || !rows.length) return <Card title="Every store"><None icon="clock" t="Not in yet" s="Nothing is on file for the stores in view on this day." /></Card>;
   // the middle store: the function's own row for every store; for a state, the middle of the stores in view, worked out the same way
-  const mid: Record<string, number | null> = Object.fromEntries(COLS.map((c) => { const i = ix.get(c.k); if (c.k === GK) return [c.k, middle((S.scope.type === "all" ? gStores.map(gOf) : rows.map((r) => r.v[c.k])).filter((x): x is number => x != null))]; return [c.k, S.scope.type === "all" ? (i == null || d.middle?.[i] == null ? null : Number(d.middle[i])) : middle(rows.map((r) => r.v[c.k]).filter((x): x is number => x != null))]; }));
+  const mid: Record<string, number | null> = Object.fromEntries(COLS.map((c) => { const i = ix.get(c.k); if (c.k === GK) return [c.k, middle((S.scope.type === "all" && !only ? gStores.map(gOf) : rows.map((r) => r.v[c.k])).filter((x): x is number => x != null))]; return [c.k, S.scope.type === "all" && !only ? (i == null || d.middle?.[i] == null ? null : Number(d.middle[i])) : middle(rows.map((r) => r.v[c.k]).filter((x): x is number => x != null))]; }));
   const byCol = COLS.find((c) => c.k === by.k), sorted = rows.slice().sort((x, y) => { if (by.k === "name") return x.name.localeCompare(y.name) * by.d; const p = x.v[by.k], z = y.v[by.k]; return p == null ? (z == null ? 0 : 1) : z == null ? -1 : (p - z) * by.d; });
   const rank = new Map<string, number>(); if (byCol) sorted.forEach((r, i) => { if (r.v[by.k] != null) rank.set(r.code, i + 1); });
   const few = innerWidth < 640 ? 10 : 20, some = all ? sorted : sorted.slice(0, few), flip = (k: string) => setBy({ k, d: by.k === k ? (-by.d as 1 | -1) : k === "name" ? 1 : -1 }), top = Math.max(1e-9, ...rows.map((r) => Math.abs(r.v[by.k] || 0))), cell = (c: Col, v: number | null | undefined, code?: string) => (v == null ? "-" : code && c.k === by.k ? <span data-i={code} data-bar-row className="-my-1 inline-flex flex-col items-end gap-1 py-1">{c.fmt(v)}<span aria-hidden="true" className="block h-1 w-14 overflow-hidden rounded-full bg-fu-track-soft"><i data-b className="block h-full rounded-full" style={{ width: (Math.abs(v) / top) * 100 + "%", background: v < 0 ? "var(--fu-axis)" : BLUE }} /></span></span> : c.fmt(v));
@@ -99,7 +101,7 @@ export function WideTable({ per }: { per?: { v: View; d: PData } }) {
   /** a column's own period, after its name */
   const said = (c: Col) => (c.p(P) ? ", " + c.p(P) : "");
   const opt = (i: 0 | 1) => <Select value={phone[i].k} onValueChange={(k) => setP(i, k)}><SelectTrigger aria-label={i ? "Second column" : "First column"} className="min-w-0 flex-1 text-[15px] [&>span]:truncate"><SelectValue>{(phone[i].s || phone[i].l) + said(phone[i])}</SelectValue></SelectTrigger><SelectContent className="max-h-[60vh]">{GROUPS.map((g) => can.some((c) => c.g === g) ? <SelectGroup key={g}><SelectLabel>{g}</SelectLabel>{can.filter((c) => c.g === g).map((c) => <SelectItem key={c.k} value={c.k}>{c.l + said(c)}</SelectItem>)}</SelectGroup> : null)}</SelectContent></Select>;
-  const midName = S.scope.type === "all" ? "Middle store" : "Middle store in view";
+  const midName = only ? "Middle of these" : S.scope.type === "all" ? "Middle store" : "Middle store in view";
   const info: Why[] = [
     (per ? "Every column is added up over " + per.v.label + ", except the ones Oracle has by the month, which say so. " : "Each heading says its own period. ") + (byCol ? "The number in front of a store is its place on " + byCol.l.toLowerCase() + said(byCol) + ". " : "") + "Tap a heading to sort, a store to open it. Nothing is judged.",
     !!none && ["Nothing on file", none + (none === 1 ? " store has" : " stores have") + " nothing on file and " + (none === 1 ? "is" : "are") + " left out."],
@@ -115,8 +117,9 @@ export function WideTable({ per }: { per?: { v: View; d: PData } }) {
   const see = phone.concat(shown), part = see.some((c) => c.p === OM && c.g === "How people order") && P.oracle_month && Number(P.oracle_stores) < H.stores.length, gOff = wantG && !!gMonth && GR.off.has(gMonth);
   return <>
     <Card className="overflow-hidden p-0 sm:p-0" data-wide-table>
-      <CardHead className="p-4 sm:px-5" title="Every store" sub={num(rows.length) + (rows.length === 1 ? " store" : " stores") + (per ? ", " + per.v.label : ", to " + wd(d.day) + ", " + md(d.day))} tags={per || d.day !== S.day || part || gOff ? <>{per ? <Part v={per.v} d={per.d} labor /> : null}{!per && d.day !== S.day ? <Tag icon="calendar">Latest day with sales</Tag> : null}{part ? <Tag>Order types: {num(P.oracle_stores)} of {num(H.stores.length)} stores</Tag> : null}{gOff ? <Tag>{mon(gMonth)} discounts in question</Tag> : null}</> : undefined} info={info} right={
+      <CardHead className="p-4 sm:px-5" title="Every store" sub={num(rows.length) + (rows.length === 1 ? " store" : " stores") + (per ? ", " + per.v.label : ", to " + wd(d.day) + ", " + md(d.day))} tags={per || d.day !== S.day || part || gOff ? <>{per ? <Part v={per.v} d={per.d} labor /> : null}{!per && d.day !== S.day ? <Tag icon="calendar">Latest day with sales</Tag> : null}{part ? <Tag>Order types: {num(P.oracle_stores)} of {num(H.stores.length)} stores</Tag> : null}{gOff ? <Tag>{mon(gMonth)} discounts in question</Tag> : null}</> : undefined} info={[...info, nights.length ? ["Open 24 hours", num(nights.length) + (nights.length === 1 ? " store rings" : " stores ring") + " up all night, so labor and hours run differently there. Show them on their own to compare like with like."] : ""]} right={
         <Button variant="outline" size="sm" className="max-sm:hidden" onClick={() => setPick(true)}><Icon name="settings" size={16} />Columns, {shown.length} of {can.length}</Button>} />
+      {nights.length ? <div className="px-4 pb-3 sm:px-5" data-night-filter><Seg o={["All stores", "Open 24 hours"]} v={only ? "Open 24 hours" : "All stores"} on={(v) => setNight(v !== "All stores")} /></div> : null}
       <div className="flex items-center gap-2 px-4 pb-3 sm:hidden">{opt(0)}{opt(1)}</div>
       {/* a phone: the store and the two columns picked */}
       <table className="w-full table-fixed text-[15px] max-[23.4rem]:text-[13px] sm:hidden"><thead className="border-y border-border bg-fu-sunken text-muted-foreground"><tr><th scope="col" className="py-1.5 pl-4 pr-1 text-left font-medium"><button type="button" onClick={() => flip("name")} className={cn("inline-flex h-8 items-center gap-0.5 text-[14px]", by.k === "name" && "font-medium text-foreground")}>Store{arrow("name")}</button></th>
