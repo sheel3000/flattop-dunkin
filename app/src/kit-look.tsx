@@ -37,7 +37,7 @@ export function Look() {
     </div>
     <H t="Ranked: named lines between the rows, and where to act" />
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Food cost by store" tags={MADE}><Ranked word="stores" max={40} lines={[{ at: 28, t: "28% line", act: "over the 28% line" }, { at: 26.2, t: "Middle store 26.2%" }]} rows={food.map((v, i) => ({ k: STREETS[i], name: STREETS[i], v, t: p1(v), run: open }))} /></Card>
+      <Card title="Food cost by store" tags={MADE}><Ranked word="stores" max={40} lines={[{ at: 28, t: "28% line", act: "over the 28% line" }, { at: 26.85, t: "Middle store 26.9%" }]} rows={food.map((v, i) => ({ k: STREETS[i], name: STREETS[i], v, t: p1(v), run: open }))} /></Card>
       <Card title="Left over by store" say={few(trucks, (n, of) => (n === 1 ? "One store makes" : n + " of " + of + " stores make") + " up half of it")} tags={MADE}><Ranked word="stores" whole={{ n: "All stores" }} rows={trucks.map((r) => ({ k: r.k, name: r.k, v: r.v, t: usd(r.v) }))} /></Card>
     </div>
     <H t="Share: parts of a whole, names on the bar" />
