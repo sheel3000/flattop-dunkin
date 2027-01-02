@@ -48,7 +48,7 @@ A donut not ordered isn't paid for. One missing loses its full menu price. A big
 
 ## The same with flavors
 
-Flavors are an estimate: the picks on file, and the rest spread like the store's picks, never more of a flavor than came. Best version, pack by pack, 21 days:
+Flavors are an estimate: the picks on file, and the rest spread like the store's picks, never more of a flavor than came. Best version, pack by pack, which also drops 1.4 of a store's 18 kinds on a day, 21 days:
 
 | People who find their flavor gone | If picks are a fair sample | If flavors sell the way they are ordered |
 |---|---|---|
@@ -67,7 +67,7 @@ Flavors are an estimate: the picks on file, and the rest spread like the store's
 | Nobody does | +$4.63 | +$6.01 |
 | A quarter of what wasn't rung up was wanted | +$7.48 | +$9.65 |
 
-Better at 45 of 46 stores and on all 21 days. The pack is 120 of one kind, and a store takes about 5 kinds at 1.4 packs each, so the gain is mostly "one pack instead of two". The flavor lines assume kinds sell the way they are ordered.
+Worse at 1 of 46 stores, and ahead on all 21 days. The pack is 120 of one kind, and a store takes about 5 kinds at 1.4 packs each, so the gain is mostly "one pack instead of two". The flavor lines assume kinds sell the way they are ordered.
 
 ## What the flavor buttons say
 
@@ -133,7 +133,7 @@ What was thrown out, given away, eaten or moved. Which flavor ran out, and when.
 
 ## The honest range
 
-- **Donuts: not shown.** From about $15 lost to $7 made a store and day. Zero is inside it.
+- **Donuts: not shown.** From about $15 lost to $7 made a store and day, zero inside it. If the picks mislead and nobody takes another flavor, the checker's own rule loses $24.
 - **Munchkins: about $4.60 to $7.60** a store and day with the limit of a fifth, if what wasn't rung up mostly wasn't wanted. Found on December days, so it needs the exam.
 - No yearly figure should be quoted.
 
