@@ -1,6 +1,6 @@
 # Do donuts run out? Asking the register's hours
 
-Written January 2, 2027, just after midnight Eastern, **before looking at any sales by hour for this.** It only looks. Nothing places, changes or sends an order, and the live Munchkin test isn't touched.
+Written January 1, 2027, 11:49 PM Eastern, **before looking at any sales by hour for this.** It only looks. Nothing places, changes or sends an order, and the live Munchkin test isn't touched.
 
 ## Why
 
@@ -57,4 +57,4 @@ On days when more of a store's flavors are tight, late donuts as a whole should 
 
 | When (Eastern) | What |
 |---|---|
-| Jan 2, 12:05 AM | Written. Looked at so far: the shape of the tables, three rows of one store's checks by hour (October 28), and which days are on file |
+| Jan 1, 11:49 PM | Written. Looked at so far: the shape of the tables, three rows of one store's checks by hour (October 28), and which days are on file |
