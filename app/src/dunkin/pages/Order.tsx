@@ -7,7 +7,6 @@ import { Heat } from "@/components/charts";
 import { Dumbbell } from "@/components/look";
 import { clear, lead } from "@/components/takeaway";
 import { Card, Fold, Seg, Tag } from "@/components/kit";
-import { cn } from "@/lib/utils";
 import { H, S, cents, fmtD, ids, money, num, set, useAsk, usePeriod, useS, where } from "@/dunkin/core";
 import { Meter, None, Ranked, Shade, SortTable, shade, type TC } from "@/dunkin/parts";
 import { ByMonth, monthsName, touched } from "@/dunkin/spans";
@@ -37,7 +36,7 @@ const NotIn = ({ what }: { what: string }) => <None icon="clock" t="Not in yet" 
 /** Sales > How people order. Three reads, one after another */
 export function OrderTab() {
   const { p, q } = useOrc("order_type"), done = !!q.d || !!q.err, s = useAsk<OrcMonth>("dunkin_order_stores", done ? { p_from: p.from, p_to: p.to } : null), o = useAsk<GM>("dunkin_orc_group_months", s.d || s.err ? { p_kind: "order_type" } : null);
-  return <><Ways p={p} q={q} /><ByStoreOrder p={p} q={s} /><GroupMonths o={o} /></>;
+  return <><Ways p={p} q={q} /><GroupMonths o={o} /><ByStoreOrder p={p} q={s} /></>;
 }
 type P = ReturnType<typeof usePeriod>;
 type Way = { k: string; l: string; sub?: boolean; /** share and average check over everything shown */ s: number | null; c: number | null; /** over the months with a year before: now and then */ s1: number | null; s0: number | null; c1: number | null; c0: number | null };
@@ -48,7 +47,10 @@ export function ways(d: Orc): Way[] {
   return GROUPS.flatMap((g) => { const L = d.rows.filter((r) => r[1] === g); if (!sum(L, 2) && !sum(L, 6)) return []; if (g === "Other" && (dv(sum(L, 2), T) || 0) < 0.0005 && (dv(sum(L, 6), T0) || 0) < 0.0005) return []; return [one(g, g, L), ...(g === "Delivery apps" ? L.map((r) => one(r[0], r[0].replace(/^Delivery:\s*/, ""), [r], true)).filter((x) => (x.s || 0) >= 0.0005 || (x.s0 || 0) >= 0.0005).sort((a, b) => (b.s || 0) - (a.s || 0)) : [])]; });
 }
 const r1 = (x: number) => Number((100 * x).toFixed(1)), /* between the two numbers as they are shown, so the row adds up on screen */ pts = (a: number | null, b: number | null) => { if (a == null || b == null) return "-"; const v = r1(b) - r1(a); return Math.abs(v) < 0.05 ? "0.0" : (v > 0 ? "+" : "\u2212") + Math.abs(v).toFixed(1); }, dol = (a: number | null, b: number | null) => { if (a == null || b == null) return "-"; const v = Number(b.toFixed(2)) - Number(a.toFixed(2)); return Math.abs(v) < 0.005 ? "$0.00" : (v > 0 ? "+" : "\u2212") + "$" + Math.abs(v).toFixed(2); }, pd = (v: number | null) => (v == null ? "-" : pc(v));
-const th = "px-2 py-2 text-right align-bottom font-medium leading-tight", td = "whitespace-nowrap px-2 py-2.5 text-right tabular-nums";
+/** Then, now and the change, for the share and for the average check. A phone shows the three of the one picked. The change is between the two numbers as they are written */
+const compare = (v: string): TC<Way>[] => { const s = v !== "Average check", d = (a: number | null, b: number | null, f: (x: number) => number) => (a == null || b == null ? null : f(b) - f(a)), c2 = (x: number) => Number(x.toFixed(2)); return [
+  { k: "s0", l: "Share then", s: "Then", get: (r) => r.s0, fmt: (x) => pc(x), phone: s }, { k: "s1", l: "Share now", s: "Now", get: (r) => r.s1, fmt: (x) => pc(x), phone: s }, { k: "sd", l: "Change, points", s: "Change", get: (r) => d(r.s0, r.s1, r1), fmt: (_, r) => pts(r.s0, r.s1), phone: s },
+  { k: "c0", l: "Check then", s: "Then", get: (r) => r.c0, fmt: (x) => cents(x), phone: !s }, { k: "c1", l: "Check now", s: "Now", get: (r) => r.c1, fmt: (x) => cents(x), phone: !s }, { k: "cd", l: "Change, dollars", s: "Change", get: (r) => d(r.c0, r.c1, c2), fmt: (_, r) => dol(r.c0, r.c1), phone: !s }]; };
 /** Which ways of ordering gained a clear point of share and which lost one: "Mobile is up and drive-thru is down on last year". null when none moved that much */
 export function turned(L: { n: string; a: number | null; b: number | null }[], on: string): string | null {
   const nm = (n: string) => n.replace(" / ", " or ").toLowerCase(), M = L.filter((x) => clear(x.a, x.b, { pct: true })).sort((x, y) => Math.abs(y.b! - y.a!) - Math.abs(x.b! - x.a!)), up = M.find((x) => x.b! > x.a!), dn = M.find((x) => x.b! < x.a!), be = (n: string) => nm(n) + (/apps$/i.test(n) ? " are" : " is"), t = [up && be(up.n) + " up", dn && be(dn.n) + " down"].filter(Boolean).join(" and ");
@@ -64,11 +66,7 @@ function Ways({ p, q }: { p: P; q: ReturnType<typeof useOrc>["q"] }) {
     {d.cmp ? <Dumbbell an={was} bn={now} first={8} word="ways" rows={main.map((w) => ({ k: w.k, name: w.l, a: w.s0 == null ? null : 100 * w.s0, b: w.s1 == null ? null : 100 * w.s1, at: pd(w.s0), bt: pd(w.s1), g: pts(w.s0, w.s1) + " pts" }))} />
       : <Ranked word="ways" rows={main.map((w) => ({ k: w.k, name: w.l, sub: w.c != null ? cents(w.c) + " a check" : undefined, t: pc(w.s), v: w.s == null ? null : 100 * w.s })).sort((a, b) => (b.v || 0) - (a.v || 0))} />}
     {d.cmp ? <div className="mt-2"><Fold l="Average checks, and each delivery app"><div className="pb-3 sm:hidden"><Seg className="max-sm:[&_button]:px-2" o={["Share of sales", "Average check"]} v={v} on={setV} /></div>
-      <div className="-mx-4 overflow-x-auto border-t border-border sm:-mx-5"><table className="w-full text-[15px]"><thead className="border-b border-border bg-fu-sunken text-[14px] text-muted-foreground"><tr><th scope="col" className="py-2 pl-4 pr-2 text-left align-bottom font-medium sm:pl-5">Way of ordering</th>
-        {(["Share of sales", "Average check"] as const).map((w) => ["Then", "Now", "Change"].map((h, i) => <th key={w + h} scope="col" className={cn(th, "last:pr-4 sm:last:pr-5", w !== v && "max-sm:hidden", i === 0 && w === "Average check" && "sm:border-l sm:border-border")}><span className="block text-[12.5px] font-normal text-muted-foreground">{w === "Share of sales" ? "Share" : "Average check"}</span>{h}</th>))}</tr></thead>
-        <tbody>{W.map((r) => <tr key={r.k} className="border-b border-border text-foreground last:border-b-0"><td className={cn("py-2.5 pl-4 pr-2 sm:pl-5", r.sub ? "pl-8 text-[14px] text-fu-body sm:pl-9" : "font-medium")}>{r.l}</td>
-          <td className={cn(td, v !== "Share of sales" && "max-sm:hidden")}>{pd(r.s0)}</td><td className={cn(td, v !== "Share of sales" && "max-sm:hidden")}>{pd(r.s1)}</td><td className={cn(td, "text-muted-foreground max-sm:pr-4", v !== "Share of sales" && "max-sm:hidden")}>{pts(r.s0, r.s1)}</td>
-          <td className={cn(td, "sm:border-l sm:border-border", v !== "Average check" && "max-sm:hidden")}>{r.c0 == null ? "-" : cents(r.c0)}</td><td className={cn(td, v !== "Average check" && "max-sm:hidden")}>{r.c1 == null ? "-" : cents(r.c1)}</td><td className={cn(td, "pr-4 text-muted-foreground sm:pr-5", v !== "Average check" && "max-sm:hidden")}>{dol(r.c0, r.c1)}</td></tr>)}</tbody></table></div></Fold></div> : <p className="mt-3 text-[14px] text-muted-foreground">{d.basis === "days" ? "Single days are on file from Dec 31, 2026, so there is no matching day to hold this one against yet." : "The same months a year before aren't on file."}</p>}
+      <div className="-mx-4 overflow-hidden sm:-mx-5"><SortTable key={v} rows={W} cols={compare(v)} id={(r) => r.k} name={(r) => r.l} sub={(r) => (r.sub ? "Delivery app" : "")} nameL="Way of ordering" first={v === "Average check" ? "c1" : "s1"} word="ways" /></div></Fold></div> : <p className="mt-3 text-[14px] text-muted-foreground">{d.basis === "days" ? "Single days are on file from Dec 31, 2026, so there is no matching day to hold this one against yet." : "The same months a year before aren't on file."}</p>}
   </Card>;
 }
 /** The months picked that have no store-by-store numbers, in words */
