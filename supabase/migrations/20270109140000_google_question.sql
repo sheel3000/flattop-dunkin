@@ -1,0 +1,3 @@
+-- Find money > Questions: the Google listings question carries what the listings showed on January 2, 2027. Only while nobody has answered it. Its to-do ("Ask Dunkin' who manages the Google listings") was added by hand the same day.
+update public.store_questions set question = 'Who manages the Google listings for the stores: you or Dunkin''?', why = 'Only a listing''s manager can change it. Five stores show as closed on Google while they are open and selling, two have no website link, and none of the 364 reviews of 3 stars or fewer in the last 90 days got an answer.',
+  who = 'Bud or your Dunkin'' contact', updated_at = now() where seed = 'google-owner' and state = 'open' and answer is null and not away;
