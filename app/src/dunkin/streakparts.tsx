@@ -3,11 +3,12 @@
 import * as React from "react";
 import { BLUE, GRAY } from "@/components/charts";
 import { Tips, type Say } from "@/components/hover";
-import { Big, Card, Insight, Key, See, Tag, Tile, Tiles, type Why } from "@/components/kit";
+import { Big, Card, Fold, Insight, See, Tag, Tile, Tiles, type Why } from "@/components/kit";
 import { k } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { H, S, fmtD, go, ids, money, num, useAsk, useS } from "@/dunkin/core";
 import { None, Oops, Wait } from "@/dunkin/parts";
+import { Facts } from "@/dunkin/parts2";
 import { SETTLED, SETTLING, VISITS, settleNote, useSettling } from "@/dunkin/visits";
 import { holidaySay, long, longest, milestone, nearSay, plus, since, slipping, units, when, why, type Cell, type Group, type Line, type Per, type Run, type SRow, type Streaks } from "@/dunkin/streaks";
 
@@ -59,14 +60,25 @@ function groupBoxes(d: Streaks, G: Group, per: Per): Box[] {
 const soFarSay = (d: Streaks) => (d.now ? ["So far, " + d.now.days + (d.now.days === 1 ? " day" : " days") + ". It counts once Sunday is in.", d.now.holiday && d.now.holiday + " fell on another weekday a year ago, so this reads high or low."] : []);
 /** How one box is filled. Up and down are solid, flat is pale, a week held out is striped, and the one still going is only an outline */
 const fill = (b: Box): React.CSSProperties => { const c = dyn(b.v || 0); return b.g === "." ? { border: "1px dashed var(--fu-line-strong)" } : b.g === "n" ? { border: "2px solid " + c } : b.g === "f" ? { background: "var(--fu-track)", border: "1px solid var(--fu-line-strong)" } : b.g === "h" ? { background: "repeating-linear-gradient(135deg, " + c + " 0 2px, transparent 2px 5px)", border: "1px solid " + c } : { background: c }; };
-/** One small box a week, oldest first: 13 across on a phone (a quarter of a year), all 52 on a wide screen. Tap a box for its week */
+/** One bar a week (or a month), oldest first: above the line it beat the same week last year, below it fell behind, and the height is by how much. Tap a bar for its week */
 export function Strip({ boxes, per, label }: { boxes: Box[]; per: Per; label: string }) {
-  const L = boxes.slice(per === "week" ? -52 : -12), w = innerWidth, cols = per === "month" ? 12 : w < 700 ? 13 : w < 1180 ? 26 : 52, rows = Array.from({ length: Math.ceil(L.length / cols) }, (_, i) => L.slice(i * cols, i * cols + cols)), n = (g: string) => L.filter((b) => b.g === g).length;
-  return <div><Tips data-cols={cols} tabIndex={0} role="group" aria-label={label + ": " + units(n("u"), per) + " up, " + n("d") + " down, " + n("f") + " flat. Arrow keys read them one by one"} get={(i) => L.find((b) => b.at === i)?.say || null} className="flex flex-col gap-1.5">
-      {rows.map((R) => <div key={R[0].at} className="flex items-center gap-2">{rows.length > 1 ? <span className="w-11 shrink-0 text-[13px] leading-none text-muted-foreground">{when(R[0].at)}</span> : null}<div className="grid min-w-0 flex-1 gap-[3px]" style={{ gridTemplateColumns: "repeat(" + cols + ", minmax(0, 1fr))" }}>{R.map((b) => <i key={b.at} data-i={b.at} data-g={b.g} className={cn("block cursor-pointer rounded-[4px]", per === "month" ? "h-9" : "h-6")} style={fill(b)} />)}</div></div>)}
+  const L = boxes.slice(per === "week" ? -52 : -12), n = (g: string) => L.filter((b) => b.g === g).length, V = L.filter((b) => b.v != null && b.g !== ".").map((b) => Math.abs(b.v!)).sort((x, y) => x - y), top = Math.max(2, Math.min(V[V.length - 1] || 2, (V[Math.floor(V.length * 0.9)] || 2) * 1.5)), H = 58, deep = (up: boolean) => Math.max(up ? 16 : 10, ...L.filter((b) => b.v != null && b.g !== "." && b.v >= 0 === up).map((b) => Math.max(3, Math.round((Math.min(top, Math.abs(b.v!)) / top) * H)))), HU = deep(true), HD = deep(false), gap = per === "month" ? 6 : innerWidth < 700 ? 1.5 : 3, cols = { gridTemplateColumns: "repeat(" + L.length + ", minmax(0, 1fr))", columnGap: gap };
+  const part = (b: Box, up: boolean) => { const v = b.v || 0, h = b.g === "." || (v >= 0) !== up ? 0 : Math.max(3, Math.round((Math.min(top, Math.abs(v)) / top) * H)); return h ? <i className={cn("block w-full", up ? "rounded-t-[3px]" : "rounded-b-[3px]")} style={{ height: h, ...fill(b) }} /> : null; };
+  // a name where a month begins, every other one on a phone so they never touch
+  const names = L.map((b, i) => { const m = b.at.slice(0, 7); return per === "month" || i === 0 || L[i - 1].at.slice(0, 7) !== m ? m : ""; }), step = per === "week" && innerWidth < 1000 ? 2 : 1; let seen = -1;
+  return <div><p className="mb-1 text-[13px] text-muted-foreground" aria-hidden="true">Ahead of last year</p>
+    <Tips tabIndex={0} role="group" aria-label={label + ": " + units(n("u"), per) + " up, " + n("d") + " down, " + n("f") + " flat. Arrow keys read them one by one"} get={(i) => L.find((b) => b.at === i)?.say || null} className="grid" style={cols}>
+      {L.map((b) => <span key={b.at} data-i={b.at} data-g={b.g} className="flex cursor-pointer flex-col"><span className="flex items-end border-b border-fu-line-strong" style={{ height: HU + 1 }}>{part(b, true)}</span><span className="flex items-start" style={{ height: HD }}>{part(b, false)}</span></span>)}
     </Tips>
-    {per === "month" ? <div className="mt-1 grid gap-[3px] text-center text-[13px] text-muted-foreground" style={{ gridTemplateColumns: "repeat(12, minmax(0, 1fr))" }} aria-hidden="true">{L.map((b) => <span key={b.at}>{fmtD(b.at, { month: w < 700 ? "narrow" : "short" })}</span>)}</div> : rows.length === 1 && L.length ? <div className="mt-1 flex justify-between text-[13px] text-muted-foreground" aria-hidden="true"><span>{when(L[0].at)}</span><span>{when(L[L.length - 1].at)}</span></div> : null}
-    <div className="mt-2.5"><Key items={([[BLUE, "Up"], [DOWN, "Down"], n("f") ? ["color-mix(in srgb, var(--fu-line-strong) 60%, var(--fu-track))", "Flat"] : null, n("h") ? ["repeating-linear-gradient(135deg, " + GRAY + " 0 2px, transparent 2px 4px)", "Holiday, not counted"] : null] as ([string, string] | null)[]).filter((x): x is [string, string] => !!x)} />{n("n") ? <p className="mt-1 text-[14px] text-muted-foreground">The outlined box is the week still going.</p> : null}</div></div>;
+    <p className="mt-1 text-[13px] text-muted-foreground" aria-hidden="true">Behind last year</p>
+    <div className="mt-1 grid border-t border-border pt-1.5 text-[13px] text-muted-foreground" style={cols} aria-hidden="true">{names.map((m, i) => { if (m) seen++; return <span key={i} className={cn("overflow-visible whitespace-nowrap", per === "month" && "text-center")}>{m && seen % step === 0 && i < L.length - 2 || (per === "month" && m) ? fmtD(m + "-15", { month: per === "month" && innerWidth < 700 ? "narrow" : "short" }) : ""}</span>; })}</div>
+    {n("h") || n("n") ? <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-muted-foreground">{n("n") ? <span className="inline-flex items-center gap-1.5"><i className="h-3.5 w-2 rounded-[3px] border-2" style={{ borderColor: BLUE }} aria-hidden="true" />{per === "week" ? "This week, still going" : "Still going"}</span> : null}{n("h") ? <span className="inline-flex items-center gap-1.5"><i className="h-3.5 w-2 rounded-[3px]" style={{ background: "repeating-linear-gradient(135deg, " + GRAY + " 0 2px, transparent 2px 4px)" }} aria-hidden="true" />Holiday moved, not counted</span> : null}</div> : null}</div>;
+}
+/** How many weeks of each quarter beat last year, under the bars */
+function Quarters({ boxes }: { boxes: Box[] }) {
+  const Q = new Map<string, Box[]>(); boxes.slice(-52).filter((b) => "udf".includes(b.g)).forEach((b) => { const q = b.at.slice(0, 4) + "-" + Math.floor((Number(b.at.slice(5, 7)) - 1) / 3); Q.set(q, [...(Q.get(q) || []), b]); });
+  const R = [...Q].filter(([, L]) => L.length >= 3).slice(-4), name = (q: string) => ["Jan to Mar", "Apr to Jun", "Jul to Sep", "Oct to Dec"][Number(q.slice(5))]; if (R.length < 2) return null;
+  return <div className="mt-4"><p className="mb-2 text-[14px] text-muted-foreground">Weeks ahead of last year</p><div className="grid grid-cols-4 gap-2">{R.map(([q, L]) => { const u = L.filter((b) => b.g === "u").length; return <div key={q} className="min-w-0"><p className="whitespace-nowrap text-[18px] font-medium tabular-nums leading-tight text-foreground">{u}<span className="text-[14px] font-normal text-muted-foreground"> of {L.length}</span></p><span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-fu-track" aria-hidden="true"><i className="block h-full rounded-full" style={{ width: (100 * u) / L.length + "%", background: BLUE }} /></span><p className="mt-1.5 text-[13px] leading-tight text-muted-foreground">{name(q)}</p></div>; })}</div></div>;
 }
 export const StoreStrip = ({ d, per }: { d: Streaks; per: Per }) => <Strip boxes={storeBoxes(d, per)} per={per} label="Against a year ago" />;
 export const GroupStrip = ({ d, G, per }: { d: Streaks; G: Group; per: Per }) => <Strip boxes={groupBoxes(d, G, per)} per={per} label="The same stores against a year ago" />;
@@ -110,14 +122,16 @@ const runT = (r: Run | null | undefined, per: Per = "week") => (r ? units(r.n, p
 export function StoreStreak({ code }: { code: string }) {
   useS(); const q = useStreaks("store", code), d = q.d, r = d && !d.none ? d.stores[0] : null, wait = d?.waiting?.[0], c = r?.week?.cur, mo = r?.month?.cur, mine = useSettling(null, null, !!wait).find((x) => x.code === code);
   if (!d) return q.err ? <Oops t={q.err} again={q.again} /> : <Wait h={330} />;
-  const head = { title: "Streak", sub: "Weeks in a row against a year ago", info: rules(d) };
+  const head = { title: "Sales against last year", sub: "One bar a week", info: rules(d), about: "sales against last year, week by week" };
   if (!r || !d.store) return <Card {...head} tags={wait ? <Tag>{SETTLING}</Tag> : undefined}><None icon="calendar" t={mine && mine.sales != null ? "No streak while it settles" : "No year ago yet"} s={wait ? (mine && mine.sales != null ? "Last 28 days: " + settleNote(mine) + " " : "Opened " + full(wait.opened) + ". ") + "The week of " + full(wait.first) + " is the first that counts." : "This store has no sales a year ago to hold these weeks against."} /></Card>;
-  const say = milestone(r.ws || "", d.weeks);
+  const say = milestone(r.ws || "", d.weeks), B = storeBoxes(d, "week"), one = c?.n === 1, up = !!c && c.s > 0, moved = !c ? "" : c.by === "avg" ? (up ? "Bigger checks, not more of them" : "Smaller checks, not fewer of them") : c.by === "checks" ? (up ? "More checks, not bigger ones" : "Fewer checks, not smaller ones") : up ? "More checks, and bigger ones" : "Fewer checks, and smaller ones";
   return <Card {...head} data-store-streak right={<See label="Streaks for every store" onClick={() => go("stores", "streaks")}>All stores</See>}>
-    {c ? <Big v={long(c)} d={since(c).replace(/^s/, "S") + ", " + usd1(c.usd) + " against a year ago" + (say ? ". " + say : "")} /> : <Big v="No streak" d="Every week so far is too close to a year ago to call" />}
-    {c ? <Tiles n={4} className="mt-3"><Tile l="What drives it" v={c.by === "avg" ? "Average check" : c.by === "both" ? "Both" : "Checks"} d={"checks " + plus(c.checks) + ", average " + plus(c.avg)} /><Tile l="Longest up" v={runT(r.week?.up)} d={runD(r.week?.up)} /><Tile l="Longest down" v={runT(r.week?.down)} d={runD(r.week?.down)} /><Tile l="By month" v={mo ? units(mo.n, "month") : "Not in yet"} d={mo ? (mo.s > 0 ? "up " : "down ") + since(mo, "month") : null} /></Tiles> : null}
-    {r.near && c && c.s < 0 ? <p className="mt-3 text-[14px] leading-snug text-fu-body">{nearSay(r.near)}</p> : null}
-    <div className="mt-4"><StoreStrip d={d} per="week" /></div>
+    {c ? <Big v={one ? (up ? "Up last week" : "Down last week") : (up ? "Up " : "Down ") + units(c.n, "week") + " in a row"} d={(one ? usd1(c.usd) + " against the same week last year (week of " + when(c.from) + ")" : usd1(c.usd) + " against last year, " + since(c)) + (say ? ". " + say : "")} /> : <Big v="No streak" d="Every week so far is too close to a year ago to call" />}
+    {c ? <p className="mt-3 text-[15px] leading-snug text-fu-body"><b className="font-medium text-foreground">{moved}.</b> Checks {plus(c.checks)}, average check {plus(c.avg)}.</p> : null}
+    {r.near && c && c.s < 0 ? <p className="mt-2 text-[14px] leading-snug text-fu-body">{nearSay(r.near)}</p> : null}
+    <div className="mt-5"><Strip boxes={B} per="week" label="Against a year ago" /></div>
+    <Quarters boxes={B} />
+    {c ? <div className="mt-3"><Fold l="Longest runs"><Facts items={[["Longest run ahead", <>{runT(r.week?.up)}<span className="block text-[14px] font-normal text-muted-foreground">{runD(r.week?.up)}</span></>], ["Longest run behind", <>{runT(r.week?.down)}<span className="block text-[14px] font-normal text-muted-foreground">{runD(r.week?.down)}</span></>], ["By month", mo ? <>{units(mo.n, "month")}<span className="block text-[14px] font-normal text-muted-foreground">{(mo.s > 0 ? "up " : "down ") + since(mo, "month")}</span></> : "Not in yet"]]} /></Fold></div> : null}
   </Card>;
 }
 /** "12 stores" */
