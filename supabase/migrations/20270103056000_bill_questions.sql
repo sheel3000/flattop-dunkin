@@ -1,0 +1,6 @@
+-- Three questions the bills raise that only the office or the vendor can settle, for Find money > Questions. Adding them twice changes nothing.
+insert into public.store_questions (seed, kind, stores, question, why, live) values
+  ('dcp-case-charge', 'fees', '{}', 'What is the small charge a case that National DCP adds to the total of every bill since late May 2026?', 'It is about 6 cents a case from late May and about 14 cents since October. It is in the bill''s total but not on any line, and Crunchtime doesn''t carry it. It came to about $21,500 in October to December 2026.', null),
+  ('dcp-second-delivery', 'fees', '{}', 'When does National DCP charge the $107 second delivery fee, and did we agree to it?', 'It came 39 times at 16 stores in weeks with one delivery. DCP took back 31 others, all in weeks with two. If it is for skipping a truck, an order that week would save it.', null),
+  ('kitchen-old-list', 'prices', '{306395,345283,350475,352434,351391,353976,357350,359605,359793,363250}', 'Why did ten Illinois stores pay the donut kitchen more a piece until the summer of 2026?', 'A glazed Munchkin was 7.5 to 9.1 cents there and 6.3 at the other Illinois stores. Their price dropped the day they joined the same Supplyit list: four on June 7, six on August 11. The difference was about $65,700 from July 2025 on.', null)
+on conflict (seed) do nothing;

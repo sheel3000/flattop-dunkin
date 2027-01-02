@@ -28,6 +28,7 @@ import { Data } from "@/dunkin/pages/Data";
 import { Use } from "@/dunkin/pages/Use";
 import { ItemProfit } from "@/dunkin/pages/ItemProfit";
 import { Prices } from "@/dunkin/pages/Prices";
+import { Claims } from "@/dunkin/pages/Claims";
 import { Delivery } from "@/dunkin/pages/Delivery";
 import { qualitySlot } from "@/dunkin/pages/Quality";
 import { Profit } from "@/dunkin/pages/Profit";
@@ -42,6 +43,7 @@ boot();
 P.settings = Settings;
 P.emails = Emails;
 P.prices = Prices;
+P.claims = Claims;
 P.use = Use;
 /** Buying > Orders: what came (Orders) and what to order (OrderGuide), under one address */
 P.orders = () => (S.sub === "guide" ? <OrderGuide /> : <Orders />);
