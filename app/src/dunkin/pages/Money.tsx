@@ -17,6 +17,7 @@ import { ICON, OneByOne, SureTag, linesOf, TAG, city, dollars, nm, sub, type Ass
 import { leftOf, often, type LRow } from "@/dunkin/donutorders";
 import { CLOCK_ABOUT, ClockCard } from "@/dunkin/clock";
 import { grew } from "@/dunkin/samestores";
+import { TrySlow } from "@/dunkin/pages/SlowHours";
 import { MarkButton } from "@/dunkin/money/mark";
 import { BaconWhy, DrinkWhy, useWhyOf } from "@/dunkin/money/why";
 import { FindingQuestions, LaborStores, LaborTold, QUESTIONS_ABOUT, QuestionsTab, useTold } from "@/dunkin/money/questions";
@@ -197,6 +198,7 @@ export function Money() {
   if (S.sub === "questions") return <Page title="Find money" sub="What to ask, and what they said" tabs={tabs} tags={tags} info={QUESTIONS_ABOUT}><QuestionsTab /></Page>;
   const all = linesOf(rows), show = all.filter((r) => t === "All" || TAG[r.tag] === t), A = q.d.assume;
   return <Page title="Find money" sub="Where to look first, in dollars a year" tabs={tabs} tags={scoped ? tags : undefined} info={["Findings from the sales, labor, hours, items and bills on file, most dollars first. Where there is a range, the low end is shown. Where only some days could be measured, the dollars are for those days.", ["Never added together", "Cost to cut is money that could stay in the business. Lost sales are sales, not profit. Some findings also overlap: closing an hour earlier cuts labor at a store that may be on the labor list."], ["One assumption to know", "Where sales are turned into what is left after them, " + Math.round(A.keep * 100) + " cents of the dollar is assumed: after food and paper, royalty, ad fund and card fees. Those rates aren't on file."], "Each finding had to hold up a second way, or in a second period. Many ideas were tested, so one could still look good by luck. Check first, then act.", "These are patterns in records. They don't say why, and they aren't about any person.", asOf ? asOf + ". It is worked out again with the daily read." : ""]}>
+    {t === "All" ? <TrySlow /> : null}
     <Card title={num(show.length) + (show.length === 1 ? " finding" : " findings")} right={<Chips label="Kind of finding" o={TAGS} v={t} on={setT} n={(x) => all.filter((r) => x === "All" || TAG[r.tag] === x).length} />}>{show.length ? <Found rows={show} A={A} split={t === "All"} /> : <None t="Nothing here right now" icon="check" />}</Card>
   </Page>;
 }
