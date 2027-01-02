@@ -57,6 +57,11 @@ function demandFor(week: string, hols: Record<string, string> = {}, thin = false
 function forecastFor(week: string, days: number, over = 0) {
   const d = demandFor(week); return { ...d, days: d.days.map((x: any, i: number) => ({ ...x, ...(i < days ? { forecast: { made: week, ahead: i + 1, checks: Math.round(x.checks * 92) / 100, sales: Math.round(x.sales * 93) / 100, hours: x.hours.map((h: any) => ({ hour: h.hour, checks: Math.round(h.checks * 92) / 100, sales: Math.round(h.sales * 93) / 100 })) } } : {}), ...(i < over ? { came: { checks: Math.round(x.checks * 0.9), sales: Math.round(x.sales * 0.91), hours: x.hours.map((h: any) => ({ hour: h.hour, checks: Math.round(h.checks * 0.9), sales: Math.round(h.sales * 91) / 100 })) } } : {}) })) };
 }
+/** The same week with the store's hours on each day: open all 24 hours with a visit now and then at night, or 5 AM to 10 PM */
+function openFor(d: any, all: boolean) {
+  const from = all ? 0 : 5, to = all ? 24 : 22, open = { from, to, all_day: all, days: 8, since: "2026-11-09", upto: "2027-01-02", hours: Array.from({ length: to - from }, (_, i) => from + i) };
+  return { ...d, days: d.days.map((x: any) => ({ ...x, open, hours: all ? Array.from({ length: 24 }, (_, h) => x.hours.find((q: any) => q.hour === h) || { hour: h, checks: h % 2 ? 0.6 : 3.2, sales: 9 }) : x.hours })) };
+}
 function actualFor(week: string) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i)).filter((d) => d < NOW.slice(0, 10)).map((day, i) => ({ day, clocked_hours: [66.5, 71.25, 69, 70.75, 73.5, 78, 72][i], overtime_hours: [0, 0, 1.5, 0, 2.25, 6, 0][i], cost: [948, 1015, 990, 1008, 1060, 1142, 1026][i], net: [4810.2, 5180.4, 5302, 5365.75, 5240.1, 5822.6, 5460][i], checks: i === 2 ? null : [570, 612, 0, 640, 618, 690, 648][i] }));
   return { allowed: true, store: STORE, week, days };
@@ -69,7 +74,7 @@ type Look = { name: string; w: number; h: number; phone: boolean; dark: boolean 
 const LOOKS: Look[] = [{ name: "phone-light", w: 390, h: 844, phone: true, dark: false }, { name: "phone-dark", w: 390, h: 844, phone: true, dark: true }, { name: "laptop-light", w: 1280, h: 800, phone: false, dark: false }, { name: "laptop-dark", w: 1280, h: 800, phone: false, dark: true }, { name: "wide-light", w: 1440, h: 900, phone: false, dark: false }];
 /** In-between sizes, drawn when WIDE_CHECK is set: a small phone, a tablet upright and a small laptop */
 if (process.env.WIDE_CHECK) LOOKS.push({ name: "small-phone", w: 360, h: 740, phone: true, dark: false }, { name: "tablet", w: 768, h: 1024, phone: true, dark: false }, { name: "small-laptop", w: 1024, h: 768, phone: false, dark: true });
-type How = { /** weeks already saved: "store|week" to rows */ saved?: Record<string, Row[]>; roster?: { people: Person[]; settings: any } | null; /** which functions are not in the database */ missing?: string[]; /** which fail outright */ down?: string[]; week?: string; view?: string; hols?: Record<string, string>; thin?: boolean; slow?: number; draft?: Row[]; /** days of the week that have a forecast, and how many of them are over */ forecast?: number; over?: number; /** what time it is */ now?: string };
+type How = { /** weeks already saved: "store|week" to rows */ saved?: Record<string, Row[]>; roster?: { people: Person[]; settings: any } | null; /** which functions are not in the database */ missing?: string[]; /** which fail outright */ down?: string[]; week?: string; view?: string; hols?: Record<string, string>; thin?: boolean; slow?: number; draft?: Row[]; /** days of the week that have a forecast, and how many of them are over */ forecast?: number; over?: number; /** the store's hours are on file: closes at night, or never */ open?: "shuts" | "all"; /** what time it is */ now?: string };
 let browser: any, shots = 0; const problems: string[] = [];
 
 async function open(look: Look, how: How = {}) {
@@ -95,14 +100,14 @@ async function open(look: Look, how: How = {}) {
     if (fn === "dunkin_schedule_get") { const s = saved[a.p_store + "|" + a.p_week]; return json(200, { allowed: true, saved: !!s, rows: s ? s.rows : [], updated_at: s ? s.at : null }); }
     if (fn === "dunkin_schedule_list") return json(200, { allowed: true, weeks: Object.keys(saved).filter((k) => k.startsWith(a.p_store + "|")).map((k) => ({ week: k.split("|")[1], people: saved[k].rows.length, updated_at: saved[k].at })) });
     if (fn === "dunkin_schedule_save") { state.sent.push({ fn, body: a }); saved[a.p_store + "|" + a.p_week] = { rows: a.p_rows, at: "2026-12-31T15:0" + (state.sent.length % 10) + ":00Z" }; return json(200, { allowed: true, saved: true, updated_at: saved[a.p_store + "|" + a.p_week].at }); }
-    if (fn === "dunkin_schedule_demand") return json(200, a.p_store === STORE ? real("demand_" + a.p_week + ".json") || (how.forecast ? forecastFor(a.p_week, how.forecast, how.over) : null) || demandFor(a.p_week, how.hols, how.thin) : { allowed: true, store: a.p_store, week: a.p_week, days: [], last_year: [], rate: null, usual: null });
+    if (fn === "dunkin_schedule_demand") return json(200, a.p_store === STORE ? real("demand_" + a.p_week + ".json") || (how.forecast ? forecastFor(a.p_week, how.forecast, how.over) : null) || (how.open ? openFor(demandFor(a.p_week), how.open === "all") : demandFor(a.p_week, how.hols, how.thin)) : { allowed: true, store: a.p_store, week: a.p_week, days: [], last_year: [], rate: null, usual: null });
     if (fn === "dunkin_schedule_actual") return json(200, a.p_store === STORE ? real("actual_" + a.p_week + ".json") || actualFor(a.p_week) : { allowed: true, store: a.p_store, week: a.p_week, days: [] });
     if (fn === "dunkin_roster_get") return json(200, { allowed: true, store: a.p_store, ...(a.p_store === STORE ? roster : { people: [], settings: {}, updated_at: null }) });
     if (fn === "dunkin_roster_save") { state.sent.push({ fn, body: a }); keepSent(fn, a);
       // the same refusals the database makes: only the seven fields on a person, only the three settings
       const okP = Array.isArray(a.p_people) && a.p_people.every((p: any) => Object.keys(p).every((k) => ["id", "name", "role", "max_hours", "minor", "avail", "note"].includes(k)) && typeof p.id === "string" && p.id && !/\s/.test(p.id) && typeof p.name === "string" && p.name.trim() && p.name.length < 80 && (p.avail == null || (Array.isArray(p.avail) && p.avail.length === 7 && p.avail.every((w: any) => w == null || (/^([01]\d|2[0-3]):[0-5]\d$/.test(w.from) && (/^([01]\d|2[0-3]):[0-5]\d$/.test(w.to) || w.to === "24:00")))))) && new Set(a.p_people.map((p: any) => p.id)).size === a.p_people.length;
       if (!okP) return json(200, { allowed: true, saved: false, why: "people" });
-      const s = a.p_settings, okS = s && typeof s === "object" && Object.keys(s).every((k) => ["checks_per_person_hour", "roles", "usual_week"].includes(k)) && (s.checks_per_person_hour == null || (typeof s.checks_per_person_hour === "number" && s.checks_per_person_hour > 0 && s.checks_per_person_hour <= 1000));
+      const s = a.p_settings, okS = s && typeof s === "object" && Object.keys(s).every((k) => ["checks_per_person_hour", "roles", "usual_week", "least_on", "least_night"].includes(k)) && [s.least_on, s.least_night].every((v: any) => v == null || (Number.isInteger(v) && v >= 1 && v <= 20)) && (s.checks_per_person_hour == null || (typeof s.checks_per_person_hour === "number" && s.checks_per_person_hour > 0 && s.checks_per_person_hour <= 1000));
       if (!okS) return json(200, { allowed: true, saved: false, why: "settings" });
       roster = { people: a.p_people, settings: s, updated_at: "2026-12-31T15:05:00Z" }; return json(200, { allowed: true, saved: true, people: a.p_people.length, updated_at: roster.updated_at }); }
     state.stray.push("rpc " + fn); return json(404, { code: "PGRST202", message: "not drawn here" });
@@ -400,6 +405,16 @@ flow("forecast", async (look) => {
   await page.getByRole("tab", { name: /^Saturday/ }).click(); await o.has("A usual Saturday here"); assert.equal(await page.locator("[data-strip] > [data-before]").count(), 0, "no old line where the average is still used"); await o.ctx.close();
   // from Jan 16 the old line is gone by itself
   const p = await open(look, { ...BUILT, forecast: 7, now: "2027-01-16T15:00:00Z", week: NEXT }); await p.has("Expected transactions"); const t2 = await p.shot("78-after-jan-15"); assert.ok(!/\bbefore \d/i.test(t2) && !t2.includes("until Jan 15"), "nothing named before is left"); assert.equal(await p.page.locator("[data-before]").count(), 0); await p.ctx.close();
+});
+
+// ---- a store's own hours: one that never closes keeps people on all night, one that shuts asks for nobody then
+flow("hours", async (look) => {
+  const o = await open(look, { ...BUILT, open: "all", week: NEXT }), { page } = o; await o.has("Person A"); await page.locator("[data-demand-row]").scrollIntoViewIfNeeded(); let text = await o.shot("85-open-all-week"); assert.ok(text.includes("all 24 hours"), "the small bars run the whole day");
+  await page.getByRole("radio", { name: "Day" }).click(); await page.getByRole("tab", { name: /^Wednesday/ }).click(); await o.has("Open 24 hours, going by when it rings up."); await o.has("Fewest people on overnight"); text = await o.shot("86-open-all-day", true);
+  for (const t of ["3 AM: no one on, about 1 needed", "Fewest people on while open"]) assert.ok(text.includes(t), "the night says " + t);
+  await page.locator("[data-least=least_night]").scrollIntoViewIfNeeded(); await page.locator("[data-least=least_night]").getByRole("button", { name: "One more" }).click(); await o.has("3 AM: no one on, about 2 needed"); await o.has("Saved for this store."); await o.shot("87-two-at-night");
+  const sent = o.state.sent.filter((x) => x.fn === "dunkin_roster_save"); assert.equal(sent.length, 1); assert.equal(sent[0].body.p_settings.least_night, 2); assert.equal(sent[0].body.p_people.length, ROSTER.length); await o.ctx.close();
+  const p = await open(look, { ...BUILT, open: "shuts", week: NEXT }); await p.has("Person A"); await p.page.getByRole("radio", { name: "Day" }).click(); await p.page.getByRole("tab", { name: /^Wednesday/ }).click(); await p.has("Rings up 5 AM to 10 PM on a usual Wednesday."); const t2 = await p.shot("88-shuts-day", true); assert.ok(!t2.includes("overnight"), "a store that shuts isn't asked about nights"); assert.ok(!/3 AM: no one on/.test(t2)); await p.ctx.close();
 });
 
 // ---- slow and failed reads, a week changed somewhere else, and the labor notes
