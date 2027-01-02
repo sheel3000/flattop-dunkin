@@ -11,6 +11,7 @@ const AT: Record<string, Slow> = {
   "home/food": { start: 28, why: BILLS }, "stock/": { start: 28, why: BILLS },
   "orders/": { start: 28, day: true, why: BILLS }, "dcp/": { start: 28, day: true, why: BILLS }, "dcp/bought": { start: 91, why: BILLS },
   "prices/": { start: 91, why: "Prices move a few times a year" },
+  "items/addons": { start: 28, why: "One day of add-ons is mostly luck" },
   "items/offers": { start: 28, day: true, why: "Free days and deals swing one day" }, "delivery/keeps": { start: 28, day: true, why: "Free days and deals swing one day" },
   "donuts/rung": { start: 28, day: true, why: "What is left swings day to day" }, "donuts/earn": { start: 28, day: true, why: "What is left swings day to day" }, "donuts/back": { start: 28, day: true, why: "What is left swings day to day" },
 };

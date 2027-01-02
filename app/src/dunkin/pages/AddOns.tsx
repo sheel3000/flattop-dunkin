@@ -10,6 +10,7 @@ import { Icon } from "@/components/ui/icons";
 import { BLUE } from "@/lib/palette";
 import { None, Pending, SortTable, Turn, type TC } from "@/dunkin/parts";
 import { Tags } from "@/dunkin/parts2";
+import { SlipClimb } from "@/dunkin/sellmoreparts";
 import { runs } from "@/dunkin/between";
 import { FEW, FOOD_COST, LANE, NEAR, about, hourRows, kept, laneRows, lines, oneIn, sumLanes, worth, type Addons, type LaneS, type Line } from "@/dunkin/addons";
 
@@ -43,6 +44,7 @@ export function AddOns({ p }: { p: View }) {
     <Tiles n={4}><Tile l="Drinks with food or a donut" v={P(div(T[2], T[1]) || 0)} d={P0(div(T[3], T[1]) || 0) + " food, " + P0(div(T[4], T[1]) || 0) + " a donut"} /><Tile l="Drinks sold alone" v={num(alone)} d="a store a day, window and counter" /><Tile l="Large or bigger cups" v={P(div(T[7], T[6]) || 0)} d={d.price.cup ? "$" + d.price.cup.toFixed(2) + " over a medium" : undefined} /><Tile l="Items a check" v={(T[5] / Math.max(1, T[0])).toFixed(2)} d={num(T[0]) + " checks"} /></Tiles>
     <Card title="Who to ask, when, and for what" say={A.length ? count(A.length, "store") + (A.length === 1 ? " adds" : " add") + " food or a donut less than stores like " + (A.length === 1 ? "it" : "them") : null} sub={A.length ? "A point or more below, most to gain first" : undefined} tags={<Tag>Estimated</Tag>} info={[["How the hour is picked", "The three hours in a row where the store is furthest behind stores like it in dollars kept, and whether food or a donut is what is missing."], ["Guests in the app add less here too", "Nobody asks them, so part of the gap is who comes or what the store carries. Look at those before the crew."], ...info, ["What this isn't", "Nobody has tried it. A store below the middle may have a reason the register can't show."]]}>
       {A.length ? <Asks A={A} /> : <None icon="check" t="No store in view is a point or more below stores like it" />}</Card>
+    <SlipClimb />
     <Card title="If the lower stores caught up" sub={count(W.stores, "store") + " below the middle of " + count(L.length - few, "store") + " compared"} tags={<Tag>Estimated</Tag>} info={info}>
       <Tiles n={3}><Tile l="Would be worth, in sales" v={money(about(W.sales))} d="a year" /><Tile l="Would be kept" v={money(about(W.keep))} d="after the food, before labor and royalty" /><Tile l="Takes" v={num(W.more) + " more add-ons"} d={"a day, " + (W.stores ? (W.more / W.stores).toFixed(1) : "0") + " at each store"} /></Tiles>
       {one ? <div className="mt-2 border-t border-border"><Insight icon="sparkle" t="If 1 in 20 who buy only a drink said yes, at every store" sub={one.a_day.toFixed(1) + " more add-ons a store a day, at " + count(L.length, "store") + ". How many would say yes isn't on file"} v={money(about(one.keep * L.length))} vsub="a year, kept" /></div> : null}</Card>

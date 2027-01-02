@@ -36,6 +36,7 @@ import { StoreInsights } from "@/dunkin/money/parts";
 import { StoreGoals } from "@/dunkin/goalparts";
 import { StoreHoursCard, useHours } from "@/dunkin/storehours";
 import { StoreQuestions } from "@/dunkin/money/questions";
+import { StoreSellMore } from "@/dunkin/sellmoreparts";
 import { StorePlan } from "@/dunkin/superstarparts";
 import { StoreMonths, type CM, type SM } from "@/dunkin/pages/Months";
 import { BOOK, LINE, checkChg, checkOf, compPct, foodAt, holIn, laborPct, laborPct7, looks, middle, monthName, otPremium, pc1, rankIn, signed, span, txChg, priceOf, useStoreWorth, voidPct, whySales, yearChg, type Look, type WStore, type Worth } from "@/dunkin/worth";
@@ -84,6 +85,7 @@ export function Store() {
   const week7 = aq.d?.weeks?.["7"], pm = pfq.d ? wholeMonths(pfq.d).map(([mo, l]) => ({ mo, r: l[0] })).filter((q) => whole(q.r, daysIn(q.mo)) && q.mo <= day.slice(0, 7)).pop() : undefined, left = pm ? addUp([pm.r]) : null, T = long && one.d ? total(one.d, [id]) : null, wait = (q: { d: unknown; err: string }, ok: boolean) => (ok && !q.d && !q.err ? undefined : null), foodWord = f ? monthName(f.m.month, false) : "";
   return <Page title={title} sub={where(s) + (long ? ". " + v.label : "")} right={right} info={[!long && ["Where it stands", rYr && yr != null ? "No. " + rYr.at + " of " + rYr.of + " stores on sales against a year ago: " + signed(yr) + " over 28 days" + (why ? ", " + why : "") + "." : x && x.net ? money(x.net) + " in the 28 days to " + md(day) + "." : "No sales on file for the 28 days to " + md(day) + "."], ["Source", "Read from Crunchtime, the vendors' bills and Oracle. Store totals only: nothing here is about any one person."], ["No grades", "Only food cost has a target; every other number is this store against its own history or the middle store."]]}>
     <StorePlan key={"do" + id} code={id} />
+    <StoreSellMore key={"sm" + id} code={id} />
     <Head t="How it's doing" />
     {!long ? null : !v.have.length ? <Card><Later s={"Nothing is on file for " + v.label + "."} /></Card> : !one.d ? one.err ? <Oops t={one.err} again={one.again} /> : <><Wait h={330} /><Wait h={260} /></> : <>
       <PeriodHead v={v} d={one.d} codes={[id]} />
