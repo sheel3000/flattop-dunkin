@@ -1,0 +1,60 @@
+# Do donuts run out? Asking the register's hours
+
+Written January 2, 2027, just after midnight Eastern, **before looking at any sales by hour for this.** It only looks. Nothing places, changes or sends an order, and the live Munchkin test isn't touched.
+
+## Why
+
+Donut orders can't be cut, or moved between flavors, as long as nobody knows which flavors run out. Nobody counts. But the register's lines are on file by hour, button by button: how many donuts, and which flavors were picked. If a flavor runs out, its button goes quiet while people still come in. That can be seen without counting anything.
+
+## What is used
+
+- `donut_hours()`: pieces and flavor picks by store, day and hour (Crunchtime). Visits by hour: checks in `ct_addons_hour`. What came: Supplyit.
+- **Days**: October 25 to November 14 to choose how to measure (**look days**). **November 15 to December 20 to judge (judge days)**, those with hours on file, named days apart. Exam 1 used November 15 to December 2 for totals. Nobody has looked at their hours.
+- **Early** is before 11:00. **Late** is 15:00 until the store's last hour with 3 visits or more. The hours between are left out, so one doesn't run into the other.
+- A day is always compared with its own morning. A busy day sells more at every hour; what matters is whether the evening falls behind what its own morning says.
+
+## Question 1: does a store's case run out?
+
+For each store-day, **evening strength** = (late donuts per late visit / early donuts per early visit) against the same for that store on its other days.
+
+- **Full days**: 95% or more of what came was rung up. **Easy days**: 70% or less.
+- **Pass**: on the judge days both hold.
+  1. Pick a full day and an easy day at random: the full day has the weaker evening at least **75 times in 100** (50 is a coin toss).
+  2. With the mark set where 1 easy day in 10 would be called a sell-out by mistake, at least **half** of the full days are called.
+
+## Question 2: do flavors run out?
+
+For each store, day and flavor: **how tight** = pieces that came, against what that flavor usually sells there on that weekday's traffic (the store's picks on all its other days, scaled up to its donuts rung up). The flavors of all stores and days are put in five equal groups, tightest to loosest.
+
+**Evening picks against expected** = the picks of the flavor late in the day, against its own early picks times what late picks are to early picks for all flavors together at that store.
+
+Why this way: a tight flavor sells well by definition, so its picks as such prove nothing. Its evening against its own morning does.
+
+- **Pass**: on the judge days all three hold.
+  1. In the tightest fifth, evening picks are at least **20% lower** against expected than in the loosest fifth.
+  2. The 95% range of that gap, by day, doesn't touch zero.
+  3. It goes the same way across the five groups: no more than one step out of order.
+- **A check that it isn't something else**: the same sum with each flavor's tightness taken from another day of that store must show nothing (under 5%). If a flavor is simply a morning flavor, that would show here as well, and it isn't running out.
+
+## Question 3, only if question 2 passes: do people take another?
+
+On days when more of a store's flavors are tight, late donuts as a whole should fall by as much as those flavors lose if nobody takes another, and not at all if everybody does.
+
+**Taking another** = 1 less (what the evening lost in all) / (what the quiet flavors lost). It has no pass line, because any answer is useful. **It is only used if its 95% range is no wider than half** (say, 30 to 80%). Otherwise: "still not known".
+
+## What follows
+
+- **All fail**: said plainly. Donuts stay as they are until somebody counts.
+- **Question 1 or 2 passes**: a donut order can be built from it: more of what goes quiet early, less of what never does. That order is a new rule with its own test, on days not used here. Passing here is not a saving.
+
+## What it can't see
+
+- About one donut in three has its flavor picked. Five kinds have no button and boxes lean the other way, so question 2 is about the flavors that are picked.
+- A flavor can also go quiet because the tray looks poor, or because it is moved or taken off.
+- A case filled again during the day from another store.
+
+## Log
+
+| When (Eastern) | What |
+|---|---|
+| Jan 2, 12:05 AM | Written. Looked at so far: the shape of the tables, three rows of one store's checks by hour (October 28), and which days are on file |

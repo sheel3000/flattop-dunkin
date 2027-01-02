@@ -223,7 +223,7 @@ Kept for the checker: one line for each store, day and rule with order, came, ru
 
 **Redone by the independent checker from the raw rows with its own code: the same $5.82, the same 37 stores better and none worse, all 644 orders the same** (its ranges: $3.69 to $8.22 redrawn, $3.36 to $8.28 by day and store together). Run once, January 1, 2027, 10:31 PM Central, program a17ef93 (at commit a0dc2a7). 644 store-days, 46 stores, 14 days, November 15 to December 2 without Thanksgiving's four. One store-day left out (no register items). No store-day had too little history. Written down as it came out.
 
-**Munchkins, the main question. If everybody whose kind is gone takes another, it would have made at least $3.72 a store and day more, $5.82 on average, $8.19 at most (95%). Half take another: $3.99. Nobody does: $2.17.**
+**Munchkins, the main question. If everybody whose kind is gone takes another, it would have made at least $3.36 a store and day more, $5.82 on average, $8.28 at most (95%, the widest of the ranges worked out). Half take another: $3.99. Nobody does: $2.17.**
 
 | | Order | Left | Short | Gain a store and day | 95% range | Stores better, worse |
 |---|---|---|---|---|---|---|
@@ -237,14 +237,14 @@ Kept for the checker: one line for each store, day and rule with order, came, ru
 
 - **Claim A, "one pack less where two don't sell" makes more money: PASS.** All seven conditions hold. Low end at the raised bar $3.53. If the drink goes too $5.70. If a quarter of what wasn't rung up was wanted $5.70. Without any one week $4.66 or more, without the three biggest stores $5.00.
 - **Claim B, this is the rule to use: NO.** It beats nothing under the same limits: +$0.01, +$0.01 and +$0.19, low ends below zero. The gain comes from the limits. Any simple way does as well.
-- It changed 299 of the 644 store-days and made $12.54 on each of those. Every one of the 14 days was above zero ($1.33 to $11.17).
-- **Where the money is**: the third of the stores that take most $12.75, the middle third $3.74, the smallest $0.51. At nine stores nothing changed: one pack of each kind already, or a pack would be more than a fifth.
+- It would have changed 299 of the 644 store-days and made $12.54 on each of those. Every one of the 14 days would have been above zero ($1.33 to $11.17).
+- **Where the money is**: the third of the stores that take most would have made $12.75, the middle third $3.74, the smallest $0.51. At nine stores nothing changed: one pack of each kind already, or a pack would be more than a fifth.
 - Leak tests hold: 0 of 644 orders change when the future is left in.
 - Thanksgiving's four days, apart: +$6.73 to +$11.01.
 - **What could turn it: giveaways.** If part of what wasn't rung up had been handed out before it could be sold, the gain is smaller. The checker's figures for these days, with half handed out first: +$5.23 if everybody takes another kind, -$0.74 if half do, -$6.71 if nobody does. The gain is gone at 74%, 46% and 26% handed out. Our own sum, with flavors drawn a little wilder, says 74%, 41% and 16%. Munchkins handed out at close because they were left cost nothing to lose.
 - **It would have made this.** No store ordered fewer. It is worked out from what came and what was rung up.
 
-**Donuts, for reading, no claim.** The two small things we suggest made +$0.37 (-$0.07 to $0.98): nothing shown. Version 2 made +$1.31 if everybody takes another flavor (-$6.88 to $9.20), -$7.41 if half do, -$16.14 if nobody does. The program also prints donut orders trimmed by up to a fifth: +$15 on totals. **That isn't a result**: it assumes everybody whose flavor is gone takes another, nobody asked that question beforehand, and on December such trims lost money once half the people don't. It says how much is at stake in finding out which flavors run out.
+**Donuts, for reading, no claim.** The two small things we suggest would have made +$0.37 (-$0.07 to $0.98): nothing shown. Version 2 would have made +$1.31 if everybody takes another flavor (-$6.88 to $9.20), -$7.41 if half do, -$16.14 if nobody does. The program also prints donut orders trimmed by up to a fifth: +$15 on totals. **That isn't a result**: it assumes everybody whose flavor is gone takes another, nobody asked that question beforehand, and on December such trims lost money once half the people don't. It says how much is at stake in finding out which flavors run out.
 
 **Flavors, an estimate**: at the same total our split would miss 4.9 donuts a day fewer than the store's own (2.9 to 7.1), better at 44 of 46 stores. Both sides of that come from the same picks, which lean toward what sells one at a time.
 
