@@ -88,7 +88,7 @@ export function people(rows: Row[], W: Week): Who[] {
 // ---- the roster
 export type Window = { from: string; to: string };
 export type RosterPerson = { id: string; name: string; role: string; max_hours: number | null; minor: boolean; /** Sunday first. Nothing means any time. The same time twice means off that day */ avail: (Window | null)[]; note: string };
-export type RosterSettings = { checks_per_person_hour: number | null; /** roles added to the short list */ roles?: string[]; /** the week saved as the usual one, in the shape of a saved schedule */ usual_week?: Row[] };
+export type RosterSettings = { checks_per_person_hour: number | null; /** the fewest people on in any open hour, and overnight. Nothing means one */ least_on?: number | null; least_night?: number | null; /** roles added to the short list */ roles?: string[]; /** the week saved as the usual one, in the shape of a saved schedule */ usual_week?: Row[] };
 export type Roster = { people: RosterPerson[]; settings: RosterSettings; updated_at: string | null };
 export const ROLES = ["Opener", "Closer", "Shift lead", "Crew", "Baker"];
 const HM = /^(\d{1,2}):(\d{2})$/;
@@ -103,6 +103,7 @@ export function tidyRoster(x: any): Roster {
   const ppl: RosterPerson[] = (Array.isArray(x?.people) ? x.people : []).filter((p: any) => p && typeof p === "object" && typeof p.name === "string").map((p: any, i: number) => ({ id: typeof p.id === "string" && p.id ? p.id : "p" + i, name: p.name, role: typeof p.role === "string" ? p.role : "", max_hours: num0(p.max_hours), minor: p.minor === true, avail: Array.from({ length: 7 }, (_, d) => win(Array.isArray(p.avail) ? p.avail[d] : null)), note: typeof p.note === "string" ? p.note : "" }));
   const s = x?.settings && typeof x.settings === "object" ? x.settings : {}, per = num0(s.checks_per_person_hour), usual = rowsIn(s.usual_week);
   const settings: RosterSettings = { checks_per_person_hour: per != null && per > 0 ? per : null };
+  for (const k of ["least_on", "least_night"] as const) { const v = num0(s[k]); if (v != null && v >= 1 && v <= 20) settings[k] = Math.round(v); }
   if (Array.isArray(s.roles)) settings.roles = s.roles.filter((r: any) => typeof r === "string" && r.trim()).map((r: string) => r.trim());
   if (usual.length) settings.usual_week = usual;
   return { people: ppl, settings, updated_at: typeof x?.updated_at === "string" ? x.updated_at : null };
@@ -164,7 +165,9 @@ export type DemandHour = { hour: number; checks: number; sales: number };
 /** basis says what the days in based_on are: ordinary same weekdays, the same holiday a year earlier, or same weekdays that are all holidays because nothing else is on file */
 export type DemandDay = { day: string; weekday: number; holiday: string | null; n_days: number; based_on: string[]; basis: "weekdays" | "same_holiday" | "holidays_only" | "forecast" | null; hours: DemandHour[]; checks: number; sales: number;
   /** set when the day is planned on the forecast: the morning it was made, and what this page planned on before (the average of past weekdays) */ made?: string; before?: { hours: DemandHour[]; checks: number; sales: number };
-  /** what was rung up, once the day is over */ came?: { hours: DemandHour[]; checks: number; sales: number } };
+  /** what was rung up, once the day is over */ came?: { hours: DemandHour[]; checks: number; sales: number };
+  /** when the store is usually open that weekday, from the one source of store hours. Not there on a holiday, or before two such days are on file */ open?: Open };
+export type Open = { from: number; /** the hour after the last one; past 24 is the next morning */ to: number; all: boolean; days: number; /** every open hour of that date, last night's stretch past midnight included */ hours: number[] };
 export type Demand = { days: DemandDay[]; /** the same days 364 days earlier, where on file; checks is missing when only the day's total is on file */ last_year: { day: string; weekday: number; holiday: string | null; checks: number | null; sales: number | null }[]; rate: { hourly: number; from: string; to: string; days: number } | null; usual: { checks_per_labor_hour: number; sales_per_labor_hour: number; labor_share: number; from: string; to: string; days: number } | null };
 const n0 = (x: any) => (typeof x === "number" && isFinite(x) ? x : typeof x === "string" && x.trim() && isFinite(Number(x)) ? Number(x) : 0);
 const nn = (x: any): number | null => (x == null || x === "" || !isFinite(Number(x)) ? null : Number(x));
@@ -174,7 +177,9 @@ const totals = (hours: DemandHour[], x: any) => ({ hours, checks: x?.checks != n
 /** The day as it is planned on: the forecast where there is one, with the average of past weekdays kept as "before". Without one, the average, as it always was */
 function planOn(d: DemandDay, raw: any): DemandDay {
   const f = raw?.forecast, hours = hoursIn(f?.hours), c = hoursIn(raw?.came?.hours), out: DemandDay = hours.length ? { ...d, ...totals(hours, f), basis: "forecast", made: day10(f.made), before: { hours: d.hours, checks: d.checks, sales: d.sales } } : d;
-  return c.length ? { ...out, came: totals(c, raw.came) } : out;
+  const o = raw?.open, hs = (Array.isArray(o?.hours) ? o.hours : []).map(Number).filter((h: number) => h >= 0 && h < 24);
+  const opened = o && hs.length ? { ...out, open: { from: n0(o.from), to: n0(o.to), all: o.all_day === true, days: Math.round(n0(o.days)), hours: hs } } : out;
+  return c.length ? { ...opened, came: totals(c, raw.came) } : opened;
 }
 export function tidyDemand(x: any): Demand {
   const days: DemandDay[] = (Array.isArray(x?.days) ? x.days : []).filter((d: any) => d && typeof d === "object" && day10(d.day)).map((d: any) => { const hours = hoursIn(d.hours); return planOn({ day: day10(d.day), weekday: new Date(day10(d.day) + "T12:00:00Z").getUTCDay(), holiday: typeof d.holiday === "string" && d.holiday.trim() ? d.holiday.trim() : null, n_days: Math.max(0, Math.round(n0(d.n_days))), based_on: (Array.isArray(d.based_on) ? d.based_on : []).map(day10).filter(Boolean).sort(), basis: d.basis === "weekdays" || d.basis === "same_holiday" || d.basis === "holidays_only" ? d.basis : null, hours, checks: d.checks != null ? n0(d.checks) : hours.reduce((a, h) => a + h.checks, 0), sales: d.sales != null ? n0(d.sales) : hours.reduce((a, h) => a + h.sales, 0) }, d); });
@@ -212,18 +217,23 @@ export const TEST = { from: "2026-11-01", to: "2026-12-31", day: 6.5, dayBefore:
 /** Any day of the week planned on the forecast */
 export const onForecast = (D: Demand | null, week?: string[]) => !!D && D.days.some((x) => x.basis === "forecast" && (!week || week.includes(x.day)));
 export type HourLine = { h: number; checks: number; sales: number; on: number; /** the same hour on the old line, and what came, where there is one */ before?: number; came?: number; need: number | null; /** thin: a whole person short. heavy: a whole person over. Only said for an hour with transactions */ word: "" | "thin" | "heavy" };
-export function dayNeeds(day: DemandDay | null, on: number[], per: number | null | undefined): HourLine[] {
+/** The fewest people a manager wants on. Overnight is 10 PM to 5 AM, and it only counts at a store that is open then */
+export type Least = { on: number; night: number };
+export const LEAST: Least = { on: 1, night: 1 }, overnight = (h: number) => h >= 22 || h < 5;
+export const leastOf = (s: RosterSettings | null | undefined): Least => { const on = s?.least_on || 1; return { on, night: s?.least_night || on }; };
+export function dayNeeds(day: DemandDay | null, on: number[], per: number | null | undefined, least: Least = LEAST): HourLine[] {
+  const open = new Set(day?.open?.hours || []), all = !!day?.open?.all;
   const c = Array(24).fill(0) as number[], s = Array(24).fill(0) as number[]; for (const h of day ? day.hours : []) { c[h.hour] += h.checks; s[h.hour] += h.sales; }
   const was = day?.before ? (Array(24).fill(0) as number[]) : null, came = day?.came ? (Array(24).fill(0) as number[]) : null; if (was) for (const h of day!.before!.hours) was[h.hour] += h.checks; if (came) for (const h of day!.came!.hours) came[h.hour] += h.checks;
-  // fewer expected visits never take the last person off: an hour with a visit on either line keeps one
-  return c.map((checks, h) => { const n = day ? needFor(checks, per) : null, need = n === 0 && was && was[h] >= 1 ? 1 : n, p = on[h] || 0; return { h, checks, sales: s[h], on: p, ...(was ? { before: was[h] } : {}), ...(came ? { came: came[h] } : {}), need, word: need == null || need < 1 ? "" : p <= need - 1 ? "thin" : p >= need + 1 ? "heavy" : "" }; });
+  // fewer expected visits never take the last person off: an open hour, or one with a visit on either line, keeps the fewest the manager wants
+  return c.map((checks, h) => { const n = day ? needFor(checks, per) : null, in_ = open.has(h) || checks >= 1 || (!!was && was[h] >= 1), need = n == null || !in_ ? n : Math.max(n, all && overnight(h) ? least.night : least.on), p = on[h] || 0; return { h, checks, sales: s[h], on: p, ...(was ? { before: was[h] } : {}), ...(came ? { came: came[h] } : {}), need, word: need == null || need < 1 ? "" : p <= need - 1 ? "thin" : p >= need + 1 ? "heavy" : "" }; });
 }
 const hr = (h: number) => (h % 12 || 12) + (h % 24 < 12 ? " AM" : " PM");
 const onWord = (v: number) => (v <= 0 ? "no one on" : h1(v) + " on");
 /** "7 AM: 3 on, about 4 needed" */
 export const needLine = (x: HourLine) => hr(x.h) + ": " + onWord(x.on) + (x.need == null ? "" : ", about " + x.need + " needed");
-/** The first and last hour with a usual transaction, or nothing */
-export function openHours(day: DemandDay | null): [number, number] | null { const hs = (day ? day.hours.concat(day.before?.hours || []) : []).filter((h) => h.checks >= 1).map((h) => h.hour); return hs.length ? [Math.min(...hs), Math.max(...hs)] : null; }
+/** The first and last hour the store is open that day, or with a transaction where its hours aren't on file */
+export function openHours(day: DemandDay | null): [number, number] | null { if (day?.open) { const L = day.open.hours.concat(day.hours.filter((h) => h.checks >= 1).map((h) => h.hour)); return [Math.min(...L), Math.max(...L)]; } const hs = (day ? day.hours.concat(day.before?.hours || []) : []).filter((h) => h.checks >= 1).map((h) => h.hour); return hs.length ? [Math.min(...hs), Math.max(...hs)] : null; }
 /** The stretch a day's timeline shows, in minutes from that day's midnight and on whole hours: from the store's first usual hour to its last, widened to hold every shift, with an hour of room each side where the day has it. Past 1440 is the next morning, shown only when a shift runs into it */
 export function daySpan(day: DemandDay | null, shifts: Shift[], carriedTo = 0): { from: number; to: number } {
   const o = openHours(day), a: number[] = [], z: number[] = [];
