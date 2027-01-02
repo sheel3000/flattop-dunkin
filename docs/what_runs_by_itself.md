@@ -25,6 +25,8 @@ at the Chicago clock itself, or does no harm the second time.
 | 7:52 | `kept-suggest` | The old forecast's suggestions for the next six days, kept as a rival in the live donut test. It no longer scores anything by itself. It orders and sends nothing | The register days from 7:45 |
 | 7:57 | `kept-standing` | Donuts > Orders > Suggested: what to change on each store's standing order. About 30 seconds. It orders and sends nothing | The register days from 7:45 |
 | 8:05 and 8:10, again at 10:05 and 10:10 | `kept-donut-live-1`, `kept-donut-live-2` | The live donut test, January 4 to February 2: saves each rule's order for tomorrow and the day after. A second run adds only what is missing. `select donut_live_check();` says whether all is well | `kept-suggest` |
+| 8:16 | `kept-offers-bring` | Works out Sales > Offers > What they bring. About 1 second | Oracle's offers and the forecast of 7:48 |
+| 8:18 | `kept-addons` | Works out Sales > Items > Add-ons for the last 28 days on file. About half a second | Add-on totals on file (`20270102112000_night_addons.sql` brings them in each morning once it is applied) |
 | Mondays 8:10 (9:10 in summer) | `weather-effects` | Works out again what weather and holidays moved with. About 8 seconds | Nothing |
 
 - In winter the other three kept answers (not `kept-streaks`, which runs once, at 7:47 all year) also run an hour earlier, at 6:40, 6:45 and 6:50; in summer an hour later. The second run replaces the first.
