@@ -4,6 +4,7 @@
 @import "./styles/ingot/loopo.css";
 @import "./styles/ingot/theme.css";
 @import "./styles/ingot/shadcn.css";
+@import "./styles/kit.css";
 /* One color for trouble: Loopo's orange. Blue is data, green is good, orange needs you. */
 :root, [data-system="loopo"] { --font-geist-sans: "Geist Variable"; --fu-negative: #fd4b23; --fu-negative-soft: #fff1ed; --fu-negative-text: #c2361a; --fu-blue: #4d98fe; --fu-blue-soft: #eaf3ff; --fu-blue-text: #1d63c9; }
 [data-theme="dark"][data-system="loopo"], [data-theme="dark"] [data-system="loopo"] { --fu-negative: #f06a47; --fu-negative-soft: #3d1f18; --fu-negative-text: #f99b86; --fu-blue-soft: #17263d; --fu-blue-text: #8dbcff; }
