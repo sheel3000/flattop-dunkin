@@ -289,7 +289,8 @@ select public.ct_history_hold('items 2026-10-25 to 2026-12-23');                
 A load also ends by itself when the database reaches 1,450 MB, and at the first add-on or donut-hour write that fails.
 
 How far it is: "got" store-days, "next" the day it is on, "waits" why it is waiting. Days read before donut hours were kept are asked once more with
-`select public.ct_history_plan_hours('2026-12-07', '2026-12-20');`, which makes the load `donut hours 2026-12-07 to 2026-12-20`; then `ct_history_go`.
+`select public.ct_history_plan_hours('2026-12-07', '2026-12-20');`, which makes the load `donut hours 2026-12-07 to 2026-12-20`; then `ct_history_go`. Stores whose items are on
+file are asked with `only: "hours"`, so the item lines are not written a second time (`20270102141000_history_hours_light.sql`).
 After a run of days, `select public.keep_items();` (12 days a call, until `left` is 0) brings the kept answers up to date.
 
 Pace, measured: 7 store-days (35 requests) a call of 45 seconds, about 460 store-days an hour. Calls out of the database go in batches: a slow call to another
