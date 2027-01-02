@@ -1,0 +1,20 @@
+// Where a month is heading and whether that is ahead, on pace or behind, on made-up stores. Run, from the repo: node app/test/goals.test.ts
+import { because, goalOf, group, heading, onGoal, pace, setOf, suggested, type GAns, type Raw } from "../src/dunkin/goals.ts";
+const bad: string[] = []; let n = 0; const ok = (is: boolean, t: string) => { n++; if (!is) bad.push(t); }, same = (a: unknown, b: unknown) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a) + " is not " + JSON.stringify(b)), near = (a: number | undefined, b: number) => ok(a != null && Math.abs(a - b) < 1e-6, a + " is not " + b);
+//            code     fn      fv     gn     gv   gd  rn     rv    rd  w     lyn    lyv   lab   lnet   lrest food  paper f91   p91   sSales sVis  sLab why
+const row = (o: Record<number, unknown> = {}): Raw => { const r: any[] = ["100001", 100000, 10000, 40000, 4000, 12, 60000, 6000, 19, 0.04, 95000, 9900, 8000, 40000, 12600, 10000, 1200, 0.24, 0.03, 102000, 10200, 19.5, { g: 5.3, r: 9.3, un: 2, uv: 2, l: 20.6, o: 60, n: 12 }]; for (const k in o) r[Number(k)] = o[k as any]; return r as unknown as Raw; }, A = row();
+near(heading(A, "sales")!.v, 100000); near(heading(A, "sales")!.lo, 97600); near(heading(A, "labor")!.v, 20.6); near(heading(A, "food")!.v, 24.4); near(heading(A, "food")!.both, 27.4); near(heading(A, "sales")!.part, 12 / 31);
+// ahead or behind only when the goal is outside where the month can land
+same(pace(A, "sales", 102000), "on"); same(pace(A, "sales", 103500), "behind"); same(pace(A, "sales", 96000), "ahead"); same(pace(A, "sales", null), null); same(pace(row({ 5: 6, 8: 25 }), "sales", 1), "early");
+same(pace(A, "labor", 18), "behind"); same(pace(A, "labor", 20), "on"); same(pace(A, "labor", 23), "ahead"); same(pace(row({ 14: null }), "labor", 20), null);
+// food waits two weeks, and says so when it hangs on paper
+const F = { 5: 16, 8: 15 }; same(pace(A, "food", 28), "early"); same(pace(row(F), "food", 28), "ahead"); same(pace(row(F), "food", 26), "paper"); same(pace(row(F), "food", 24), "behind");
+// a month that is over stands on what came in alone
+const Z = row({ 3: 100000, 4: 10000, 5: 31, 6: 0, 7: 0, 8: 0, 12: 21000, 13: 100000, 14: null, 15: 24000, 16: 3000, 17: null }); near(heading(Z, "labor")!.v, 21); near(heading(Z, "food")!.both, 27); same(pace(Z, "sales", 100400), "on"); same(pace(Z, "sales", 101000), "behind"); same(heading(row({ 3: 0, 6: 0 }), "sales"), null);
+// what is set, given and only suggested are never mixed up
+const B = row({ 0: "100002" }), d: GAns = { month: "2031-01-01", owner: true, food: 28, months: [], stores: [A, B], goals: [["100001", "sales", 110000, false, null, ""], ["100002", "food", 26, false, null, ""]] }, set = setOf(d);
+same(goalOf(d, set, A, "sales").how, "set"); same(goalOf(d, set, B, "sales").how, "suggested"); same(goalOf(d, set, A, "food"), { v: 28, how: "given" }); same(goalOf(d, set, B, "food").v, 26); same(goalOf(d, set, row({ 21: null }), "labor").how, "none");
+same(group(d, [A, B], "sales", true), { n: 1, v: 100000, goal: 110000 }); same(group(d, [A, B], "sales")!.goal, 212000); near(group(d, [A, B], "food")!.goal, 27); same(group(d, [], "sales"), null); near(onGoal(d, A)!, (100000 / 110000 - 1) * 100); same(onGoal(d, B), null); same(suggested(A, "labor"), 19.5);
+// why, in one line
+ok(because(A, "sales").includes("2% more") && because(A, "sales").includes("+5.3%"), because(A, "sales")); ok(/2% more, the same step/.test(because(A, "visits")) && !/year ago/.test(because(A, "visits")), because(A, "visits")); ok(/Too new/.test(because(row({ 22: {} }), "sales")), "a new store"); ok(/closes half/.test(because(A, "labor")), because(A, "labor")); ok(/holds it/.test(because(row({ 22: { l: 14, o: -20 } }), "labor")), "under the usual"); ok(/owner/.test(because(A, "food")), "food"); ok(!/[\u2014\u2013]/.test(["sales", "visits", "labor", "food"].map((w) => because(A, w as any)).join()), "a long dash");
+console.log(n + " checks"); console.log(bad.length ? bad.length + " problems:\n" + bad.join("\n") : "no problems"); process.exit(bad.length ? 1 : 0);

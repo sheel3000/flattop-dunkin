@@ -733,6 +733,17 @@ Every page under these three answers for the days in the top bar, next to the st
 - **Not added to the findings**: who sells more is an estimate from four weeks at 46 stores, and the kitchen's rise is a question before it is money. Question added: `kitchen-august`.
 - Checks: `node app/test/itemprofit.test.ts`, `app/test/itemprofit.draw.ts`.
 
+## Jan 2, 2027: Goals and Results (branch `results`, database files applied)
+
+- **Where**: group Profit, `#/goals` and `#/results`. For the owner, in plain words: `docs/products/goals.md` and `results.md`.
+- **finding_marks is shared with To do.** One row a finding and store, from the first ask to the last reading. Write only through `dunkin_finding_mark(p, p_id)`; Flattop itself asks with `finding_mark_propose()`. The contract is the top of `20270103004000_finding_marks_shared.sql`. Results reads only rows that are `on` or `fixed`.
+- **finding_days** keeps each finding's number every morning (`keep_finding_days()`, about 11 KB a day), from Jan 1, 2027, with a print of the code that made it (`rule`), so a store dropped by new math isn't called fixed. Labor was worked out again for 16 past dates (`how = 'again'`).
+- **finding_read()** is the one place a mark is judged: 13 weeks before, whole blocks of 4 weeks since, against up to 20 similar stores. A new finding kind works by itself (its dollars, from finding_days); to follow it day by day add it to `finding_how()` and `finding_series()`.
+- **Goals**: `goals_make(month)`, kept as `goals_YYYY-MM` in `kept_answers`; what is set is in `store_goals`, changes in `store_goal_changes`. Owners only, through `dunkin_goal_save()`. Food is 28% without a row.
+- **Visits** are never held against a year ago (`20270103004500`): Crunchtime's count of checks changed about February 23, 2026.
+- **Timers**: `kept-results` 8:20 and `kept-goals` 8:21 AM Central. Needs the findings (7:40) and the forecast (7:48) before it.
+- **Checks**: `node app/test/results.test.ts`, `node app/test/goals.test.ts`, and `app/test/results.draw.ts` (walks both pages as a person would, answers stay outside the repo).
+
 ## Locked until February 5, 2027
 
 The live donut test watches these database functions: `donut_trim`, `donut_trim_off`, `donut_special`, `donut_group`, `holiday_on` and every `donut_live_` function. Do not edit or replace them before February 5: an edit stops the test and it cannot be restarted on the same days.
