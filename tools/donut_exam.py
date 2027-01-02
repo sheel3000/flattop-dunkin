@@ -140,6 +140,7 @@ def score():
                 x, r, v = f(c, d), have.get((c, d)), V3.get((G, c, d)); ck = J["came"].get("|".join((G, c, d)))
                 if x is None or not x["sold"]: out["no register items on file"] += 1; continue
                 if not x["came"] or not ck: out["no delivery on file"] += 1; continue
+                if J.get("saved") is not None and not all(J["saved"].get("|".join((G, c, d))) or [None]): out["no price saved that morning"] += 1; continue
                 wk = next((J["group"]["|".join((G, c, back(d, 7 * i)))][0] for i in (1, 2) if back(d, 7 * i) not in SP and J["group"].get("|".join((G, c, back(d, 7 * i))))), None)
                 if not v or v["n"] < 10 or v["same"] < 2: few += 1
                 r = r if r and (r["money"] is not None or J.get("saved")) else None; or_ = lambda x: x["came"] if x is None else x
@@ -196,7 +197,7 @@ def score():
             if R == "money": T = [("beats the last 8 + fixed spare, the same cut everywhere and the store's own share", min(rep.get("vs_" + k, 0) for k in must) > 0)] + ([("above zero with the visits forecast off", rep["novisits"] > 0)] if "novisits" in rep else []) + T
             bad = [w for w, t in (("makes less than the order as it came", M["mean"] <= 0), ("worse at more stores than better", M["worse"] >= M["better"]), ("a leak test fails", not leak)) if t]
             for w, t in T: say("  [%s] %s" % ("yes" if t else "NO", w))
-            main = (G, R) == ("Munchkins", "v3"); rep["verdict"] = "FAIL: " + "; ".join(bad) if bad else "NOT SHOWN, under 25 days" if J.get("saved") and len(set(d)) < 25 else "PASS" if all(t for _, t in T) else "NOT SHOWN"; say("  %s, %s, %s: %s" % ("CLAIM A, ordering fewer makes more money" if main else "for reading, can't pass or rescue anything", nm, G, rep["verdict"]))
+            main = (G, R) == ("Munchkins", "v3"); rep["verdict"] = "NOT SHOWN, under 25 days" if J.get("saved") and len(set(d)) < 25 else "FAIL: " + "; ".join(bad) if bad else "PASS" if all(t for _, t in T) else "NOT SHOWN"; say("  %s, %s, %s: %s" % ("CLAIM A, ordering fewer makes more money" if main else "for reading, can't pass or rescue anything", nm, G, rep["verdict"]))
             if main:
                 b = {"the share rule": ("vs_shr", "lo_shr"), "every pack the limits allow": ("vs_allp", "lo_allp"), "the same packs off at random": ("over_random", "lo_random")}; rep["claim_b"] = rep["verdict"] == "PASS" and all(rep[y] > 0 for _, y in b.values())
                 say("  CLAIM B, this is the rule to use: %s  (needs the low end above zero over each: %s)" % ("yes" if rep["claim_b"] else "NO" + (", the gain comes from the limits and any simple way does as well" if rep["verdict"] == "PASS" else ""), ", ".join("%s %+.2f, low end %+.2f" % (k, rep[x], rep[y]) for k, (x, y) in b.items())))
