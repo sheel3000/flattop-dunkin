@@ -6,7 +6,7 @@ import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { H, S, addD, cents, chg, count, hrs, ids, md, mdY, money, num, scopeLabel, set, stretch, useAsk, useS, wd, where, street } from "@/dunkin/core";
 import { None, NotLoaded, Note, Oops, Ranked, SortTable, Stats, Strip, Wait, type TC } from "@/dunkin/parts";
-import { DayLine, OrderTypes, Paid as PaidCards, Sold as SoldCard, clock } from "@/dunkin/oracle";
+import { DayLine, OrderTypes, Paid as PaidCards, Sold as SoldCard, clock, dateAt, today, weekday } from "@/dunkin/oracle";
 export { clock, oclock } from "@/dunkin/oracle";
 
 type Live = { day: string | null; read_at: string | null; net: number | null; checks: number | null; by_store?: { code: string; name: string; city: string | null; state: string | null; net: number; checks: number; avg: number | null }[] };
@@ -23,12 +23,12 @@ function Paid() {
   const { d, err, again } = useAsk<Tender>("dunkin_extra", { p_what: "tender" }); if (!d) return err ? <Oops t={err} again={again} /> : <Wait h={300} />;
   const P = fold(d.tenders || [], ["amount", "count"]).filter((x) => Number(x.amount) || Number(x.count)).sort((a, b) => b.amount - a.amount), T = d.total?.amount || P.reduce((t, x) => t + x.amount, 0);
   if (!P.length) return <Card title="How today was paid"><None icon="clock" t="Oracle's payments haven't been read yet today" /></Card>;
-  return <PaidCards tenders={P} total={T} count={d.total?.count ?? P.reduce((t, x) => t + Number(x.count || 0), 0)} title="How today was paid" tags={<At t={d.read_at} />} read={readAt(d.read_at)} />;
+  return <PaidCards tenders={P} total={T} count={d.total?.count ?? P.reduce((t, x) => t + Number(x.count || 0), 0)} title={dateAt(d.read_at) === today() ? "How today was paid" : "How " + weekday(dateAt(d.read_at)) + " was paid, so far"} tags={<At t={d.read_at} />} read={readAt(d.read_at)} />;
 }
 function Sold() {
   const { d, err, again } = useAsk<Groups>("dunkin_extra", { p_what: "groups" }); if (!d) return err ? <Oops t={err} again={again} /> : <Wait h={300} />;
   const G = fold(d.groups || [], ["qty", "gross", "discounts", "net"]).filter((x) => Number(x.gross) !== 0).sort((a, b) => b.net - a.net);
-  return G.length ? <SoldCard sum groups={G} title="What sold today" tags={<At t={d.read_at} />} read={readAt(d.read_at)} /> : <Card title="What sold today"><None icon="clock" t="Oracle's sales by group haven't been read yet today" /></Card>;
+  return G.length ? <SoldCard sum groups={G} title={dateAt(d.read_at) === today() ? "What sold today" : "What sold " + weekday(dateAt(d.read_at)) + ", so far"} tags={<At t={d.read_at} />} read={readAt(d.read_at)} /> : <Card title="What sold today"><None icon="clock" t="Oracle's sales by group haven't been read yet today" /></Card>;
 }
 type SK = "name" | "net" | "checks" | "speed" | "prep";
 /** Oracle's "speed of service" and "prep time": how long an order stays on the expediter screen and on the prep screen before someone clears it (Oracle's own manual).
@@ -78,10 +78,10 @@ function DailyOps() {
   if (!d && !q.err) return <Wait h={300} />;
   const types = (d?.types || []).filter((x) => Number(x.net) || Number(x.checks)), Q0 = (d?.quarters || []).slice().sort((a, b) => a.minutes - b.minutes);
   if (!d || !d.day || (!types.length && !Q0.length)) return <NotLoaded title="Order types and the day by quarter-hour" what="These come from Oracle's daily operations report: drive-thru, mobile, eat in and delivery apps, and sales and checks every 15 minutes. They will show here by themselves once that reading is in the database." />;
-  const parts = (d.dayparts || []).filter((x) => Number(x.net) || Number(x.checks)), tags = <At t={d.read_at} />, read = readAt(d.read_at);
+  const parts = (d.dayparts || []).filter((x) => Number(x.net) || Number(x.checks)), /* read after midnight, it is the whole of the day before */ on = d.day === today() ? "" : ", " + (dateAt(d.read_at) > d.day ? "all of " : "") + weekday(d.day), tags = <At t={d.read_at} />, read = readAt(d.read_at);
   return <>
-    {types.length ? <OrderTypes types={types} title="How orders came in" tags={tags} read={read} /> : null}
-    <DayLine quarters={Q0} parts={parts} title="Through the day" tags={tags} read={read} />
+    {types.length ? <OrderTypes types={types} title={"How orders came in" + on} tags={tags} read={read} /> : null}
+    <DayLine quarters={Q0} parts={parts} title={"Through the day" + on} tags={tags} read={read} />
   </>;
 }
 /** Oracle's day-by-day report for one business day: every store's net sales and checks, last year's same weekday where it is on file, and a mark on the store-days that needed one */
@@ -126,9 +126,10 @@ const Jump = ({ to, children }: { to: string; children: React.ReactNode }) => <b
 export function SoFarPage() {
   const { d, err, again } = useAsk<Live>("dunkin_more", { p_what: "live" }), on = new Set(ids()), all = S.scope.type === "all";
   if (!d && !err) return <Wait h={300} />;
-  const rows = ((d && d.by_store) || []).filter((r) => all || on.has(r.code)).sort((a, b) => b.net - a.net), net = d && all && d.net != null ? d.net : rows.reduce((t, r) => t + Number(r.net || 0), 0), tx = d && all && d.checks != null ? d.checks : rows.reduce((t, r) => t + Number(r.checks || 0), 0), has = !!d && !!d.day && rows.length > 0;
+  const rows = ((d && d.by_store) || []).filter((r) => all || on.has(r.code)).sort((a, b) => b.net - a.net), net = d && all && d.net != null ? d.net : rows.reduce((t, r) => t + Number(r.net || 0), 0), tx = d && all && d.checks != null ? d.checks : rows.reduce((t, r) => t + Number(r.checks || 0), 0), has = !!d && !!d.day && rows.length > 0, old = has && d!.day !== today();
   return <>
-    {!d ? <Oops t={err} again={again} /> : has ? <Stats items={[["Net sales so far", money(net)], ["Checks", num(tx)], ["Average check", tx ? cents(net / tx) : "Not in"], ["Stores with sales", rows.length + " of " + on.size]]} /> : <Card><None icon="clock" t="Oracle hasn't been read yet today" /></Card>}
+    {old ? <Card data-old-reading title="No reading from today yet" sub={"The last one is from " + weekday(d!.day!) + ", " + md(d!.day!) + ", at " + clock(d!.read_at).split(",")[0] + ". Each card names its own day."} /> : null}
+    {!d ? <Oops t={err} again={again} /> : has ? <Stats items={[[old ? weekday(d!.day!) + " sales so far" : "Net sales so far", money(net)], ["Checks", num(tx)], ["Average check", tx ? cents(net / tx) : "Not in"], ["Stores with sales", rows.length + " of " + on.size]]} /> : <Card><None icon="clock" t="Oracle hasn't been read yet today" /></Card>}
     {has ? <Note about="these readings" more={["Each part of this page is one reading of the registers (Oracle MICROS), with its time shown. It is not a running count: it stays as it is until the next read. Sales by store were read at " + clock(d!.read_at) + ".", S.day ? ["What follows the day picked", "Two cards follow the day at the top, " + wd(S.day) + ", " + mdY(S.day) + ": Sales by store, and Time on the kitchen screen. The rest only has today's reading."] : "", ["A finished day", "The same cards for a finished day are on The counter."], !all && ["Your stores", "How orders came in, the day by quarter-hour, hours by job, payments and what sold are for all stores together: those Oracle readings aren't split by store. The store lists follow the state picked."]]}><b className="font-medium text-foreground">{wd(d!.day!)} {md(d!.day!)}, {clock(d!.read_at).split(",")[0]}</b>, one reading</Note> : null}
     <div role="group" aria-label="Go to" className="flex flex-wrap gap-1.5"><Jump to="by-store">Sales by store</Jump><Jump to="kitchen">Kitchen screen</Jump></div>
     {has ? <><DailyOps /><Paid /><Sold /></> : null}
