@@ -51,3 +51,5 @@ If 1 or 2 fails against the average of 4 or 8, the page uses that simple rule.
 **By product**, if the whole passes: a product gets a number only if, in these weeks, it was short no more often than the averages of 4 and 8 (one point of slack) and left no more than 10% over the lower of the two. Otherwise "use your usual". With about 60 products some will pass or fail by luck; the doc says so.
 
 Also shown, no line: following the guide for six weeks without anyone looking at the shelf (on the weeks looked at, it drifts: 10% short); the same with a shelf count on ordering day; trucks where the shelf already covered the need and a pack or more still came; second trucks in a week; lead times of 3 and 4 days.
+
+The program is `tools/orderguide/exam.py` (run as `dev` on the weeks already looked at, before this was pushed; `exam` for the new weeks). On the old weeks it gave: short 3.8% of product-trucks against 16.8% (last time), 7.9% (average of 4), 7.1% (average of 8); left $40.61 against $42.45, $45.81, $42.77.
