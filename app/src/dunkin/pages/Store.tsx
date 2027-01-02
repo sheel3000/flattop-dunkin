@@ -24,6 +24,7 @@ import { StoreSlip, StoreStreak } from "@/dunkin/streakparts";
 import { FoodBar, LookRow } from "@/dunkin/pages/Home";
 import { StoreOrder } from "@/dunkin/pages/Order";
 import { StoreInsights } from "@/dunkin/money/parts";
+import { StoreGoals } from "@/dunkin/goalparts";
 import { StoreHoursCard, useHours } from "@/dunkin/storehours";
 import { StoreQuestions } from "@/dunkin/money/questions";
 import { StoreMonths, type CM, type SM } from "@/dunkin/pages/Months";
@@ -78,6 +79,7 @@ export function Store() {
         <Tile l="On the 7 days before" v={b7 == null ? "Not in yet" : signed(b7)} d={x.before7 ? "from " + money(x.before7.prev) : null} /></Four> : <None t="No sales on file for these 28 days" />}</Part>}
 
     <StoreStreak key={"st" + id} code={id} />
+    {settled ? <StoreGoals key={"go" + id} code={id} /> : null}
 
     {settled ? <StoreHoursCard key={"hr" + id} code={id} /> : null}
     {settled ? <StoreInsights key={"in" + id} code={id} tag={long} /> : null}

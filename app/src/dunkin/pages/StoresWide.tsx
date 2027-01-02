@@ -17,6 +17,8 @@ import { read as readMonths, type SM } from "@/dunkin/pages/Months";
 import { Part, prevWord, rowOf, why } from "@/dunkin/PeriodCards";
 import { hasOtIn, total, type PData } from "@/dunkin/periodData";
 import type { View } from "@/dunkin/core";
+import { onGoal } from "@/dunkin/goals";
+import { useSetGoals } from "@/dunkin/goalparts";
 import { useHours } from "@/dunkin/storehours";
 
 type Span = { from: string; to: string };
@@ -53,6 +55,7 @@ const COLS0: Col[] = [
   { k: "offers_pct_of_sales", g: "Offers and voids", l: "Given away", p: (P) => mon((P as any).given_month) || "latest month", fmt: pct, what: "Discounts given at the register, as a share of gross sales (net sales plus the discounts). Read from Oracle's months when this column is on" },
   { k: "voids_count", g: "Offers and voids", l: "Voids", p: D28, fmt: num, what: "How many voids, as Crunchtime counts them" },
   { k: "voids_amount", g: "Offers and voids", l: "Void dollars", p: D28, fmt: money, what: "Dollars voided in the 28 days" },
+  { k: "sales_goal", g: "Goals", l: "Sales on goal", s: "On goal", p: () => "This month", fmt: chg, what: "Where the month is heading against the sales goal set for the store: sales so far plus the forecast" },
 ];
 /** The columns that exist by the month only, from the table's own read */
 const MONTHLY = ["share_drive_thru", "share_mobile", "share_delivery"];
@@ -65,8 +68,10 @@ function wideOf(v: View, d: PData, m: Wide | null): Wide {
 }
 /** The one column that does not come from the table's own read: discounts by store, from Oracle's store months */
 const GK = "offers_pct_of_sales";
+/** Where the month is heading against the store's sales goal: dunkin_goals, and only there once a goal is set */
+const TK = "sales_goal";
 const COLS = COLS0, GROUPS = Array.from(new Set(COLS.map((c) => c.g))), START = ["net_28", "net_vs_year_pct", "checks_28", "avg_check_28", "labor_pct_28", "sales_per_labor_hour", "food_pct", "cash_over_short"], KEY = "ft-stores-cols";
-const kept = (): string[] => { try { const a = JSON.parse(localStorage.getItem(KEY) || "null"); return Array.isArray(a) && a.length ? a.filter((k) => COLS.some((c) => c.k === k)) : START; } catch { return START; } };
+const kept = (): string[] => { try { const a = JSON.parse(localStorage.getItem(KEY) || "null"); return Array.isArray(a) && a.length ? a.filter((k) => COLS.some((c) => c.k === k) || k === "no_" + TK) : START; } catch { return START; } };
 /** The middle of the numbers on file: half the stores above, half below */
 const middle = (v: number[]) => { if (!v.length) return null; const a = v.slice().sort((x, y) => x - y), m = (a.length - 1) / 2, lo = Math.floor(m), hi = Math.ceil(m); return (a[lo] + a[hi]) / 2; };
 type Row = { code: string; name: string; sub: string; v: Record<string, number | null> };
@@ -79,18 +84,19 @@ export function WideTable({ per }: { per?: { v: View; d: PData } }) {
   const monthly = MONTHLY.some((k) => on.includes(k) || ph.includes(k)), q = useAsk<Wide>("dunkin_stores_table", S.day && (!per || monthly) ? { p_day: S.day } : null), d = React.useMemo(() => (per ? wideOf(per.v, per.d, q.d) : q.d), [per?.d, q.d]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (a0: string[]) => { /* a column this view doesn't have stays picked for the day view */ const a = a0 === START ? a0 : a0.concat(on.filter((k) => !a0.includes(k) && !COLS.some((c) => c.k === k))); setOn(a); try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* only this visit */ } };
   // given away, by store: from Oracle's store months (a large answer), asked only while that column is on, and after the table itself has answered
+  const goals = useSetGoals(!!(q.d || q.err || per)), goalBy = React.useMemo(() => new Map((goals ? goals.stores || [] : []).map((r) => [r[0], onGoal(goals!, r)] as [string, number | null])), [goals]);
   const wantG = on.includes(GK) || ph.includes(GK), gq = useAsk<SM>("dunkin_orc_store_months", wantG && (q.d || q.err) ? { p_code: null } : null), GR = React.useMemo(() => readMonths(gq.d), [gq.d]);
   if (!d) return q.err ? <Card title="Every store"><None icon="alert" t="The wider table couldn't be read just now" s="Day or week, above, still has sales and labor for every store." again={q.again} /></Card> : <Card><div role="status" aria-label="Loading" className="h-[420px] animate-pulse rounded-lg bg-fu-track-soft" /></Card>;
   const P0 = d.periods || {}, ix = new Map((d.columns || []).map((c, i) => [c, i] as [string, number])), view = new Set(ids());
   // the month the given-away column stands on: the latest month on file up to the month of the day shown
   const gMonth = d.day ? GR.periods.filter((x) => x.p <= d.day!.slice(0, 7) && x.disc != null).map((x) => x.p).pop() || "" : "", gOf = (code: string): number | null => { const c = gMonth ? GR.by.get(code)?.get(gMonth) : null; return c && c.disc != null && c.gross != null && c.gross > 0 ? (100 * c.disc) / c.gross : null; }, gStores = gMonth ? [...GR.by.keys()].filter((c) => gOf(c) != null) : [];
   const P = { ...P0, given_month: gMonth } as Periods;
-  const every: Row[] = (d.rows || []).filter((r) => view.has(String(r[0]))).map((r) => { const code = String(r[0]), st = H.by[code]; return { code, name: st ? st.short : code, sub: (st ? where(st) : "") + (open.all.has(code) ? ". Open 24 hours" : ""), v: Object.fromEntries(COLS.map((c) => { if (c.k === GK) return [c.k, gOf(code)]; const i = ix.get(c.k), x = i == null ? null : r[i]; return [c.k, x == null ? null : Number(x)]; })) }; });
-  const whole = every.filter((r) => COLS.some((c) => r.v[c.k] != null)), nights = whole.filter((r) => open.all.has(r.code)), only = night && nights.length > 0, rows = only ? nights : whole, none = every.length - whole.length, has = (k: string) => k === GK || (!!per && MONTHLY.includes(k)) || (d.rows || []).some((r) => { const i = ix.get(k); return i != null && r[i] != null; });
-  const can = COLS.filter((c) => has(c.k)), notIn = COLS.filter((c) => !has(c.k)), cols = can.filter((c) => on.includes(c.k)), shown = cols.length ? cols : can.filter((c) => START.includes(c.k));
+  const every: Row[] = (d.rows || []).filter((r) => view.has(String(r[0]))).map((r) => { const code = String(r[0]), st = H.by[code]; return { code, name: st ? st.short : code, sub: (st ? where(st) : "") + (open.all.has(code) ? ". Open 24 hours" : ""), v: Object.fromEntries(COLS.map((c) => { if (c.k === GK) return [c.k, gOf(code)]; if (c.k === TK) return [c.k, goalBy.get(code) ?? null]; const i = ix.get(c.k), x = i == null ? null : r[i]; return [c.k, x == null ? null : Number(x)]; })) }; });
+  const whole = every.filter((r) => COLS.some((c) => r.v[c.k] != null)), nights = whole.filter((r) => open.all.has(r.code)), only = night && nights.length > 0, rows = only ? nights : whole, none = every.length - whole.length, has = (k: string) => (k === TK && whole.some((r) => r.v[TK] != null)) || k === GK || (!!per && MONTHLY.includes(k)) || (d.rows || []).some((r) => { const i = ix.get(k); return i != null && r[i] != null; });
+  const can = COLS.filter((c) => has(c.k)), notIn = COLS.filter((c) => !has(c.k) && c.k !== TK), cols = can.filter((c) => on.includes(c.k) || (c.k === TK && !on.includes("no_" + TK))), shown = cols.length ? cols : can.filter((c) => START.includes(c.k));
   if (!d.day || !rows.length) return <Card title="Every store"><None icon="clock" t="Not in yet" s="Nothing is on file for the stores in view on this day." /></Card>;
   // the middle store: the function's own row for every store; for a state, the middle of the stores in view, worked out the same way
-  const mid: Record<string, number | null> = Object.fromEntries(COLS.map((c) => { const i = ix.get(c.k); if (c.k === GK) return [c.k, middle((S.scope.type === "all" && !only ? gStores.map(gOf) : rows.map((r) => r.v[c.k])).filter((x): x is number => x != null))]; return [c.k, S.scope.type === "all" && !only ? (i == null || d.middle?.[i] == null ? null : Number(d.middle[i])) : middle(rows.map((r) => r.v[c.k]).filter((x): x is number => x != null))]; }));
+  const mid: Record<string, number | null> = Object.fromEntries(COLS.map((c) => { const i = ix.get(c.k); if (c.k === TK) return [c.k, middle(rows.map((r) => r.v[TK]).filter((x): x is number => x != null))]; if (c.k === GK) return [c.k, middle((S.scope.type === "all" && !only ? gStores.map(gOf) : rows.map((r) => r.v[c.k])).filter((x): x is number => x != null))]; return [c.k, S.scope.type === "all" && !only ? (i == null || d.middle?.[i] == null ? null : Number(d.middle[i])) : middle(rows.map((r) => r.v[c.k]).filter((x): x is number => x != null))]; }));
   const byCol = COLS.find((c) => c.k === by.k), sorted = rows.slice().sort((x, y) => { if (by.k === "name") return x.name.localeCompare(y.name) * by.d; const p = x.v[by.k], z = y.v[by.k]; return p == null ? (z == null ? 0 : 1) : z == null ? -1 : (p - z) * by.d; });
   const rank = new Map<string, number>(); if (byCol) sorted.forEach((r, i) => { if (r.v[by.k] != null) rank.set(r.code, i + 1); });
   const few = innerWidth < 640 ? 10 : 20, some = all ? sorted : sorted.slice(0, few), flip = (k: string) => setBy({ k, d: by.k === k ? (-by.d as 1 | -1) : k === "name" ? 1 : -1 }), top = Math.max(1e-9, ...rows.map((r) => Math.abs(r.v[by.k] || 0))), cell = (c: Col, v: number | null | undefined, code?: string) => (v == null ? "-" : code && c.k === by.k ? <span data-i={code} data-bar-row className="-my-1 inline-flex flex-col items-end gap-1 py-1">{c.fmt(v)}<span aria-hidden="true" className="block h-1 w-14 overflow-hidden rounded-full bg-fu-track-soft"><i data-b className="block h-full rounded-full" style={{ width: (Math.abs(v) / top) * 100 + "%", background: v < 0 ? "var(--fu-axis)" : BLUE }} /></span></span> : c.fmt(v));
@@ -137,8 +143,8 @@ export function WideTable({ per }: { per?: { v: View; d: PData } }) {
       {sorted.length > few ? <button type="button" onClick={() => setAll(!all)} className="h-12 w-full border-t border-border px-4 text-left text-[15px] font-medium text-muted-foreground hover:text-foreground sm:px-5">{all ? "Show fewer" : "Show all " + sorted.length + " stores"}</button> : null}
     </Card>
     <Drawer open={pick} onClose={() => setPick(false)} title="Columns" sub={shown.length + " of " + can.length + " shown. This device remembers them"} foot={<div className="flex gap-2"><Button variant="outline" className="flex-1" onClick={() => save(START)}>Back to the usual</Button><Button className="flex-1" onClick={() => setPick(false)}>Done</Button></div>}>
-      <div className="flex flex-col gap-5">{GROUPS.map((g) => <section key={g}><h3 className="mb-1 text-[13px] font-medium text-muted-foreground">{g}</h3>
-        {COLS.filter((c) => c.g === g).map((c) => { const ok = can.includes(c), is = ok && shown.includes(c); return <button key={c.k} type="button" role="checkbox" aria-checked={is} disabled={!ok} onClick={() => { const cur = shown.map((x) => x.k); save(is ? cur.filter((k) => k !== c.k) : COLS.filter((x) => cur.includes(x.k) || x.k === c.k).map((x) => x.k)); }} className="flex w-full items-start gap-3 border-b border-border py-2.5 text-left last:border-b-0 disabled:opacity-60">
+      <div className="flex flex-col gap-5">{GROUPS.map((g) => <section key={g}><h3 className="mb-1 text-[13px] font-medium text-muted-foreground">{g === "Goals" && !can.some((c) => c.k === TK) ? "" : g}</h3>
+        {COLS.filter((c) => c.g === g && (c.k !== TK || can.includes(c))).map((c) => { const ok = can.includes(c), is = ok && shown.includes(c); return <button key={c.k} type="button" role="checkbox" aria-checked={is} disabled={!ok} onClick={() => { const cur = shown.map((x) => x.k); save(is ? cur.filter((k) => k !== c.k).concat(c.k === TK ? ["no_" + TK] : []) : COLS.filter((x) => cur.includes(x.k) || x.k === c.k).map((x) => x.k)); }} className="flex w-full items-start gap-3 border-b border-border py-2.5 text-left last:border-b-0 disabled:opacity-60">
           <span className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-[6px] border", is ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card")}>{is ? <Icon name="check" size={14} /> : null}</span>
           <span className="min-w-0"><span className="block text-[15px] font-medium text-foreground">{c.l}<span className="font-normal text-muted-foreground">{ok ? said(c) : ", not in yet"}</span></span><span className="block text-[14px] leading-snug text-muted-foreground">{c.what}</span></span></button>; })}</section>)}</div>
     </Drawer>

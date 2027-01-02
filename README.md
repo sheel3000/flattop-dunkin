@@ -722,6 +722,28 @@ Every page under these three answers for the days in the top bar, next to the st
 - **When the branch `hours` is merged**, `drivers_night_make` can take its open hours from `store_hours`. It reads them from sales by itself for now, with its own rule at the top of the function.
 - Checks: `node app/test/drivers.test.ts`, `app/test/drivers.draw.ts`.
 
+## Jan 2, 2027: profit by menu item (branch `itemprofit`, database applied, not merged)
+
+- **Profit > By menu item**, three parts: Every item (`#/itemprofit`, one store `#/itemprofit/<store>`), Who sells more (`#/itemprofit/stores`), Offers and prices (`#/itemprofit/prices`). Page `pages/ItemProfit.tsx`, arithmetic `itemprofit.ts`. Reads `dunkin_item_profit(from, to, store)` and `dunkin_item_stores()`.
+- **How an item gets its cost.** `menu_read(name)` turns a register name into an item, a size and a group. `menu_refresh()` prices every recipe in `recipe_uses` at the newest bill (`menu_prices`, Illinois apart from Indiana and Michigan) and at July's. `menu_units` holds the conversions, `menu_fixes` the recipes put right by hand, each with its reason. `menu_calc(from, to, store)` adds it up from `item_days_kept`.
+- **Parts of a sandwich or drink rung on their own $0 lines** have no item on them, so their cost is shared over the items of that kind (`pool`). Totals are right; one item's share of them is worked out, not measured. Offers and meal deals go to the items they are used on the same way.
+- **Kept each morning at 8:17 AM Central** (`kept-itemprofit`, about 8 seconds). By hand after loading items, recipes or bills: `select public.keep_item_profit();`.
+- **Checked**: items, extras, offers and what is left out add up to the register's net to the dime. Units used by recipe match Crunchtime's own book at 43 to 46 stores for most products. Recipes explain 92% of a month's food and drink bills, 96% of cups and boxes, 59% of donuts.
+- **Not in it**: labor, royalty, rent, napkins, bags and straws. About 70 register buttons with no recipe or a wrong one are left out and listed on the page.
+- **Not added to the findings**: who sells more is an estimate from four weeks at 46 stores, and the kitchen's rise is a question before it is money. Question added: `kitchen-august`.
+- Checks: `node app/test/itemprofit.test.ts`, `app/test/itemprofit.draw.ts`.
+
+## Jan 2, 2027: Goals and Results (branch `results`, database files applied)
+
+- **Where**: group Profit, `#/goals` and `#/results`. For the owner, in plain words: `docs/products/goals.md` and `results.md`.
+- **finding_marks is shared with To do.** One row a finding and store, from the first ask to the last reading. Write only through `dunkin_finding_mark(p, p_id)`; Flattop itself asks with `finding_mark_propose()`. The contract is the top of `20270103004000_finding_marks_shared.sql`. Results reads only rows that are `on` or `fixed`.
+- **finding_days** keeps each finding's number every morning (`keep_finding_days()`, about 11 KB a day), from Jan 1, 2027, with a print of the code that made it (`rule`), so a store dropped by new math isn't called fixed. Labor was worked out again for 16 past dates (`how = 'again'`).
+- **finding_read()** is the one place a mark is judged: 13 weeks before, whole blocks of 4 weeks since, against up to 20 similar stores. A new finding kind works by itself (its dollars, from finding_days); to follow it day by day add it to `finding_how()` and `finding_series()`.
+- **Goals**: `goals_make(month)`, kept as `goals_YYYY-MM` in `kept_answers`; what is set is in `store_goals`, changes in `store_goal_changes`. Owners only, through `dunkin_goal_save()`. Food is 28% without a row.
+- **Visits** are never held against a year ago (`20270103004500`): Crunchtime's count of checks changed about February 23, 2026.
+- **Timers**: `kept-results` 8:20 and `kept-goals` 8:21 AM Central. Needs the findings (7:40) and the forecast (7:48) before it.
+- **Checks**: `node app/test/results.test.ts`, `node app/test/goals.test.ts`, and `app/test/results.draw.ts` (walks both pages as a person would, answers stay outside the repo).
+
 ## Locked until February 5, 2027
 
 The live donut test watches these database functions: `donut_trim`, `donut_trim_off`, `donut_special`, `donut_group`, `holiday_on` and every `donut_live_` function. Do not edit or replace them before February 5: an edit stops the test and it cannot be restarted on the same days.
@@ -731,8 +753,16 @@ The live donut test watches these database functions: `donut_trim`, `donut_trim_
 - **The source**: `store_hours` (store, weekday: first hour, the hour after the last, open all 24, days behind it), worked out from sales by hour by `store_hours_make()`, kept at 7:35 AM Central by `store_hours_morning()`. In SQL read the table, or `store_hours_on(store, day)` for one date (nothing on a holiday). In the app read `useHours()` (`storehours.tsx`), words and sums in `hours.ts`. It is when a store **rings up**, never the posted hours: nobody has given us those.
 - **The rule**: the last 8 of each weekday within 13 weeks, no holidays, no days under 20 checks. An hour is open when it rang on half of them. A weekday split on an hour goes with Monday to Friday together (a 5 AM door rings at 4:58 on some days). Under 4 quiet hours in a row: open 24 hours. Test: 0.02% of checks fell outside, on the week after each of 7 Saturdays (4,708 store days).
 - **Changes** (`store_hours_changes`): the last 4 weeks against the 8 before. Five weekdays moved by an hour, or four by two or more, and the days on each side of the date agree 85%. Seen after about 3 weeks. Older days then stop counting.
-- **Who uses it**: the schedule (people needed, first and last hour on the day view), the last-hour finding, the labor finding and its signs, Money back, the donut pilot's "open all night" (through Money back), the stores table, the store page, Stores > Hours. **What was fixed**: the last-hour finding took each store's hours from a single day of Oracle's quarter-hours.
+- **Who uses it**: the schedule (people needed, first and last hour on the day view), the last-hour finding, the labor finding and its signs, Money back, the donut pilot's "open all night" (through Money back), the stores table, the store page, Stores > Hours. **What was fixed**: the last-hour finding took each store's hours from a single day of Oracle's quarter-hours. It now also counts only the weekdays that hour is the store's last, and only that many days a year: a store that shuts earlier on weekends no longer has its last hour averaged with days it was shut.
 - **Left alone on purpose**: `forecast_hours` (0.03% of the visits it gives fall outside open hours), the visits finding (the same stores on both sides), Busy hours and the hour charts (they show what rang). Today so far has no pace line to correct. The locked donut functions read none of this.
 - **The fewest people on**: one in every open hour. A manager can set another number, and one for overnight (10 PM to 5 AM) at a store open then: `least_on` and `least_night` in the roster's settings.
 - **The business day**: the register's day turns at midnight. Two 24-hour stores shut from about 4 PM on Christmas Eve to midnight after Christmas: the checks from midnight to 4 AM sit on the 24th, before closing, and none on the 25th. The clock keeps a shift whole on one day, it is not cut at midnight (a punch at the 24-hour stores is longer than elsewhere, 7.8 hours against 7.1, where a cut would make it shorter). Which day a night shift lands on can't be seen without punch times, which are not kept. Weekly totals are right either way.
 - Checks: `app/test/hours.test.ts`, `app/test/schedule2.test.ts`, `app/test/hours.draw.ts`, `app/test/schedule.draw.ts` (flow "hours").
+
+## Jan 2, 2027: What to order (branch `orderguide`)
+
+- **Buying > Orders > What to order** (`#/orders/guide`, a store with `?store=<number>`; `pages/OrderGuide.tsx`, `orderguide.ts`). A store's usual National DCP order for the next truck: the average of its last 8 trucks, rounded to a case. Tap a thing to say what's on the shelf or to put in your own number; copy the list or download the sheet. Nothing is ordered or sent, and what is put in stays in the browser (`ft-order-<store>-<truck day>`).
+- A rule that used visits, the forecast and what should be left was tested on trucks it had never seen and lost to the simple average, so it isn't used. Plan, result and what was learned: `docs/order_guide.md`. For the owner: `docs/products/orderguide.md`. The test's programs: `tools/orderguide/` (they read answers saved outside the repo).
+- Database, additive: table `order_guide_kept`, `order_guide_moves(day)`, `order_guide_store(store, day, moves)`, `keep_order_guide()` (8 seconds, timer `kept-order-guide`, 8:14 AM Central), `dunkin_order_guide(store)` for members. Files `20270103010000` to `20270103012000`; the last one holds the store function as it is now.
+- Left out with the reason: new or for a season, going away, stopped or new at the store, and now and then (fewer than 4 of the last 8 trucks).
+- Check it: `cd app && npx tsx test/orderguide.test.ts`; pictures with `test/orderguide.draw.ts`.

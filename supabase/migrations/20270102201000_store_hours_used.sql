@@ -1,10 +1,12 @@
 -- The one source of store hours (store_hours) put to use. Each function below is the one that was live, with only the lines about hours changed:
 -- dunkin_schedule_demand   each day also says when the store is open, so the planner keeps people on in every open hour
 -- dunkin_roster_save       two more settings a manager can keep: the fewest people on at once, and overnight
--- insight_hour             the last and first hour came from one day of Oracle's quarter-hours. Now from 8 weeks of sales, and Oracle only trims a part hour once it has 14 days
+-- insight_hour             the last and first hour came from one day of Oracle's quarter-hours. Now from 8 weeks of sales, and Oracle only trims a part hour once it has 14 days.
+--                          Each store is judged on the weekdays that hour is its last, and the year counts only those
 -- insight_rows_of          a store open 24 hours says so in its labor line
 -- dunkin_labor_signs       hours open, from the same source
 -- moneyback_make           last hour and open all night, from the same source
+-- Put in place as line changes on the live functions, each checked before and after against its text here.
 
 CREATE OR REPLACE FUNCTION public.dunkin_schedule_demand(p_store text, p_week date)
  RETURNS jsonb
@@ -164,22 +166,24 @@ begin
   with qd as (select location_code c, day, min(minute) a, max(minute) z from orc_store_quarter where day > v_q - 28 and checks > 0 group by 1, 2),
   -- the first and last full hour: the one most weekdays share, from the store's own hours. Oracle's quarter-hours see a store that shuts at 7:30, so they trim a part hour once 14 days are on file
   oq as (select c, ceil((percentile_cont(0.5) within group (order by a) - 15) / 60.0)::int fh, floor((percentile_cont(0.5) within group (order by z) + 30) / 60.0)::int - 1 lh from qd group by 1 having count(*) >= 14),
-  oc as (select s.code c, greatest(mode() within group (order by s.full_from), max(oq.fh))::int fh, least(mode() within group (order by s.full_to), max(oq.lh))::int lh, sum(s.days) n, bool_and(s.all_day) night
+  oc as (select s.code c, greatest(mode() within group (order by s.full_from), max(oq.fh))::int fh, least(mode() within group (order by s.full_to), max(oq.lh))::int lh, mode() within group (order by s.full_from) mf, mode() within group (order by s.full_to) ml, sum(s.days) n, bool_and(s.all_day) night
          from store_hours s left join oq on oq.c = s.code where s.full_to < 24 group by 1 having sum(s.days) >= 14),
+  -- the weekdays that hour really is the last, or the first: a store that shuts earlier on weekends is judged on the other days only
+  sd as materialized (select s.code c, s.dow, w.w from store_hours s join oc on oc.c = s.code cross join lateral (values ('last', s.full_to = oc.ml), ('first', s.full_from = oc.mf)) w(w, yes) where w.yes),
   -- the days that count, and which stretch each belongs to
   dd as (select x::date d, case when x::date > v_to - 46 then 'b' else 'a' end p from generate_series((v_to - 91)::timestamp, v_to::timestamp, interval '1 day') x where sched_holiday(x::date) is null
          union all select x::date, 'y' from generate_series((v_to - 91 - 364)::timestamp, (v_to - 364)::timestamp, interval '1 day') x where sched_holiday(x::date) is null),
   h0 as materialized (select h.location_code c, h.day, dd.p, h.hour, h.checks, h.amount from dd join ct_hours_day h on h.day = dd.d),
   hd as materialized (select h0.c, h0.p, h0.day from h0 join ct_locations l on l.code = h0.c where l.active and l.code <> '000000' group by 1, 2, 3),
-  n as materialized (select c, p, count(*) n from hd group by 1, 2),
+  n as materialized (select hd.c, hd.p, sd.w, count(*) n from hd join sd on sd.c = hd.c and sd.dow = extract(dow from hd.day) group by 1, 2, 3),
   h as materialized (select h0.* from h0 left join oc on oc.c = h0.c where h0.hour in (oc.fh, oc.lh) and h0.c in (select c from n)),
-  e as (select h.c, h.p, case when h.hour = oc.lh then 'last' else 'first' end w, h.hour, sum(h.checks) visits, sum(h.amount) sales, count(*) filter (where h.checks > 0) days
-        from h join oc on oc.c = h.c and h.hour in (oc.fh, oc.lh) group by 1, 2, 3, 4),
-  j as (select e.c, e.w, jsonb_build_object('hour', e.hour,
+  e as (select h.c, h.p, sd.w, h.hour, sum(h.checks) visits, sum(h.amount) sales, count(*) filter (where h.checks > 0) days
+        from h join oc on oc.c = h.c join sd on sd.c = h.c and sd.dow = extract(dow from h.day) and h.hour = case sd.w when 'last' then oc.lh else oc.fh end group by 1, 2, 3, 4),
+  j as (select e.c, e.w, jsonb_build_object('hour', e.hour, 'week', (select count(*) from sd x where x.c = e.c and x.w = e.w),
                'sales', round(sum(e.sales) filter (where e.p <> 'y') / sum(n.n) filter (where e.p <> 'y'), 2), 'visits', round(sum(e.visits) filter (where e.p <> 'y')::numeric / sum(n.n) filter (where e.p <> 'y'), 2),
                'open', round(sum(e.days) filter (where e.p <> 'y')::numeric / sum(n.n) filter (where e.p <> 'y'), 2),
                'a', round(max(e.sales / n.n) filter (where e.p = 'a' and n.n >= 10), 2), 'b', round(max(e.sales / n.n) filter (where e.p = 'b' and n.n >= 10), 2), 'year', round(max(e.sales / n.n) filter (where e.p = 'y' and n.n >= 10), 2)) j
-        from e join n on n.c = e.c and n.p = e.p group by 1, 2, e.hour),
+        from e join n on n.c = e.c and n.p = e.p and n.w = e.w group by 1, 2, e.hour),
   r as (select b.location_code c, sum(b.cost) / nullif(sum(coalesce(b.reg_hours, 0) + coalesce(b.ot_hours, 0)), 0) rate from ct_labor_used b where b.day between v_to - 91 and v_to group by 1)
   select jsonb_build_object('allowed', true, 'from', v_to - 91, 'to', v_to, 'half', v_to - 45, 'times_day', v_q, 'times_days', (select count(distinct day) from qd), 'hours_from', (select min(from_day) from store_hours), 'hours_to', (select max(to_day) from store_hours),
     'year_days', (select count(distinct day) from hd where p = 'y'), 'year_from', (select min(day) from hd where p = 'y'), 'year_to', (select max(day) from hd where p = 'y'),
@@ -205,9 +209,9 @@ begin
         from s left join (select h.code from store_hours h group by 1 having bool_and(h.all_day)) ad on ad.code = s.c
       union all select 'labor', '', 'cost', round(sum(s.g) * 365), null, count(*)::int, count(*) || ' stores spend more on labor than stores with the same visits', jsonb_build_object('clock', j->'clock') from s having count(*) > 0;
   elsif p_what = 'hour' then
-    return query with s as (select e->>'code' c, (e->'last'->>'hour')::int h, (e->'last'->>'sales')::float8 v, (e->'last'->>'a')::float8 a, (e->'last'->>'b')::float8 b, (e->'last'->>'year')::float8 y, greatest((z->>'wage_floor')::float8, (e->>'rate')::float8) r
+    return query with s as (select e->>'code' c, (e->'last'->>'hour')::int h, (e->'last'->>'sales')::float8 v, (e->'last'->>'a')::float8 a, (e->'last'->>'b')::float8 b, (e->'last'->>'year')::float8 y, coalesce((e->'last'->>'week')::float8, 7) * 365 / 7 days, greatest((z->>'wage_floor')::float8, (e->>'rate')::float8) r
           from jsonb_array_elements(j->'stores') e where not (e->>'night')::boolean and e->'last'->>'a' is not null and e->'last'->>'b' is not null and e->>'rate' is not null),
-      t as (select s.*, greatest(keep * v, keep * a, keep * b, keep * coalesce(y, 0)) top from s), u as (select t.*, case when top < lo * r then (lo * r - keep * v) * 365 end u1, case when top < hi * r then (hi * r - keep * v) * 365 end u2 from t)
+      t as (select s.*, greatest(keep * v, keep * a, keep * b, keep * coalesce(y, 0)) top from s), u as (select t.*, case when top < lo * r then (lo * r - keep * v) * days end u1, case when top < hi * r then (hi * r - keep * v) * days end u2 from t)
       select 'hour', u.c, 'cost', round(u.u1::numeric), round(u.u2::numeric), null::int, 'The last hour, ' || insight_clock(u.h) || ' to ' || insight_clock(u.h + 1) || ', rings ' || insight_usd(u.v::numeric), jsonb_build_object('hour', u.h, 'sales', round(u.v::numeric, 2)) from u where u.u1 is not null
       union all select 'hour', '', 'cost', round(sum(u1)::numeric), round(sum(u2)::numeric), count(u2)::int, 'The last hour open does not pay at ' || count(u2) || ' stores', jsonb_build_object('low', count(u1), 'start', count(*) filter (where u2 is not null and v < (z->>'low_hour')::float8)) from u having count(u2) > 0;
   elsif p_what = 'visits' and j->'block' is not null and (j->'block'->>'usd_year')::numeric < 0 then
