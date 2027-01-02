@@ -10,10 +10,11 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { NumberInput } from "@/components/ui/number-input-clean";
 import { Switch } from "@/components/ui/switch-clean";
 import { cn } from "@/lib/utils";
-import { hour, md, money, num, p1 } from "@/dunkin/core";
+import { hour, md, num } from "@/dunkin/core";
+import { Meter } from "@/dunkin/parts";
 import { DAY3, DAYS, h1, hw, type Row } from "@/dunkin/schedule";
 import { gapWhen, gapWords, whyGap, type Ask, type Cover, type Grid, type Mode, type Rules } from "./draft";
-import { demandDay, nameKey, notOnWeek, onForecast } from "./model";
+import { dayNeeds, demandDay, nameKey, notOnWeek, onForecast } from "./model";
 import type { Ctx } from "./ctx";
 
 const people = (n: number) => n + (n === 1 ? " person" : " people");
@@ -52,28 +53,47 @@ export function Hero({ c, D, options, paste, startUsual }: { c: Ctx; D: Drafting
   </Card>;
 }
 
-/** How the week stands, in two or three lines, live. Right after a draft it is what the draft did */
+/** Stretches worth a look on their own: under the smallest crew, or two hours of somebody missing and up */
+const bigOf = (k: Cover) => k.gaps.filter((g) => g.bare || ((g.e - g.s) / 60) * g.by >= 2);
+/** One person on while the store is open, and the one tap that asks for two */
+const Solo = ({ c, D, className }: { c: Ctx; D: Drafting; className?: string }) => (c.least.on === 1 && D.solo >= 1 && !D.over ? <p data-solo className={cn("flex flex-wrap items-center gap-x-3 rounded-xl bg-fu-track px-4 py-1 text-[15px] leading-snug text-fu-body", className)}><span className="min-w-0 flex-1 basis-[220px] py-1.5">One person is alone for {hw(D.solo)} this week while the store is open.</span><button type="button" data-two onClick={() => c.setLeast("least_on", 2)} className="h-11 shrink-0 font-medium text-foreground underline underline-offset-4">Always want two?</button></p> : null);
+
+/** Is the week covered: one sentence, one bar, and the seven days with the hours that are a person short. Live. Right after a draft the sentence is what the draft did.
+ *  The gaps themselves are under the calendar (Gaps), so the shifts are never far down */
 export function Stands({ c, D, drafted, options }: { c: Ctx; D: Drafting; /** said once, when the week on screen is the draft as it came out */ drafted: string; options: () => void }) {
-  const [all, setAll] = React.useState(false), k = D.cover, L = c.labor, known = D.grid.from === "visits", fc = onForecast(c.demand, c.ds);
-  // why a stretch is short takes a look at everybody, so only the ones on screen are asked
-  const big1 = k.gaps.filter((g) => g.bare || ((g.e - g.s) / 60) * g.by >= 2), gaps = all ? k.gaps.slice(0, 40) : big1.slice(0, 3), why = React.useMemo(() => gaps.map((g) => whyGap(g, { ...D.ask, rows: c.rows })), [c.rows, D.ask, all]), jobs = c.rows.filter((r) => /^(opener|mid|closer|night|open shift) \d+$/i.test(r.n.trim())).length, big = k.gaps.reduce((t, g) => t + ((g.e - g.s) / 60) * g.by, 0);
+  const k = D.cover, L = c.labor, known = D.grid.from === "visits", big1 = bigOf(k), jobs = c.rows.filter((r) => /^(opener|mid|closer|night|open shift) \d+$/i.test(r.n.trim())).length;
   const diff = D.last ? L.hours - D.last.hours : 0, pct = k.pct == null ? null : Math.floor(k.pct);
-  return <Card data-stands title={drafted || (k.bare ? "Some hours have too few people" : big1.length ? (big1.length === 1 ? "One gap to look at" : big1.length + " gaps to look at") : pct != null && pct >= 95 ? "The week is covered" : "How the week stands")} info={[...NEED, ["Covered", "Every quarter hour's people needed, added up, and how much of that has someone on it. Extra people at a quiet time don't make up for a short rush."], ["Last week", "As scheduled when last week was built here, otherwise the hours clocked."], "Breaks are not taken out. Nobody is moved after a draft unless you move them."]}
-    right={D.over ? null : <button type="button" aria-label="Draft settings" data-draft-settings onClick={options} className="-my-2 -mr-2 flex size-11 items-center justify-center rounded-full text-fu-body hover:bg-accent hover:text-foreground"><Icon name="sliders" size={18} /></button>}>
-    <ul className="flex flex-col gap-1.5 text-[15px] leading-snug text-fu-body">
-      <li data-say="hours"><b className="font-medium tabular-nums text-foreground">{hw(L.hours)}</b>{known ? <> for about {num(D.grid.hours)} needed{pct != null ? ", " + pct + "% covered" : ""}.</> : ", with the smallest crew as the only guide."}{D.last ? " That is " + (Math.abs(diff) >= 1 ? h1(Math.abs(diff)) + (diff > 0 ? " more than " : " fewer than ") : "about the same as ") + (D.last.week ? "the week of " + md(D.last.week) : "last week") + " (" + h1(D.last.hours) + " " + D.last.what + ")." : ""}</li>
-      {L.cost != null ? <li data-say="cost">About <b className="font-medium tabular-nums text-foreground">{money(L.cost)}</b> in hourly labor{L.share != null ? <>, {p1(L.share)} of {fc ? "expected" : "usual"} sales</> : ""}.{L.usualShare != null && L.share != null ? " Your usual is " + p1(L.usualShare) + "." : ""}</li> : null}
-      {k.gaps.length ? <li data-say="gaps">{k.bare ? <><b className="font-medium text-foreground">{hw(k.bare)}</b> with fewer on than your smallest crew. Look at these first:</> : big1.length ? <>Short by <b className="font-medium tabular-nums text-foreground">{hw(big)}</b> in all. The longest:</> : <>Only short stretches are left, <b className="font-medium tabular-nums text-foreground">{hw(big)}</b> in all. A whole shift there would be too many people.</>}</li> : <li data-say="gaps">No hour is short.</li>}
-    </ul>
-    {gaps.length ? <ul className="mt-2 flex flex-col" data-gaps>{gaps.map((g, i) => <li key={g.d + ":" + g.s} className="border-t border-border"><button type="button" onClick={() => c.toDay(g.d)} className="flex min-h-11 w-full items-center gap-3 rounded-md px-1 py-2 text-left text-[15px] leading-snug text-fu-body hover:bg-accent"><span className="min-w-0 flex-1">{(() => { const t = gapWords(g, why[i]), at = gapWhen(g).length; return <><b className="font-medium text-foreground">{t.slice(0, at)}</b>{t.slice(at)}</>; })()}</span><Icon name="chevron-right" size={16} className="shrink-0 text-fu-faint" /></button></li>)}</ul> : null}
-    <div className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1">
-      {D.over ? null : <Button variant="secondary" size="md" className="!h-11 !px-4 !text-[15px]" data-draft-again loading={D.busy} onClick={() => D.run("week")}>Draft again</Button>}
-      {k.gaps.length > gaps.length || all ? <button type="button" onClick={() => setAll(!all)} className="h-11 rounded-full px-3 text-[15px] font-medium text-fu-body hover:bg-accent">{all ? "Show fewer" : big1.length ? "All " + k.gaps.length + " short stretches" : "See them"}</button> : null}
-      {k.short >= 2 && !D.over && !drafted ? <button type="button" data-fill onClick={() => D.run("gaps")} className="h-11 rounded-full px-3 text-[15px] font-medium text-fu-body hover:bg-accent">Fill only the gaps</button> : null}
-      {big1.length && !D.over && c.rows.some((r) => nameKey(r.n)) ? <button type="button" data-open-shifts onClick={() => D.run("open")} className="h-11 rounded-full px-3 text-[15px] font-medium text-fu-body hover:bg-accent">Add open shifts to hand out</button> : null}
+  // the hours of each day with a whole person too few: the same count as under the calendar
+  const thin = React.useMemo(() => c.ds.map((day, d) => dayNeeds(demandDay(c.demand, day), c.W.on[d], c.per, c.least).filter((x) => x.word === "thin").length), [c.demand, c.W, c.per, c.least, c.ds]), most = Math.max(...thin), has = known && c.demandPart === "ok" && !!c.per;
+  return <Card data-stands title={drafted || (k.bare ? "Some hours have too few people" : big1.length ? (big1.length === 1 ? "One gap to look at" : big1.length + " gaps to look at") : pct != null && pct >= 95 ? "The week is covered" : "How the week stands")} sub={known && pct != null && pct < 90 && L.hours >= D.grid.hours ? "Enough hours in all, but not at the busy times" : undefined}
+    info={[...NEED, ["Covered", "Every quarter hour's people needed, added up, and how much of that has someone on it. Extra people at a quiet time don't make up for a short rush."], ["Last week", "As scheduled when last week was built here, otherwise the hours clocked."], "Breaks are not taken out. Nobody is moved after a draft unless you move them."]}
+    right={D.over ? null : <span className="flex items-center gap-1"><Button variant="secondary" size="md" className="!h-11 !px-4 !text-[15px]" data-draft-again loading={D.busy} onClick={() => D.run("week")}>Draft again</Button><button type="button" aria-label="Draft settings" data-draft-settings onClick={options} className="-mr-2 flex size-11 items-center justify-center rounded-full text-fu-body hover:bg-accent hover:text-foreground"><Icon name="sliders" size={18} /></button></span>}>
+    <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-2">{known && pct != null ? <Meter l="Hours needed that are covered" t={pct + "%"} v={pct} max={100} /> : null}
+        <p data-say="hours" className="text-[15px] leading-snug text-fu-body"><b className="font-medium tabular-nums text-foreground">{hw(L.hours)}</b>{known ? <> for about {num(D.grid.hours)} needed.</> : ", with the smallest crew as the only guide."}{D.last ? " That is " + (Math.abs(diff) >= 1 ? h1(Math.abs(diff)) + (diff > 0 ? " more than " : " fewer than ") : "about the same as ") + (D.last.week ? "the week of " + md(D.last.week) : "last week") + " (" + h1(D.last.hours) + " " + D.last.what + ")." : ""}{k.gaps.length ? "" : " No hour is short."}</p></div>
+      {has ? <div data-short-days className="min-w-0"><p className="mb-1.5 text-[14px] leading-snug text-muted-foreground">{most ? "Hours each day that are a person short" : "No day has an hour a whole person short"}</p>
+        {most ? <div className="grid grid-cols-7 gap-1">{c.ds.map((day, d) => <button key={day} type="button" onClick={() => c.toDay(d)} aria-label={DAYS[d] + ", " + md(day) + ": " + (thin[d] ? thin[d] + (thin[d] === 1 ? " hour" : " hours") + " a person short" : "covered") + ". Open the day"} className="flex min-h-[52px] min-w-0 flex-col items-center justify-center rounded-[8px] leading-tight transition-shadow hover:shadow-[0_0_0_1px_var(--fu-axis)]" style={{ background: thin[d] ? "color-mix(in srgb, var(--fu-blue) " + Math.round(14 + 40 * (thin[d] / most)) + "%, var(--card))" : "var(--fu-track-soft)" }}>
+          <span className="text-[13px] text-fu-body">{DAY3[d]}</span>{thin[d] ? <b className="text-[16px] font-medium tabular-nums text-foreground">{thin[d]}</b> : <Icon name="check" size={16} className="my-0.5 text-muted-foreground" />}</button>)}</div> : null}</div> : null}
     </div>
-    {jobs && !c.roster?.people.length ? <p data-jobs className="mt-2 rounded-xl bg-fu-track px-4 py-3 text-[15px] leading-snug text-fu-body">These are jobs, not people yet. Tap a job's name to give it to someone. <button type="button" onClick={() => c.openRoster()} className="font-medium text-foreground underline underline-offset-4">Add your people once</button> and the next draft uses them.</p> : null}
-    {c.least.on === 1 && D.solo >= 1 && !D.over ? <p data-solo className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-fu-track px-4 py-2 text-[15px] leading-snug text-fu-body"><span className="min-w-0 flex-1 basis-[220px] py-1">One person is alone for {hw(D.solo)} this week while the store is open.</span><button type="button" data-two onClick={() => c.setLeast("least_on", 2)} className="h-9 shrink-0 font-medium text-foreground underline underline-offset-4">Always want two?</button></p> : null}
+    {jobs && !c.roster?.people.length ? <p data-jobs className="mt-3 rounded-xl bg-fu-track px-4 py-3 text-[15px] leading-snug text-fu-body">These are jobs, not people yet. Tap a job's name to give it to someone. <button type="button" onClick={() => c.openRoster()} className="font-medium text-foreground underline underline-offset-4">Add your people once</button> and the next draft uses them.</p> : null}
+    {k.gaps.length ? null : <Solo c={c} D={D} className="mt-3" />}
+  </Card>;
+}
+
+/** Where the week is short, worst first, and the two ways to fill it. Under the calendar */
+export function Gaps({ c, D, drafted }: { c: Ctx; D: Drafting; drafted: string }) {
+  // why a stretch is short takes a look at everybody, so only the ones on screen are asked
+  const [all, setAll] = React.useState(false), k = D.cover, big1 = bigOf(k), gaps = all ? k.gaps.slice(0, 40) : big1.slice(0, 3), why = React.useMemo(() => gaps.map((g) => whyGap(g, { ...D.ask, rows: c.rows })), [c.rows, D.ask, all]), big = k.gaps.reduce((t, g) => t + ((g.e - g.s) / 60) * g.by, 0);
+  if (!k.gaps.length) return null;
+  const way = (t: string, on: () => void, key: Record<string, boolean>) => <button type="button" {...key} onClick={on} className="h-11 rounded-full border border-input bg-card px-4 text-[15px] font-medium text-foreground transition-colors hover:bg-accent">{t}</button>;
+  return <Card data-gap-card title="Where it is short" say={k.bare ? hw(k.bare) + " with fewer on than your smallest crew" : big1.length ? "Short by " + hw(big) + " in all" : null} sub={k.bare || big1.length ? "Worst first. Tap one to open its day" : "Only short stretches are left, " + hw(big) + " in all. A whole shift there would be too many people"}>
+    {gaps.length ? <ul className="-mt-1 flex flex-col" data-gaps>{gaps.map((g, i) => <li key={g.d + ":" + g.s} className="border-t border-border first:border-t-0"><button type="button" onClick={() => c.toDay(g.d)} className="-mx-2 flex min-h-11 w-[calc(100%+16px)] items-center gap-3 rounded-md px-2 py-2.5 text-left text-[15px] leading-snug text-fu-body hover:bg-accent"><span className="min-w-0 flex-1">{(() => { const t = gapWords(g, why[i]), at = gapWhen(g).length, cut = t.indexOf(". ") + 1; return <><span className="block text-foreground"><b className="font-medium">{t.slice(0, at)}</b>{cut ? t.slice(at, cut - 1) : t.slice(at)}</span>{cut ? <span className="block text-[14px] text-muted-foreground">{t.slice(cut + 1)}</span> : null}</>; })()}</span><Icon name="chevron-right" size={16} className="shrink-0 text-fu-faint" /></button></li>)}</ul> : null}
+    {k.gaps.length > gaps.length || all ? <button type="button" onClick={() => setAll(!all)} className="h-11 self-start text-[15px] font-medium text-muted-foreground hover:text-foreground">{all ? "Show fewer" : big1.length ? "All " + k.gaps.length + " short stretches" : "See them"}</button> : null}
+    <div className="flex flex-wrap items-center gap-2 pt-2 empty:hidden">
+      {k.short >= 2 && !D.over && !drafted ? way("Fill only the gaps", () => D.run("gaps"), { "data-fill": true }) : null}
+      {big1.length && !D.over && c.rows.some((r) => nameKey(r.n)) ? way("Add open shifts to hand out", () => D.run("open"), { "data-open-shifts": true }) : null}
+    </div>
+    <Solo c={c} D={D} className="mt-3" />
   </Card>;
 }
 
