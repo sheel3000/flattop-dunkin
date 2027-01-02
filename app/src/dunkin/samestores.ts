@@ -24,3 +24,9 @@ export const perStore = (total: number | null | undefined, storeDays: number | n
 export function perChange(now: number, nowDays: number | null | undefined, was: number, wasDays: number | null | undefined): number | null { const a = perStore(now, nowDays), b = perStore(was, wasDays); return a == null || !b ? null : 100 * (a / b - 1); }
 /** "37 to 47 stores" when the number of stores moved over a chart, else nothing */
 export const grew = (a: number | null | undefined, z: number | null | undefined) => (a && z && a !== z ? a + " to " + z + " stores" : "");
+/** One store's change on a year before beside the other same stores', month by month. The store's own dollars come out of the others' first, so it isn't held against itself.
+ *  own: [month, days, sales, a year before, ...] as dunkin_streaks gives them. Only months both have */
+export function beside(own: readonly (readonly [string, number, number, number, ...unknown[]])[], all: SMonth[]): { month: string; own: number; rest: number; n: number }[] {
+  const by = new Map(all.map((m) => [m.month, m]));
+  return own.flatMap(([day, , a, b]) => { const m = by.get(day.slice(0, 7)), ly = m ? m.same.ly_net - b : 0; return m && b > 0 && ly > 0 && m.same.stores > 1 ? [{ month: m.month, own: 100 * (a / b - 1), rest: (100 * (m.same.change - (a - b))) / ly, n: m.same.stores - 1 }] : []; });
+}
