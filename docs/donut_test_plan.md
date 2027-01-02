@@ -21,10 +21,20 @@ No savings figure from before this plan may be used.
 | | Days | Why |
 |---|---|---|
 | **Exam 1** | November 15 to December 2, 2026 | Never seen. One look |
-| **Exam 2** | **June 14 to 27, March 15 to 28 and August 16 to 29, 2026**, each with the 21 days before it to learn from | The same frozen rule, nothing changed in between. Named before any of them is loaded. All three together if they can be had; if not, in this order, and the result says which. One look |
+| **Exam 2** | **February 15 to March 28 and July 5 to August 15, 2026**, every store and day with a kitchen order on file | Other seasons, the same frozen rule, nothing changed in between. Named before I have seen any of them. One look. See below |
 | **Exam 3, the one that counts** | Live, **January 4 to February 2, 2027**, read on February 5 | Every morning's numbers are saved before the day, with every rival beside them, and can't be rewritten without it showing. Nobody can peek at a day that hasn't happened |
 
 **A saving is claimed only if exams 1 and 2 both pass.** Exam 3 shows it on totals, live. Nothing here is ever called proven. A change to the rule after exam 1 makes a new version, and the count starts over.
+
+### Exam 2, written down before any of its days is looked at
+
+- **Days**: February 15 to March 28 and July 5 to August 15, 2026, 84 days, set by the coordinator while they were being loaded. They take the place of the three shorter stretches named here earlier the same evening (June, March, August). Nobody had seen a result on either.
+- **The first 21 days of each stretch are to learn from and aren't scored**, as in exam 1. Scored: **March 8 to 28 and July 26 to August 15**, 42 days. Named days apart.
+- **Stores**: every store and day with a kitchen order on file. A store that started later simply has fewer days. A store-day without register pieces is left out and counted.
+- **What was rung up comes from Oracle** this time, not Crunchtime: pieces by button, a store and a day. Checked on December 7 to 13 (one store, equal on every line) and December 26 to 30 (all stores, within 5 pieces a day). It counts a free donut as sold, and it has no dollars.
+- **Price** is therefore each store's own net price a piece in exam 1's days (October 25 to December 2). **Cost** is what the kitchen charged on the day. The result is also shown with the price 20% up and down. If its sign turns on that, it is "not shown".
+- **The rule, the limits, claims A and B and every condition are those of exam 1.** Donuts are shown for reading. Version 2 isn't run: it needs flavors, and Oracle's are named differently.
+- Both stretches are reported together, which is the result, and each on its own beside it.
 
 ## The questions, in order
 
@@ -220,3 +230,4 @@ Kept for the checker: one line for each store, day and rule with order, came, ru
 | Jan 1, 8:40 PM | One repair to the frozen function before the exam, found with the live save: stores that raise every one of some weekday got no line at all. Now their latest order is the sheet. The rule as written doesn't change. `donut_trim` was 57fe5e0c, is 4f37acf6. Item days loading; no result looked at |
 | Jan 1, 8:55 PM | The checker's second attack, all taken: bounds in claim A, claim B needs a range clearly above zero, exam 2's days named, the live test's verdict, dates and missing days written down, fees are weekly. The rule didn't change |
 | Jan 1, 9:03 PM | **The live test is switched on** (version `2027-01-a`, rule print c74d1128091ac3261ddce5a5bc21c8c1), after the checker's third attack found nothing. The exam program is commit a17ef93 |
+| Jan 1, 10:05 PM | Exam 2's days named anew by the coordinator, with Oracle's counts, before any was looked at (above). Exam 1 still waiting: items are in back to November 3 |
