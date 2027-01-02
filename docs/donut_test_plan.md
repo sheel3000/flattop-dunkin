@@ -1,0 +1,222 @@
+# Donut orders: the plan for the real test
+
+Written January 1, 2027, 7:30 PM Eastern, **before anyone looked at a single result on the exam days**. It only tests. Nothing places, changes or sends an order.
+
+## What was wrong with the first test
+
+All of these are ours. Each one made the suggestion look better, or may have.
+
+1. **A donut that ran out was counted at $1.60.** It was never paid for. What is lost is its price less its cost: $1.55 less 34 cents, about **$1.20**.
+2. **The order as it came was charged for flavors running out, on top of what it really sold.** What it sold is on the register. It was charged about 16 donuts a store and day that nobody saw missing.
+3. **The kinds on the sheet were taken from the day being scored.** The morning before doesn't know that delivery yet.
+4. **The spare was worked out a little differently** in the flavor test than in the live job.
+5. **The flavors wanted and the flavors suggested came from the same kind of data** (picks at the register). If picks lean one way, both lean the same way and the test can't see it.
+6. **Settings for the day's total were picked while looking at the scored days.**
+7. Nine days were scored. All stores share the same days, so that is a small sample however many stores there are.
+
+No savings figure from before this plan may be used.
+
+## Three exams, one rule
+
+| | Days | Why |
+|---|---|---|
+| **Exam 1** | November 15 to December 2, 2026 | Never seen. One look |
+| **Exam 2** | **June 14 to 27, March 15 to 28 and August 16 to 29, 2026**, each with the 21 days before it to learn from | The same frozen rule, nothing changed in between. Named before any of them is loaded. All three together if they can be had; if not, in this order, and the result says which. One look |
+| **Exam 3, the one that counts** | Live, **January 4 to February 2, 2027**, read on February 5 | Every morning's numbers are saved before the day, with every rival beside them, and can't be rewritten without it showing. Nobody can peek at a day that hasn't happened |
+
+**A saving is claimed only if exams 1 and 2 both pass.** Exam 3 shows it on totals, live. Nothing here is ever called proven. A change to the rule after exam 1 makes a new version, and the count starts over.
+
+## The questions, in order
+
+1. **Main: totals.** Donuts (with fancies), and Munchkins, a store and day. Would this order have made more money than the order as it came? What came, what it cost and what was rung up are all on file.
+2. **Second, on its own, always called an estimate: flavors.** At the same total, is our split of flavors better than the store's? It never goes into the headline.
+
+Nobody counts what is thrown out, anywhere. **Delivered minus rung up is never called waste**: it also holds donuts given away, eaten, moved, or sold and not rung up.
+
+## The days
+
+| Days | Used for |
+|---|---|
+| September 14 to 20, October 25 to November 14 | Warm-up. The rule learns from them. Never scored |
+| **November 15 to December 2** | **The exam.** Never seen |
+| November 25, 26, 27 and 28 (Thanksgiving) | Inside the exam, reported apart, not in the headline |
+| December 3 to 31 | **Already looked at.** Reported apart, never mixed in |
+
+That leaves **14 exam days**. It is a small sample. They come before the days the settings were picked on, not after: the rule never saw them, but it was built by people who know what December looked like.
+
+### What 14 days can show, said beforehand
+
+On December's 9 days the totals score of the old orders had a 95% range of about $5.84 a store and day either way (the checker's count). For 14 days that is roughly **$4.50 either way**. So a true gain of $3 or $4 a store and day on donuts will most likely come out "not shown". **Inside the noise means "not shown": not a small gain, not a near pass, and not proof that the rule fails.** Those are donut figures. For Munchkins the swing is smaller: on December's 9 days the main rule's range was about $2.60 either way, so 14 days should show a gain of about $3 (at the raised bar, 4 times in 5). To show a gain on donuts 4 times in 5 takes about 50 days for $3 and 115 for $2 at 95%.
+
+## What is left out, decided now
+
+- Store-days with no kitchen delivery, or no register items, on file.
+- For every comparison the same store-days are used for all orders compared. Where a rule has too little to go on, it changes nothing.
+- **Nothing else.** Days that may have sold out (95% or more rung up) stay in the headline. The result without them is shown beside it.
+- Each group's count of store-days left out, and why, is part of the result.
+
+## The rule being tested, frozen
+
+**One main rule, for Munchkins.** Everything else is scored beside it and can't pass, or rescue, anything.
+
+> Take the middle of what the store rang up on its last 8 same weekdays, and add 5%. Take packs off the order that comes, as long as it stays at or above that. Whole packs of 120. Never more than a fifth off. Never the last pack of a kind. First from the kind that comes in the most packs.
+
+- With under 10 days on file, or under 2 same weekdays: no change. That counts as no change, not as left out, and it is the same for every rule that trims.
+- "Whole packs, never past a fifth": a fifth of 720 is 144, so one pack comes off, not two.
+- It also trims on days the store raised itself.
+- The 5% was picked once, on December 3 to 17. No spare and 10% give the same orders.
+- In the database: `donut_trim_off` (print 373fd195) and `donut_trim` (print 4f37acf6). Every number stands in the functions. They read no setting and no kept answer, only the kitchen's orders, the register, `donut_special()`, `donut_group()` and Supplyit's template as read on January 1.
+
+**Donuts have no main rule and no general cut.** Nobody can tell which flavors run out. Two small things are scored for reading: a tenth off at stores that never rang up 70% of an order on any day (14 days or more on file), and a dozen more where at least 2 of the last 4 same weekdays rang up 95% or more.
+
+Scored beside it: the same rule without the limit of a fifth; a rule by the share of its order a store rings up (79 days in 100), same limits; every pack the limits allow, same limits; the same number of packs off at random; **version 2**, our old forecast (its functions: `donut_expect` 7f1dbd2b, `donut_order_rows` 3196b1ec, `donut_kinds` 1b137832, `donut_mix` c9529e54, `donut_split` 67fb01f9, `donut_short` fc8ca557, `donut_special` cfe3ad1a), as on the page and with the store's own money.
+
+The program is `tools/donut_exam.py`. If a print differs on the day, it doesn't run.
+
+**What a morning may use**: for an order for day D, the register, kitchen deliveries and flavors through D minus 2, and the visits forecast made on the morning of D minus 1. Its own past misses through D minus 2. Nothing from D or D minus 1.
+
+## The rivals
+
+As it came. Same weekday last week. Last 8 plus a fixed spare and plus 20%, without limits. The usual order. The same cut everywhere. The store's own share, without limits. And the three under the same limits named above, which claim B turns on.
+
+## How it is scored
+
+For a store and day: **dollars rung up less dollars paid to the kitchen**, against the order as it came.
+
+- Cost: what the kitchen charged that store that day, a piece. Delivery fees are left out (about 11.6% on top; in December a set $160, $210 or $360 a store and week, so a smaller order saves none of it).
+- Price: that store's net dollars a piece over the exam days, after free donut offers.
+- An order smaller than what sold loses the difference at the full net price.
+- An order bigger than what came earns nothing extra, even on a day that may have sold out: what more would have sold can't be seen. That counts against us.
+- Where more was rung up than came, only what came is counted as sold.
+- "Left" is delivered minus rung up, and is called that.
+
+Shown for each rule: order, left, short, share of days short, dollars paid, dollars rung up, and the difference a store and day.
+
+## Measured, worked out, or assumed
+
+| Input | |
+|---|---|
+| Delivered pieces, kitchen's price | **Measured** (Supplyit) |
+| Rung up, dollars, free offers | **Measured** (Crunchtime item lines) |
+| Pieces in a button ("25 Munchkins") | **Worked out** from the button's name |
+| Net price and cost a store | **Worked out** from the two above |
+| Visits expected | **Worked out** by the forecast page. Another helper picked its settings on 2026, so it may have seen these days' visits (never their donuts). The exam is also run with it off |
+| What people wanted on a day that sold out | **Not known.** Shown with and without those days |
+| Someone who finds no donut buys nothing else either | **Assumed**, so a range: 0, or the rest of an average check |
+| Someone who finds their flavor gone takes another | **Assumed**, so a range: none, half, all |
+| What people wanted by flavor | **Estimated** from picks, about one donut in three |
+| What a kind of donut that started in those weeks was planned at | From Supplyit's template as read on January 1 |
+| Orders known to the day before yesterday | **Better than real life** until Supplyit's daily read, due January 3, has run for a week. Each saved morning says how far its orders went |
+
+## The headline
+
+The main rule against the order as it came, totals, donuts and Munchkins each on their own: **dollars a store and day, with the low and high end of a 95% range, and the number of stores better and worse.** The low end is said first. No yearly figure unless it passes.
+
+**The headline says in so many words: "if everybody whose flavor is gone takes another."** A score of totals can't avoid that: it lets a smaller order lose only the donuts past the total. That is the kindest case. Right beside it, same size, the same figure if half do and if nobody does. Those two are estimates, because nobody knows what was wanted by flavor.
+
+Munchkins are the one question that can pass. Donuts are reported beside them, never added. The bar stays raised, as if two questions were asked: the range shown is 95%, but to pass, the low end of the wider **97.5% range** has to be above zero.
+
+**Named risks, right under it, never folded in:**
+
+- *The drink goes too.* Each missing donut that would have been sold on its own (half of them are) takes the rest of an average check with it: $8.37 less the donut, of which 70% is kept after food (the 70% is assumed).
+- *Some of what was "left" was really wanted* (given away by right, sold and not rung up, or eaten). Shown if 0, 10 and 25% of it was.
+
+## How sure
+
+Two ranges, and **the wider one is used**:
+
+1. Stores and days drawn again at random, both at once, 4,000 times (seed 20270101), the middle 95%.
+2. The plain one: the average of each day, and a t range with one degree of freedom less than there are days (13 for 14 days).
+
+Days count because one snow day hits every store. With 14 days a range is rough, and it says so. Also shown: the result without the 2 best and the 2 worst days, and how much of it comes from store-days that rang up more than came.
+
+## Two claims, written beforehand
+
+**A. "Ordering fewer Munchkins makes more money, where a store takes two packs or more of a kind and rings up well under what comes: whole packs, a fifth of the order at most, one pack of each kind kept."** Against the order as it came. The short form on a page is "One pack less where two don't sell". **Pass** needs all seven:
+1. The low end of the 97.5% range is above zero.
+2. Better at more of the stores it changes than worse.
+3. Above zero on average if the drink goes too.
+4. Above zero on average if only half take another kind.
+5. Above zero on average if a quarter of what wasn't rung up was really wanted.
+6. The leak tests hold.
+7. Above zero with any one week left out, and without the three biggest stores.
+
+**Fail** if it makes less than the order as it came, or is worse at as many stores as it is better, or a leak test fails. **Anything else: not shown.**
+
+**B. "This is the rule to use."** Only if A passes and the low end of the 95% range is above zero over each of these: the share rule, every pack the limits allow, and the same packs off at random (200 draws, seed 20270101). If not, we say: **order less, any simple way does as well**, and keep the simplest.
+
+**Donuts**: no claim. Whatever comes out is "shown on totals" at most, never "proven", and it says nothing about flavors.
+
+Changed on January 1 after seeing December: the first version of this page asked for beating the simple rule in order to pass at all. On December our own rule lost to it. So the simple rule became the main rule, and the claim was split in two. Two conditions were changed for it: beating the simple rule went from claim A to claim B, and "better at more than half the stores" became "better at more of the stores it changes than worse", because many stores take one pack of each kind and can't change at all.
+
+## Flavors, the second question
+
+- Every pick in the register is put in half A or half B at random (seed 20270101). The rule learns from A only. B is the judge only. No pick is on both sides, on any day.
+- Three splits at the same total: ours, the store's own, and the same number of packs of each. Measure: pieces a store and day that would be missing, each day's flavors drawn 200 times around the store's half B share over the exam days, added up to what really sold.
+- Shown if nobody, half, or everybody takes another flavor.
+- **What this can't fix**: halves of the same picks still share the same lean. Boxes are half of all donuts and carry few picks. If boxes are filled differently, both halves are wrong together. Only a count can tell.
+- **The money with flavors in** (the "half" and "nobody" rows beside the headline): what sold that day is split by the half B shares, never more of a kind than came, adding up to what really sold. The order as it came loses nothing, because that is what it sold. A new order loses each kind it has too few of, less the share who take another. Kinds the register doesn't name are split as they came.
+
+## Is it solid? Shown every time
+
+None of these can rescue a result. Each is the gain a store and day for the main rule:
+
+- by weekday, by store size (three groups by what they take), by state
+- leaving out each week in turn, and the three biggest stores one at a time and together
+- kitchen cost 20% up and down; price 20% up and down
+- days that may have sold out, in and out
+- one day ahead and two
+- Munchkins held to a fifth, to 30%, and not held at all
+
+A gain that lives in one week or in three stores is not a gain.
+
+## The live test (exam 3)
+
+Off until the checker has tried to break it and couldn't.
+
+- Every morning at 8:05 Central each rule's order for the next day, and at 8:10 for the day after, goes into `donut_live_test`. Rows can only be added. The database sets the clock and refuses a day that has begun.
+- Each run has a print over its rows, the rule, its settings and the print before it. `donut_live_check()` works the whole chain out again and names any row that doesn't fit, and every morning missed. A missed morning stays missing.
+- If the rule or its scoring isn't word for word the frozen one, nothing is saved and the log says so. If only something that feeds the rules changed, it is saved with a note.
+- **The verdict, written now.** Claims A and B with the same conditions as exam 1, one day ahead. Two days ahead is shown beside it and decides nothing. `donut_live_score` works out every order and its dollars; `tools/donut_exam.py live` and `score` work out the ranges, half and nobody taking another kind, the drink, the quarter really wanted, random packs (seed 20270101) and the slices, with the code that runs exam 1. If the two disagree on one order, that is said first.
+- **Dates**: January 4 to February 2, 30 days. Read on February 5, once. The first reading is the result. Martin Luther King Day, January 18, is reported apart.
+- A missed morning doesn't make the test longer. **Under 25 days scored is "not shown".** The store-days expected, scored and left out, and why, are printed with the result, and any day missing at most stores.
+- If something that feeds the rules changed on the way (how buttons are read, how prices are worked out), the result is shown for all days and again for the days before the change. If they disagree on above or below zero, it is "not shown".
+- The price and cost are the ones saved that morning. In exam 1 they are the exam days' own.
+- The print of the scores is copied out of the database on the day of the read.
+- **The limit of all this**: every helper here works as the owner of the database, and an owner can switch any lock off. So each day's print is also kept outside it, committed to the repo by the coordinator when it is at work and at least once a week. That wouldn't stop a rewrite. It would show it.
+
+## Leak tests
+
+Run first on December (already looked at), then again with the exam.
+
+1. **Hide the future.** Delete everything after the morning in question from a copy of the data and work the order out again. It must come out the same to the piece.
+2. **Shuffle.** Give each store-day the cut of another store and day, drawn at random. What the rule gains over the same cut everywhere must go to about zero or below. (The gain from simply ordering less stays: that is not knowledge.)
+3. **Tell it the answer.** Give it what really sold. It must look far too good. If it doesn't, the score is broken.
+4. **The order as it came against itself.** Zero, and a range of zero to zero.
+
+## One look
+
+The exam is run once, by one command, from a commit that is pushed before it. Its raw output is kept as it comes. If the code crashes before printing a result, it may be fixed and run again, and the log says so. If a mistake is found after the result is seen, both results are shown.
+
+Before it runs: all days October 25 to December 2 are in (the item helper says so), and an independent checker has read this plan.
+
+The morning job may work out orders for these days by itself, because the rule learns from its own past misses. Nobody reads them, and the page shows none of it. They land in `donut_tests` and `donut_expects`; only row counts are looked at. Nothing in the exam reads them: it works everything out again in a copy where, for each morning, everything later has been deleted, so the spare, the past misses and the choice of a plain rule for a store can't lean on a later day.
+
+Kept for the checker: one line for each store, day and rule with order, came, rung up, cost and price, so the whole thing can be added up again from the raw rows by someone else's code.
+
+## Log
+
+| When (Eastern) | What |
+|---|---|
+| Jan 1, before 7:30 PM | **Versions tried, all on December 2026 and September 14 to 20.** Totals: at least 11 ways to forecast (`docs/donut_suggestions.md`), look-alike stores, capping big days, the store's own changes, last year's orders, visits from the forecast page. Flavors: equal packs, today's split, 4 weeks of picks, picks leaning on all stores (strengths up to several hundred), several ways to fill packs. Guard for Munchkins: 20, 30, 40% and none. Costs of running short: 1, 2 and 3 times $1.60. Settings for flavors were picked on December 9 to 17; for totals on December 12 to 30 |
+| Jan 1, before 7:30 PM | First card said $8.93 a store and day; with flavors counted 14 cents. Second version: $7.62. **Both withdrawn** |
+| Jan 1, 7:25 PM | The page says "Being retested" and shows no savings |
+| Jan 1, 7:30 PM | This plan. The load had reached the newest exam days; I have not looked at any result on them. Looked at so far: how many store-days were loaded, and which days have a holiday's name |
+| Jan 1, 7:50 PM | **The independent checker's objections, all taken**: the headline says what it assumes about flavors, with half and none beside it; passing needs the half row and the run without the visits forecast above zero; what 14 days can show is written down; the wider of two ranges; two chances, never added; the store's own share as a rival; how many same weekdays; without the best and worst days; part of "left" really wanted; nothing later than D minus 2. The checker's own December figures for our old orders, donuts a store and day: +$3.60 if everybody takes another flavor, -$5.65 if half do, -$14.90 if nobody does |
+| Jan 1, 8:10 PM | The owner asks for a sturdy test. Added: three exams, the raised bar, the simple rule with a fixed spare as a rival to beat, the list of slices, two more conditions to pass. December is still the only thing looked at |
+| Jan 1, 7:50 to 8:35 PM | **Everything else tried on December, then the rule frozen.** Version 3, first draft (top of the last 4 same weekdays plus a tenth): +$4.11; without the tenth +$4.30; the 79th in a hundred of those weeks +$4.33. Version 3 by share of its order: +$4.46. All under limits and only for kinds that came in twos most weeks. Last 8 plus 0, 5, 20 and 40% on the same sheet: $4.46, $4.46, $4.37, $4.06. **The main rule as frozen, on the order that comes: +$6.24 ($3.84 to $8.95), half take another +$4.66, nobody +$3.08.** The share rule, every pack allowed and random packs: the same $6.24, because on December the limits decide. Donut trims: +$5.29 if everybody takes another flavor, about +$1.50 if half do, -$2.10 if nobody does; dropped. Version 2 on donuts: +$3.06, -$10.64, -$24.34 |
+| Jan 1, 8:35 PM | Changed in the scoring after seeing December: the shuffle runs over all stores and days; the rivals in claim B work under the same limits; too little history is no change for every rule |
+| Jan 1, 8:35 PM | Leak test on December: version 2 changed 34 of 414 donut orders when the future was left in, so its December figures had a small leak. The main rule: see the exam |
+| Jan 1, 8:40 PM | One repair to the frozen function before the exam, found with the live save: stores that raise every one of some weekday got no line at all. Now their latest order is the sheet. The rule as written doesn't change. `donut_trim` was 57fe5e0c, is 4f37acf6. Item days loading; no result looked at |
+| Jan 1, 8:55 PM | The checker's second attack, all taken: bounds in claim A, claim B needs a range clearly above zero, exam 2's days named, the live test's verdict, dates and missing days written down, fees are weekly. The rule didn't change |
+| Jan 1, 9:03 PM | **The live test is switched on** (version `2027-01-a`, rule print c74d1128091ac3261ddce5a5bc21c8c1), after the checker's third attack found nothing. The exam program is commit a17ef93 |

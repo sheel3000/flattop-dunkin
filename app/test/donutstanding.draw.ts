@@ -1,17 +1,16 @@
-// Draws Donuts > Orders > Suggested from the built app on a phone and a laptop, light and dark: every store, another day, another cost of running short, a store's sheet, and the functions missing.
-// Nothing reaches the real project: every request is answered here from a folder of saved answers, never kept in this repo (dunkin_history.json and donut_suggest_all.json:
-// { every: { "day|times": answer }, one: { "store|day|times": answer } }).
-// Run, from the repo: (cd app && npm run build) && NODE_PATH=$(npm root -g) npx tsx app/test/donutsuggest.draw.ts <answers folder> <pictures folder> [built app folder]
+// Draws Donuts > Orders > Suggested (the standing orders) from the built app on a phone and a laptop, light and dark: every store, a store with changes, one without, and the function missing.
+// Nothing reaches the real project: every request is answered here from a folder of saved answers, never kept in this repo (dunkin_history.json and donut_standing.json).
+// Run, from the repo: (cd app && npm run build) && NODE_PATH=$(npm root -g) npx tsx app/test/donutstanding.draw.ts <answers folder> <pictures folder> [built app folder]
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
-const ANS = path.resolve(process.argv[2] || "/tmp/donutsuggest-answers"), OUT = path.resolve(process.argv[3] || "/tmp/donutsuggest-shots"), DIST = path.resolve(process.argv[4] || path.resolve(import.meta.dirname, "../dist")), ONLY = (process.env.ONLY || "").split(",").filter(Boolean);
+const ANS = path.resolve(process.argv[2] || "/tmp/donutstanding-answers"), OUT = path.resolve(process.argv[3] || "/tmp/donutstanding-shots"), DIST = path.resolve(process.argv[4] || path.resolve(import.meta.dirname, "../dist")), ONLY = (process.env.ONLY || "").split(",").filter(Boolean);
 const REF = "aivtwfnbawtiprbtsgma", API = "https://" + REF + ".supabase.co", ORIGIN = "https://flattop-dunkin.netlify.app", TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url"), WHO = "00000000-0000-4000-8000-0000000000aa", token = b64({ alg: "HS256", typ: "JWT" }) + "." + b64({ sub: WHO, role: "authenticated", exp: 4102444800 }) + ".made-up", sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const read = (n: string) => { const f = path.join(ANS, n + ".json"); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; }, problems: string[] = []; let shots = 0;
 const LOOKS = [[390, true, false], [390, true, true], [1280, false, false], [1280, false, true], [360, true, false]] as [number, boolean, boolean][];
-const ALL = read("donut_suggest_all"), DAY = process.env.DAY || "2027-01-02", CODES = (process.env.CODES || "352434,306321").split(",");
+const ALL = read("donut_standing"), CODES = (process.env.CODES || "352434,306321").split(",");
 fs.mkdirSync(OUT, { recursive: true }); const browser = await chromium.launch();
 for (const [w, phone, dark] of LOOKS) {
   let gone = false;
@@ -24,7 +23,7 @@ for (const [w, phone, dark] of LOOKS) {
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: H, body: "" });
     if (u.pathname === "/auth/v1/user") return route.fulfill({ status: 200, contentType: "application/json", headers: H, body: JSON.stringify(session.user) });
     const fn = u.pathname.replace("/rest/v1/rpc/", ""), b = JSON.parse(req.postData() || "{}"); let a: any = null;
-    if (fn === "dunkin_donut_suggest") a = gone ? null : ALL.every[(b.p_day || DAY) + "|" + (b.p_times || 1)]; else if (fn === "dunkin_donut_suggest_store") a = gone ? null : ALL.one[b.p_store + "|" + (b.p_day || DAY) + "|" + (b.p_times || 1)];
+    if (fn === "dunkin_donut_standing") a = gone ? null : ALL;
     else a = read(fn) || read(fn + "_" + (b.p_store || b.p_what || ""));
     return route.fulfill({ status: a ? 200 : 404, contentType: "application/json", headers: H, body: JSON.stringify(a || { message: "no saved answer" }) });
   });
@@ -36,10 +35,11 @@ for (const [w, phone, dark] of LOOKS) {
     await page.setViewportSize({ width: w, height: phone ? 844 : 800 });
   };
   const at = async (hash: string) => { await page.goto("about:blank"); await page.goto(ORIGIN + "/" + hash); await page.locator("#main h1").first().waitFor({ timeout: 15000 }); await sleep(600); }, text = () => page.locator("#main").innerText(), say = (t: string) => problems.push(name + ": " + t);
-  await at("#/donuts/suggest?day=" + DAY); await page.getByText("Every store", { exact: true }).waitFor(); let t = await text(); await shot("0-every"); for (const w of ["Nothing is sent", "How good is it", "What we don't know yet", "Kept score", "one kind fewer"]) if (!t.includes(w)) say("missing: " + w); if (/a year/.test(t)) say("a yearly number is shown");
-  await page.getByRole("radio", { name: "$4.80" }).click(); await sleep(600); if (!/cost=3/.test(await page.evaluate(() => location.hash))) say("the cost isn't in the address"); await page.getByText(/Where the standing order did better/).click().catch(() => say("no list of where it loses")); await shot("1-cost");
-  await page.getByRole("radio", { name: "$1.60" }).click(); await sleep(400); await page.getByRole("button", { name: /^Tue/ }).click(); await sleep(500); await page.locator("#main tbody tr").first().click(); await sleep(500); if (!/store=\d+/.test(await page.evaluate(() => location.hash))) say("a store didn't open");
-  for (const c of CODES) { await at("#/donuts/suggest?store=" + c + "&day=2027-01-05"); await page.getByText("Flavor", { exact: true }).first().waitFor(); await shot("2-store-" + c); t = await text(); if (!/Likely to sell/.test(t) || !/Nothing is sent/.test(t)) say(c + ": words missing"); }
+  await at("#/donuts/suggest"); await page.getByText("Nearly any second pack", { exact: false }).first().waitFor(); let t = await text(); await shot("0-every"); for (const w of ["Nothing is sent", "Early: being tested", "any second pack", "Leave them as they are", "What could go wrong", "February 5", "By hand"]) if (!t.includes(w)) say("missing: " + w);
+  if (/\bwaste\b|you (would )?save|savings of|a year/i.test(t)) say("a word it may not use: " + /.{0,20}(\bwaste\b|you (would )?save|savings of|a year).{0,20}/i.exec(t)?.[0]);
+  for (const f of ["Worth asking", "A dozen more", "A tenth less"]) await page.getByText(f, { exact: false }).first().click().catch(() => say("no " + f)); await shot("1-open");
+  await page.locator("#main tbody tr").first().click(); await sleep(400); if (!/store=\d+/.test(await page.evaluate(() => location.hash))) say("a store didn't open");
+  for (const c of CODES) { await at("#/donuts/suggest?store=" + c); await page.getByText("What to change on the standing order", { exact: false }).first().waitFor(); await page.getByText("Last four of each weekday").first().click(); await sleep(200); await shot("2-store-" + c); t = await text(); if (!/Nothing is sent/.test(t) || !/Rang up/.test(t)) say(c + ": words missing"); }
   gone = true; await at("#/donuts/suggest"); if (!/couldn't be read/.test(await text())) say("nothing said when the answer is missing");
   await ctx.close();
 }

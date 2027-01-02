@@ -1,0 +1,17 @@
+// The arithmetic and the words of Donuts > Orders > Suggested. Run: npx tsx test/donutstanding.test.ts. Made-up numbers only.
+import assert from "node:assert/strict";
+import { asking, byStore, changes, dayWords, listText, off, packsOff, proof, risk, type Row, type Standing } from "../src/dunkin/donutstanding";
+let n = 0; const is = (a: unknown, b: unknown, m: string) => { assert.deepEqual(a, b, m); n++; };
+is([dayWords([1, 2, 3, 4]), dayWords([1, 3]), dayWords([6, 7]), dayWords([7, 5, 1, 2, 3]), dayWords([1, 2, 3, 4, 5, 6, 7]), dayWords([4])], ["Monday to Thursday", "Monday and Wednesday", "Saturday and Sunday", "Monday to Wednesday, Friday and Sunday", "Every day", "Thursday"], "weekdays in words");
+const K = (now: number, less: number, full = less) => ["Glazed Munchkin", 120, now, less, full, 0.1] as Row[11] extends (infer T)[] | null ? T : never, wk = (c: number, r: number): Row[10] => [["2026-12-28", c, r, false], ["2026-12-21", c, r - 20, false]];
+const R: Row[] = [["1", 1, "Munchkins", 4, 400, 720, 120, 240, 0, "room", wk(720, 400), [K(240, 120, 120), ["Chocolate Munchkin", 120, 240, 0, 120, 0.1]]], ["1", 2, "Munchkins", 4, 400, 720, 120, 240, 0, "room", wk(720, 620), [K(240, 120, 120)]], ["1", 3, "Munchkins", 4, 400, 720, 120, 120, 0, "room", wk(720, 300), [K(360, 120)]], ["1", 4, "Munchkins", 4, 400, 480, 0, 0, 0, "one pack a kind", wk(480, 300), [K(120, 0)]]];
+const c = changes(R); is(c.change.map((x) => [x.days, x.lines, x.usd]), [[[1, 2], ["Glazed 2 packs to 1"], 24], [[3], ["Glazed 3 packs to 2"], 12]], "the same change is put together, dearest first"); is(c.same, [4], "a day without a change");
+is([off(R), off(R, true), packsOff(R)], [36, 48, 3], "dollars and packs, with the limit and without"); is(proof(c.change[0].rows), "Rang up 380 to 620 of 720, last 4 times", "the numbers behind it");
+is(risk(R.slice(0, 2)), "On 1 of the last 4 of these days it rang up more than would have come.", "620 is over 600"); is(risk(R.slice(2, 3)), "On none of the last 2 of these days did it ring up more than would have come. One kind can still run out.", "never over"); is(risk(R.slice(3)), "", "no change, no risk");
+const D: Row = ["1", 5, "Donuts", 4, 300, 400, 18, 0, 0, "room", wk(400, 250), [["Glazed", 12, 48, 12, 0, 0.33], ["Coffee Roll", 6, 12, 6, 0, 0.7]]], M: Row = ["2", 5, "Donuts", 4, 390, 400, 0, 0, 12, "sells out", wk(400, 395), null];
+is(changes([D]).change[0].lines, ["Coffee Roll 2 half dozens to 1", "Glazed 4 dozen to 3"], "dozens and half dozens"); is(changes([M]).change[0].lines, ["A dozen more of what runs out first"], "a dozen more names no kind");
+const S = { allowed: true, today: "2027-01-01", rows: [...R, D, M], names: {}, stores: [["1", "Munchkins", 20, 14000, 7000, 0.8, 0], ["1", "Donuts", 20, 8000, 5000, 0.69, 2], ["2", "Donuts", 20, 8000, 7600, 1.1, 0], ["3", "Donuts", 5, 2000, 500, 0.5, 0]] } as Standing;
+is(byStore(S, () => true).map((x) => [x.code, x.packs, x.usd, x.share]), [["1", 3, 36, 50], ["2", 0, 0, null]], "stores by dollars"); is(asking(S, () => true).map((x) => [x.code, x.share]), [["1", 62.5], ["2", 95]], "worth asking: two weeks on file or more");
+const T = listText("Main St", R, []); assert(/Monday and Tuesday: Glazed 2 packs to 1\./.test(T) && /Thursday: no change\./.test(T) && /Nothing was sent/.test(T) && /Leave them as they are/.test(T)); n++;
+assert(![T, proof(R), risk(R)].some((x) => /[—]|waste|sav(e|ing)s?\b/i.test(x))); n++;
+console.log(n + " checks"); console.log("no problems");

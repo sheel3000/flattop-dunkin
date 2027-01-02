@@ -2,13 +2,15 @@
 
 Written Jan 1, 2027. **It only shows. Nothing places, changes or sends an order, and nobody is written to.**
 
+**Changed the same evening.** Donuts are now ordered kind by kind and the score counts a flavor running out: `docs/donut_types.md`. **The savings in the tables below look at the day's total only. They were too good: with flavors counted, the version they describe saved about nothing. Don't quote them.** The corrected score was wrong too (`docs/donut_test_plan.md` says how). The page shows no savings until the new test is in.
+
 ## How a number is made
 
-1. **Visits**: the middle of the last 8 same weekdays' checks, moved halfway by the last two weeks, then by how last year's checks ran in the same week. Snow of 1 in. or more when forecast.
+1. **Visits**: the forecast page's, as it stood the morning of the order (`forecast_days`). Where it has none: the middle of the last 8 same weekdays' checks, moved halfway by the last two weeks, then by how last year's checks ran in the same week. Snow of 1 in. or more when forecast.
 2. **Donuts per check** at that store, newer days counting more, with a weekday pattern: half all stores', half how the store spreads its own orders over the week.
 3. **Named days**: the geometric middle of how its checks moved last year and how much more it ordered then. The day after a holiday uses checks only. Never under what it takes now, unless the day runs 20% or more under usual.
 4. **Spare**: the forecast's own past misses say how far a day can run over. The order covers running short up to the point where one more left costs as much as one more short.
-5. **Packs**: one of each kind, then full packs on top. Flavors share them by what is picked at the register (`donut_split`), or by what sold in the counts once a store has 14 sure days. A kind whose last day has passed in Supplyit's template goes out, and one that has started comes in.
+5. **Packs**: donuts pack by pack to the kind where the next one is worth most (`donut_kinds`). Munchkins: one of each kind, then full packs on top, and flavors share them by what is picked at the register (`donut_split`), or by what sold in the counts once a store has 14 sure days. A kind whose last day has passed in Supplyit's template goes out, and one that has started comes in.
 6. **Guards**: never less where a store may have sold out (that weekday in 5 weeks, or 15% of its days). Never more than a fifth under what it takes now, until it has 10 closing counts in 28 days.
 7. **A plain rule takes a store over** after 10 test days, if it was a fifth cheaper there.
 
@@ -22,7 +24,7 @@ select public.keep_donut_suggestions();   -- the same for new days, then suggest
 After a load of older register items, `keep_donut_suggestions()` finds the missing store-days by itself and tests all of them. Settings are rows in `donut_suggest_set`.
 **When October 25 to December 2 is in**: pick settings on days before December only, set `score_from` to 20261201 and `score_clean` to 1, and run both. Until then the card says "First look". If the settings are not picked again on the earlier days, leave `score_clean` at 0.
 
-## First result: 15 days, December 12 to 30, 2026, 46 stores, one day ahead
+## First result, totals only, out of date: 15 days, December 12 to 30, 2026, 46 stores, one day ahead
 
 Holidays and 65 store-days that may have sold out are left out. Cost = left at the kitchen's price + short at the price in the heading, a store and day. "Left" is delivered minus rung up, the most it could be.
 
@@ -66,7 +68,7 @@ Holidays and 65 store-days that may have sold out are left out. Cost = left at t
 - **Visits times donuts per check is no better than going straight from donuts** on days like these. It is kept because checks go back two years, so it carries season, holidays and snow.
 - Picked on one half of the stores and scored on the other, or picked on December 12 to 19 and scored on December 20 to 30, the settings in use come within a point of the best pick.
 - Last year's season was checked on visits over all of 2026: the miss goes from 5.5% to 5.3% (half strength is best there).
-- Not tried: pooling stores that behave alike beyond the shared weekday pattern, and limited-time flavors as a cause. Both need more days.
+- Tried later: pooling stores that behave alike. No gain. Limited-time flavors as a cause: not tried.
 
 ## What the hours say about selling out
 
