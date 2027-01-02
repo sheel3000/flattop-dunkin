@@ -233,6 +233,36 @@ The helper reports that in December "last 8 plus spare" made $2.47 a store and d
 - **"Ordering fewer Munchkins makes more money"** can pass without beating those rules.
 - **"Version 3 is the rule to use"** can't. If it doesn't beat them, use the simpler one.
 
+## Which Munchkin rule should be the main one?
+
+Rebuilt from raw rows with the checker's own code. The same limits for every rule: whole packs of 120, never more than a fifth under the order that came, never the last pack of a kind, never above what came. One day ahead, December 10 to 30 without the named days, only store-days where both rules give an order: 577 store-days, 13 days. Totals, a store and day, on days already looked at.
+
+| Rule | Gain | Against version 3 |
+|---|---|---|
+| Version 3 | +$5.35 +- 1.57 | |
+| Middle of the last 8 plus 5% | +$5.90 +- 1.74 | +$0.55 +- 0.52, better at 17 stores, worse at 2 |
+| The same with no spare, or 10% | +$5.90 | the same |
+| The same with 20% | +$5.84 | +$0.49 +- 0.53 |
+| **Every pack the limits allow, no history at all** | **+$5.90** | the same as the last 8 plus 5% |
+| One pack off where the limits allow it | +$4.60 | -$0.75 +- 0.63 |
+
+**The helper's first figure ($2.47): the direction holds, the size doesn't.** With equal limits the simple rule is ahead by 55 cents. Two unequal comparisons come near $2.47; which one the helper used was not confirmed:
+
+- Counting the fifth in pieces instead of whole packs for the simple rule: +$2.25. Nobody can order that.
+- Counting days where version 3 has under 10 days of history, and so says nothing, as no change: +$2.98.
+
+**The helper's second figure holds: version 3 picks no better than chance.** It takes 300 of the 327 packs the limits allow. The same number taken at random gives $5.41 dealt over all days, or $5.29 dealt within each day, against $5.35.
+
+**Why: the limits make the decision, not the rule.** On 322 of 577 store-days no pack can come off at all. On the rest, the last 8 plus 5% takes every pack allowed, and so does the checker's own trim rule. Only 7 of those 255 store-days rang up over 80% of what came. Version 3 earns less because it leaves a pack on 38 store-days: the kind had two packs on too few past weeks, or its sheet day was smaller.
+
+So:
+
+- **Main rule: the middle of the last 8 plus 5%, with the limits.** Equal limits don't turn the comparison round. It earns the same as "every pack the limits allow" and holds back where a store really sells its Munchkins.
+- "Every pack the limits allow" goes in as a rival. **If the main rule can't beat it, say that the gain comes from the limits.** On December's normal days the two were the same to the cent, so the exam is unlikely to tell them apart.
+- No rule has shown that it knows which day or store to trim. That includes the checker's.
+- History could only start to matter if the limit of a fifth were loosened, which needs counts first.
+- Freeze the words of the limit: whole packs, and never past a fifth. Rounded the other way the same rule shows $9.13, a different rule.
+
 ## Still open
 
 The exam. When it has run, the checker runs it again with its own code from raw rows and adds the result here.
