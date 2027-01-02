@@ -13,8 +13,8 @@ const app = fs.readFileSync(path.join(SRC, "App.tsx"), "utf8"), PAGES = Array.fr
 const land = (a: string) => { const [p, ...r] = a.split("/"), [page, sub] = moved(p, r.join("/")), x = placeOf(page, sub, page === "money" ? !!sub : /^\d{6}$/.test(sub)); return { page, sub, x, t: [x.g.l, x.tab?.l, x.tab && x.tab.parts.length > 1 ? x.part!.l : ""].filter(Boolean).join(" > ") }; };
 for (const [a, want] of Object.entries(WAS)) { const g = land(a); ok(g.t === want, "#/" + a + " lands on " + g.t + ", not " + want); ok(PAGES.includes(g.page), "#/" + a + " asks for a page App.tsx doesn't have: " + g.page); }
 
-// the shape: about nine in the sidebar and Settings, five tabs at the most, three parts at the most, and no screen in two places
-ok(GROUPS.length <= 10, GROUPS.length + " groups"); const seen = new Set<string>();
+// the shape: about ten in the sidebar and Settings, five tabs at the most, three parts at the most, and no screen in two places
+ok(GROUPS.length <= 11, GROUPS.length + " groups"); const seen = new Set<string>();
 for (const g of GROUPS) { ok(g.tabs.length <= 5, g.l + " has " + g.tabs.length + " tabs"); for (const t of g.tabs) { ok(t.parts.length <= 3, t.l + " has " + t.parts.length + " parts"); for (const p of t.parts) for (const s of [p.at[1], ...(p.also || [])]) { const k = p.at[0] + "/" + s; ok(!seen.has(k), k + " is listed twice"); seen.add(k); } } }
 
 // every tab a page has of its own is in a group, so none is lost when a page gains one

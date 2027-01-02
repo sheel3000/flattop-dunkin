@@ -16,4 +16,7 @@ export const WAS: Record<string, string> = {
   "money/check": "Find money > What drives sales > Prices and visits",
   "money/speed": "Find money > What drives sales > Drive-thru speed",
   "money/overnight": "Find money > What drives sales > Overnight",
+  "itemprofit": "Profit > By menu item > Every item",
+  "itemprofit/stores": "Profit > By menu item > Who sells more",
+  "itemprofit/prices": "Profit > By menu item > Offers and prices",
 };

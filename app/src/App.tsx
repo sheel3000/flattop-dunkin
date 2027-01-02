@@ -24,6 +24,7 @@ import { Orders } from "@/dunkin/pages/Orders";
 import { OrderGuide } from "@/dunkin/pages/OrderGuide";
 import { Data } from "@/dunkin/pages/Data";
 import { Use } from "@/dunkin/pages/Use";
+import { ItemProfit } from "@/dunkin/pages/ItemProfit";
 import { Prices } from "@/dunkin/pages/Prices";
 import { Delivery } from "@/dunkin/pages/Delivery";
 import { qualitySlot } from "@/dunkin/pages/Quality";
@@ -38,6 +39,7 @@ P.prices = Prices;
 P.use = Use;
 /** Buying > Orders: what came (Orders) and what to order (OrderGuide), under one address */
 P.orders = () => (S.sub === "guide" ? <OrderGuide /> : <Orders />);
+P.itemprofit = ItemProfit;
 P.delivery = Delivery;
 /** Food cost kept the address it had as a tab of Home (#/home/food) when it moved to Buying */
 P.home = () => (S.sub === "food" ? <Food /> : <Home />);
