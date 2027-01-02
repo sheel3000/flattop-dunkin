@@ -635,7 +635,7 @@ Checks: `app/test/hover.draw.ts` walks every chart at 360, 390 and 1280 (see its
 - Checks: `node app/test/donutcount.test.ts` (74) and `app/test/donutcount.draw.ts` (the whole walk: thumb only, a dropped connection, a lost answer, a photo waiting, the pilot started and judged).
 ## Jan 1, 2027: suggested donut orders (branch `suggest`, database applied, not merged)
 
-- **Donuts > Orders** now opens on **Suggested** (`#/donuts/suggest`, `?day=`, `?store=`, `?cost=1..3`); the page that was there is the pill "What came" (`#/donuts/orders`, same address). Files: `pages/DonutSuggest.tsx`, `donutsuggest.ts`.
+- **Donuts > Orders** now opens on **Suggested** (`#/donuts/suggest`, `?store=`); the page that was there is the pill "What came" (`#/donuts/orders`, same address). Files: `pages/DonutStanding.tsx`, `donutstanding.ts`.
 - **It only shows.** No button orders, sends or saves.
 - **Database**: `20270102120000` to `20270102122500`. Morning job `kept-suggest`, 7:52 Central. The test is one command: `select public.donut_test();`.
 - **Since the evening of Jan 1, 2027** (branch `suggest2`): Suggested shows **what to change on each store's standing order**, Munchkins first (`pages/DonutStanding.tsx`, `donutstanding.ts`, `dunkin_donut_standing()`, worked out at 7:57 by `kept-standing`). Donuts have no general cut: nobody can tell which flavors run out. No savings are shown until the tests are in. The rule is `donut_trim()` and `donut_trim_off()`.
@@ -659,3 +659,42 @@ Every page under these three answers for the days in the top bar, next to the st
 - **Book stock** leaves out lines with no storage place on every date, and dates with fewer than 20 stores.
 - **Shared code**: `app/src/dunkin/between.tsx`.
 - **Checks**: `app/test/ops.draw.ts` draws any address from saved answers named `<function>__<from>_<to>.json`. `home.draw.ts` now wants one file for each part of a question (`dunkin_insights_list.json`, `dunkin_streaks_card.json`).
+
+## Jan 1, 2027: what donuts cost, sell for and keep (branch `donutmoney`, database applied, not merged)
+
+- **Donuts > Prices and fees > What they earn** (`#/donuts/earn`, `pages/DonutMoney.tsx`, arithmetic in `donutmoney.ts`): follows the day, week, month or range and the stores in view. One line on the Donuts overview and a card on a store's page read the same function.
+- **Database** (`20270102170000_donut_money_days.sql`, `20270102171000_donut_money.sql`, applied): `donut_money_days` (one row a store and day: what came, what it cost, every button's dollars), `donut_kinds`, `donut_menu_prices`. `dunkin_donut_money(from, to, store)` for members, under 0.2 seconds. `donut_money(store, days)` service side, for the suggested order: cost and price a piece, kept, one missed against one left. Timer `donut-money`, 22 past every hour. After loading older register items: `select public.donut_money_refresh(date 'from', date 'to');`.
+- **Every store, not only Supplyit's**: the 57 stores that aren't on the Supplyit sign-in are costed from Crunchtime's copy of the kitchen's bills (vendor SUP). That is also why the kitchen is $768K in Crunchtime for December 2026 and $311K in Supplyit: $467K of it is those 57 stores.
+- **Two price lists**: Illinois, and Indiana with Michigan. A glazed donut is 31.6 and 35.4 cents, a glazed Munchkin 6.3 and 11. Why isn't on file (question `kitchen-lists`).
+- **The kitchen's fees are by week, the same whatever is ordered** ($160 a store, $210 at five, $360 at one), on every weekly invoice since 2025 but for a few one-time lines. Ordering less saves none of them, so they are never in the cost of a piece.
+- **Delivery prices**: an app's price is a quarter over the menu's. In 3,073 store hours with no donut check from register centers 19, 20 or 21, all but one rang up at the menu price; above it only when one of those was there. That is how pieces sold on the apps are told apart (`apd`, `apm`).
+- **Taken off the price**: offers that name a donut or Munchkins. **Not taken off**, because it isn't on file by store: a senior's 10%, app money off an order, the free bakery reward. Oracle has it by item for the whole company on December 31: 1.8% of donut dollars in all, 1.0% from offers that name one.
+- **Left** is what came minus what was rung up. It isn't a count. Days when more was rung up than came (big orders, yesterday's donuts) make what is kept read high, and the store's row says so.
+- **Checks**: `node app/test/donutmoney.test.ts`; `app/test/ops.draw.ts` with `donuts/earn?when=2026-12`.
+
+## Jan 1, 2027: the days ahead, sales and visits (branch `forecast`, database files applied)
+
+- **On the pages**: a card on Home ("Next 7 days"), **Home > Next 7 days** (`#/home/ahead`: 7 or 14 days, every store, expected against came in, how good it is), one card on a store's page with the weather in it, Stores > Table > Next 7 days, and a line in Worth a look when the group is outside its range or a store is off by more than twice its own. Words: `forecast.ts`. Screens: `forecastparts.tsx`. The forecast only shows next to the latest day.
+- **How a day is worked out** is in the head of `20270102140000_forecast.sql`, in words, and nowhere else. Three parts of four from the store's recent weeks (level, weekday, season, holiday, snow), one part from the same weekday last year.
+- **Tested** on Sep 1 to Dec 31, 2026, 1 / 7 / 14 days ahead, each number made from only the days before it. Average miss, the average of the last four same weekdays in brackets. Sales, a store's day: 6.9 / 7.0 / 7.2% (8.3 / 8.3 / 8.6). Checks: 5.7 / 5.9 / 6.1% (7.6 / 7.6 / 7.8). All stores' day, sales: 2.6 / 2.7 / 2.8% (4.2 / 4.2 / 4.6). The 80% range held 78 to 80% of store days.
+- **What to know about the test**: the settings were chosen on Feb to Aug 2026. A first, untuned version had been scored on the same four months before that, and one rule (Dec 24, 25, 31 and Jan 1 follow the date, not the weekday) was set after seeing late December. It used the weather that came, so real snow days will gain less.
+- **Where it fails**: snow (73 store days in the test; checks missed by 11.2% against 8.7% for the plain average), a holiday whose last one was under snow (the Saturday after Thanksgiving 2026), a one-day offer nobody entered in `brand_days`, and new or small stores.
+- **For other functions**: `forecast_days(from, to, store, made)` gives checks, sales and ranges, one row a store and day; `forecast_hours(store, day)` splits a day over its hours; `forecast_day(store, day)` is the same for a page. To test something on past days, pass `made`, the morning it had to be decided.
+- **Kept**: `forecast_kept`, one row a store and morning, never changed. `how` is 'live' (Jan 1, 2027 on) or 'test' (Jan 11 to Dec 31, 2026, worked out on Jan 1, 2027). About 20 MB a year. Each month's first morning also works out what snow, cold and holidays did (`forecast_fit`, `forecast_moves`, `forecast_season`), 2 to 5 seconds.
+- **The timer** `forecast-morning` runs at 7:48 AM Central, before the suggested donut orders at 7:52. By hand: `select public.forecast_morning(true);`.
+- **The schedule plans on it** since branch `demand`: see "The schedule plans on the forecast" below.
+- Checks: `node app/test/forecast.test.ts`, and `app/test/forecast.draw.ts` (pictures; its answers stay outside the repo).
+
+## Jan 1, 2027: The schedule plans on the forecast (branch `demand`, database file applied)
+
+- **What changed** (`20270102144000_schedule_forecast.sql`): each day of `dunkin_schedule_demand` gains `forecast` (up to 14 days ahead, from real mornings only) and `came` (what was rung up, once the day is over). Everything it answered before is still there and unchanged. In the app, `tidyDemand` plans on `forecast` where there is one and keeps the old average as `before`. Further out than 14 days the old average is still what the page uses, so a week can hold both: each day says which.
+- **One count**: the schedule counts checks by hour of sale, about 2% more than the day's own check count that the forecast is made on. `schedule_forecast()` raises the forecast by the store's own ratio over 8 weeks.
+- **The old line**, thin and gray and named "Before", shows until Jan 15, 2027 (`BEFORE_UNTIL` in `schedule/model.ts`) and then goes by itself.
+- **The floor**: people needed is transactions over transactions for one person, never under one in an hour with a visit. An hour that had a visit on the old line keeps its one person even when the forecast is under one visit, also after Jan 15. There is no setting for a bigger least crew.
+- **The test** (`TEST` in `schedule/model.ts`): every store and day of the weeks from Nov 1 to Dec 31, 2026, seen from the Sunday each week starts, both lines on the same count. A day's transactions missed by 6.5%, before 8.3%. Holidays and Christmas weeks 8.7% and 13.7%, ordinary days 5.8% and 6.5%. By the hour 18.6% and 20.0%.
+- **Saved schedules** are never read or written by any of this. `forecast_hours()` is now `forecast_hours_between()` for one day; its numbers are the same.
+- Checks: `node app/test/schedule2.test.ts`, and `app/test/schedule.draw.ts` (flow "forecast").
+
+## Locked until February 5, 2027
+
+The live donut test watches these database functions: `donut_trim`, `donut_trim_off`, `donut_special`, `donut_group`, `holiday_on` and every `donut_live_` function. Do not edit or replace them before February 5: an edit stops the test and it cannot be restarted on the same days.

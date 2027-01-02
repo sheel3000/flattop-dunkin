@@ -12,6 +12,7 @@ at the Chicago clock itself, or does no harm the second time.
 |---|---|---|---|
 | 4:30 | `weather-night`, every minute to 4:59 | Weather: the last 12 days of NOAA's record, yesterday's Weather Service report, the week's forecast. About 32 small requests, four a minute at most, done in about ten minutes. It sends only weather station numbers and places | Nothing |
 | 5:05 | `reviews-read` | Google reviews for a third of the stores, so each store every third day. About 16 cents a month | The function secret `MONID_API_KEY` |
+| 5:08 | `supplyit-daily`, every minute to 5:59 | Supplyit: donut orders not invoiced yet, today's and the three days ahead, new invoices, and a few stores' standing orders. About 25 minutes. See "Supplyit" below | The saved Supplyit sign-in at Kernel |
 | 6:00 | `ct-night-six` (again 6:10, 6:20 if the first could not start) | Crunchtime: yesterday's sales, labor, items sold with sales by hour, the month's bills, then the store list. About 10 minutes | The gate word in the vault |
 | 6:00 | `orc-night-plan`, then `orc-night-tick` every minute from 6:01 to 7:59 | Oracle: yesterday's net, checks, discounts, kitchen times, counter, what sold, offers, voids | The saved Oracle sign-in at Kernel |
 | 7:00 | `ct-night-seven` (again 7:10, 7:20) | Crunchtime: whatever yesterday still lacks, stores whose items don't add up to sales, and sales and labor of the two days before once more. About 6 minutes | The same |
@@ -19,6 +20,7 @@ at the Chicago clock itself, or does no harm the second time.
 | 7:40 | `kept-answers` | Works out Find money and Delivered and rung up | Nothing |
 | 7:45 | `kept-donuts` | Works out the Donuts pages and the donut order finding | Nothing |
 | 7:47 | `kept-streaks` | Works out Streaks (Home, Stores > Streaks, each store's page) | Nothing |
+| 7:48 (again 8:48 and 9:48 when yesterday's sales came late) | `forecast-morning` | Keeps this morning's forecast of sales and checks for the days ahead, and scores the mornings so far. About 8 seconds. The suggested donut orders read it at 7:52 | Yesterday's sales |
 | 7:50 | `kept-moneyback` | Works out Donuts > Money back | Nothing |
 | 7:52 | `kept-suggest` | The old forecast's suggestions for the next six days, kept as a rival in the live donut test. It no longer scores anything by itself. It orders and sends nothing | The register days from 7:45 |
 | 7:57 | `kept-standing` | Donuts > Orders > Suggested: what to change on each store's standing order. About 30 seconds. It orders and sends nothing | The register days from 7:45 |
@@ -30,7 +32,21 @@ at the Chicago clock itself, or does no harm the second time.
   hand, and takes itself away when the line is empty. If it is missing in the afternoon, that is right.
 - `ct-history-tick` (every 10 seconds) is the same kind of thing for a long load of history. It exists only while one is on, sends nothing from 3:55 to
   7:45 AM, waits an hour after a refusal and ends for the day at the third. `select public.ct_history_status();` says where it stands.
-- Supplyit, National DCP and the emails have no timer. Those are read or sent only when someone does it.
+- National DCP and the emails have no timer. Those are read or sent only when someone does it.
+
+## Supplyit, every morning from Sunday, January 3, 2027
+
+- **5:08 to 5:48 AM Central**, one request at a time, five stores each: 10 requests for the orders of 47 stores, and up to 2 for the standing orders of the 10 stores read longest ago, so every store about once a week. 10 to 12 requests on a usual day, about 25 minutes. After the weekly invoice up to 10 more, over two mornings if the time runs out.
+- **Days asked for**: from the first day not invoiced yet (never less than three days back) to four days ahead. Supplyit holds orders three days ahead: the next day is closed, the two after it can still change.
+- **Days ahead** go to `sup_orders_ahead`, never to `sup_order_lines`, so no page takes them for a delivery. Read them with `select * from public.sup_ahead();`. The day itself is read again that morning.
+- **After it** nothing extra runs: `period-days` at 6:15, then the donut jobs at 7:40 to 7:52, find the new orders by themselves.
+- **Turned away** (signed out, a captcha, a 401, 403, 407, 429 or 5xx): it stops there, files what came in, and asks nothing more that day. It never signs in. After two mornings in a row it waits until someone has looked at the sign-in and run `select public.sup_daily_clear();`. A call that only failed is asked once more at the end; a second failure ends the run.
+- **Out of Crunchtime's and Oracle's way**: nothing is sent after 5:48, a request is given up on after 170 seconds, and from 3:50 to 8:00 AM it sends only when no other request waits in the queue. A long load left running by hand at 5:08 therefore holds Supplyit back, not the other way round.
+- **One reader**: every Supplyit request goes through `sup_send()`, which refuses while another one, or an Oracle read, is out. `sup_load_next()` uses it too. Never call `night_call` for Supplyit directly.
+- **By hand**, outside 3:50 to 8:00 AM: `select public.sup_daily_start('hand');`, then `select public.sup_daily_tick();` every two minutes until it says `done`.
+- **Look**: Settings > Data, or `select * from public.sup_daily_runs order by id desc limit 5;`. `stores_in` should be 47, `lines_left_over` (lines an order no longer has) 0. Off: `select cron.alter_job((select jobid from cron.job where jobname = 'supplyit-daily'), active := false);`
+- **First run, by hand, January 1, 2027, 5:57 to 6:48 PM**: 23 requests (12 of four stores for orders, 10 for all 47 standing orders, 1 for June 13), none turned away. January 1 is now in for all 47 stores, 242 lines more. December 27 to 31: no line had changed. Standing orders: 3 lines changed, none gone. June 12 to 14, 2026 at five stores: Supplyit itself has no order for June 13. The invoice of January 2 did not exist yet.
+- **Why one store at a time**: in a store's console Supplyit's export keeps its store picker hidden. Exports for many stores sit in the "Account Console", the kitchen's own administration area, which may show other franchisees' stores. Never open it.
 
 ## Is it all right? Where to look
 

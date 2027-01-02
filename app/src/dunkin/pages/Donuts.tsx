@@ -14,12 +14,13 @@ import { DonutCount } from "@/dunkin/pages/DonutCount";
 import { DonutPilot } from "@/dunkin/pages/DonutPilot";
 import { Billed, ByStore, PiecePrices, Products } from "@/dunkin/pages/DonutsPeriod";
 import { DonutStanding } from "@/dunkin/pages/DonutStanding";
+import { DonutMoney } from "@/dunkin/pages/DonutMoney";
 
 export type StoreD = { code: string; name: string | null; days?: { day: string; total: number; units: number; store_changes: number | null }[]; products?: { name: string; category: string | null; units: number; total: number; price: number | null }[]; invoices?: { invoice_date: string; total: number }[]; fees?: { name: string; total: number }[] };
 const SUB = "Orders from the central kitchen";
 /** What is behind the page's "i" on every tab: where it comes from */
 const ABOUT = (): Why[] => ["Supplyit is where the stores order donuts from the central kitchen; National DCP is for everything else.", S.scope.type === "all" ? "" : "All stores on Supplyit together: they are all in Illinois.", "Nothing is judged."];
-const TABS = [{ k: "", l: "Overview" }, { k: "suggest", l: "Suggested" }, { k: "orders", l: "Orders" }, { k: "day", l: "Overview" }, { k: "stores", l: "Stores" }, { k: "rung", l: "Delivered and rung up" }, { k: "count", l: "Count the case" }, { k: "pilot", l: "Pilot" }, { k: "products", l: "Products and fees" }, { k: "prices", l: "Prices" }, { k: "back", l: "Money back" }];
+const TABS = [{ k: "", l: "Overview" }, { k: "suggest", l: "Suggested" }, { k: "orders", l: "Orders" }, { k: "day", l: "Overview" }, { k: "stores", l: "Stores" }, { k: "rung", l: "Delivered and rung up" }, { k: "count", l: "Count the case" }, { k: "pilot", l: "Pilot" }, { k: "products", l: "Products and fees" }, { k: "prices", l: "Prices" }, { k: "earn", l: "What they earn" }, { k: "back", l: "Money back" }];
 export const dname = (s: { code: string; name: string | null }) => (H.by[s.code] ? H.by[s.code].short : street(s.name || s.code));
 /** A price for one piece: cents matter here, so up to four places */
 export const each = (v: number | null | undefined) => (v == null ? "Not in" : "$" + (Math.abs(v) < 1 ? String(Math.round(v * 10000) / 10000).padEnd(4, "0") : v.toFixed(2)));
@@ -136,5 +137,6 @@ export function Donuts() {
 function ByPeriod() {
   useS(); const p = usePeriod(), sub = TABS.some((t) => t.k === S.sub) ? S.sub : "", tabs = <SubTabs page="donuts" tabs={TABS} cur={sub} />, key = p.from + p.to, tag = S.scope.type === "all" ? null : <Tags><Tag icon="store">All stores together</Tag></Tags>, head = { title: "Donuts", sub: (sub === "orders" ? "" : SUB + ", ") + (p.k === "day" ? wd(p.to, "long") + ", " + mdY(p.to) : p.label), tabs };
   if (sub === "orders") return <Page {...head} sub={SUB + ", through Supplyit"} info={["What each store ordered, what was changed and what came, from Supplyit. Nothing can be ordered or changed here.", "Nothing is judged."]}><DonutOrders /></Page>;
+  if (sub === "earn") return <Page {...head} sub={"What one costs, sells for and keeps, " + (p.k === "day" ? wd(p.to, "long") + ", " + mdY(p.to) : p.label)} info={["The kitchen's price and what the registers rang up, for the days with both on file.", "Nothing is judged."]}><DonutMoney p={p} /></Page>;
   return <Page {...head} info={ABOUT()} tags={tag}>{sub === "rung" ? <><Card className="py-1 sm:py-1.5"><Insight icon="calendar-check" t="Count what's left" sub="What is really on the shelf at close" onClick={() => go("donuts", "count")} /></Card><SellThrough key={key} p={p} /></> : sub === "back" ? <MoneyBack p={p} /> : sub === "prices" ? <><PiecePrices key={key} p={p} /><PricesByMonth /></> : sub === "stores" ? <ByStore key={key} p={p} /> : sub === "products" ? <Products key={key} p={p} /> : <Billed key={key} p={p} />}</Page>;
 }

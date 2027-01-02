@@ -4,7 +4,9 @@ import * as React from "react";
 import { BLUE, GRAY, PINK, YELLOW } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icons";
-import type { Warn } from "./model";
+import { Info } from "@/components/kit";
+import { md, mdY } from "@/dunkin/core";
+import { TEST, type Warn } from "./model";
 
 // ---- roles. Color tells roles apart and nothing else; the role is always also written
 const VIOLET = "#7c5cff";
@@ -58,3 +60,5 @@ export function useSync(): [React.RefObject<HTMLDivElement | null>, React.RefObj
   const head = React.useRef<HTMLDivElement>(null), body = React.useRef<HTMLDivElement>(null);
   return [head, body, () => { if (head.current && body.current && head.current.scrollLeft !== body.current.scrollLeft) head.current.scrollLeft = body.current.scrollLeft; }];
 }
+/** One line under the expected transactions: how the forecast did in the test, next to what this page planned on before */
+export const HowGood = () => <p data-how-good className="flex items-center gap-1 pt-1 text-[14px] leading-snug text-muted-foreground"><span className="min-w-0">How good: off by {TEST.day.toFixed(1)}% a day in the test. Before: {TEST.dayBefore.toFixed(1)}%.</span><Info t="how good the forecast is" className="-my-1.5" b={[["The test", "Every store and day from " + md(TEST.from) + " to " + mdY(TEST.to) + ", worked out from only what was on file the Sunday each week started. The average miss, over or under."], ["Holidays and Christmas weeks", TEST.holiday.toFixed(1) + "%, before " + TEST.holidayBefore.toFixed(1) + "%."], ["By the hour", TEST.hour.toFixed(1) + "%, before " + TEST.hourBefore.toFixed(1) + "%. An hour holds about 20 transactions, so most of that is luck."], ["Snow", "Few snow days were in the test. Trust your own eyes before a storm."], ["Past 14 days", "A day further out than that has no forecast yet and shows the average of past weekdays, as before."]]} /></p>;
