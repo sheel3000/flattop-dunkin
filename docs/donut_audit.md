@@ -327,6 +327,71 @@ Everything that held before still holds: all the locks, no leak on 10 mornings, 
 
 **Two small things in the exam program**, neither stops the switch-on. Under 25 days, a result below zero prints FAIL where the plan says "not shown". And a store-day saved without a price isn't dropped there, though the database's own score drops it. The `live` command was read, not run: there are no saved mornings yet.
 
+## Exam 1, redone from raw rows
+
+Redone January 1 to 2, 2027, from `ct_items_day` and `sup_order_lines` with the checker's own code, built before opening the helper's line file. **The result holds: +$5.82 a store and day on Munchkins**, 644 store-days, 46 stores (all in Illinois), 14 days, November 15 to December 2 without Thanksgiving's four.
+
+- All 644 orders are the same, pack for pack. Pieces rung up differ on 3 store-days, by a novelty bucket the checker doesn't count.
+- 37 stores better, 0 worse, 9 unchanged. All 14 days above zero ($1.32 to $11.17). Short on 5 store-days.
+- It changed 299 store-days, by 1.2 packs on average, and made $12.54 on each. The ten best stores bring 56% of it.
+
+| Range, 95% | Low | High |
+|---|---|---|
+| Stores and days redrawn together | $3.69 | $8.22 |
+| By day | $4.13 | $7.51 |
+| By store | $4.11 | $7.53 |
+| **By day and store together, the strictest** | **$3.36** | **$8.28** |
+
+At the raised bar (97.5%) the strictest low end is $2.93.
+
+### Was anything bent?
+
+No sign of it. By GitHub's own clock, in Central: the program was pushed at 8:00 PM, the plan last changed at 10:00 PM, the output files were made at 10:30 to 10:31 PM, and the result was pushed at 10:31 PM. No pushed version was overwritten. Between the last check and the run, no condition, limit or exam 1 day changed. The program didn't change after the run. What can't be proved: that nobody glanced at those days in the database first.
+
+### If some of what wasn't rung up was handed out first
+
+On these days 394 of 731 Munchkins a store and day weren't rung up.
+
+| Handed out first | All take another kind | Half do | Nobody does |
+|---|---|---|---|
+| None | +$5.82 | +$4.54 | +$3.25 |
+| A quarter | +$5.70 | +$2.90 | +$0.11 |
+| Half | +$5.23 | **-$0.74** | **-$6.71** |
+| **The gain is gone at** | **74%** | **46%** | **26%** |
+
+Kinds are taken to sell the way they are ordered. The helper's own figures for none handed out are lower ($3.99 and $2.17), because it lets kinds swing from day to day. With a swing of 40% the checker gets $3.94 and $1.93. Use the lower ones.
+
+Munchkins handed out at close, because they were left, cost nothing to lose. Only those given away during the day count here.
+
+### Claim A passes, claim B doesn't
+
+Every pack the limits allow makes $5.81, and the same packs off at random $5.63. The gain comes from ordering less, not from knowing where.
+
+### May the owner be told?
+
+**Yes as a first test result, in "would have" words. Not as a saving yet.** No store ordered fewer: this is worked out from what came and what was rung up. By the plan, a saving is claimed only if exam 2 passes too.
+
+> On 14 days the rule had never seen, taking one Munchkin pack off at stores that get two or more of a kind would have made about $5.80 a store and day more, and at least about $3.40. No store came out worse. It is worked out, not tried.
+
+Beside it, always:
+
+1. It leans on two things nobody has counted: how many are given away during the day, and whether people take another kind. If half are given away and only half the people take another, the gain is gone.
+2. A pack or two at most: never more than a fifth, never the last pack of a kind. Nine of 46 stores had nothing to change, and the smallest third made 51 cents.
+3. 46 Illinois stores, 14 days in November and December. Not the other stores, not other seasons yet.
+4. Any simple way of taking a pack off does as well.
+5. No yearly figure. Donuts: nothing shown.
+
+## Exam 2's setup, before anyone scores it
+
+Read at `a5e62c5`: scored March 8 to 28 and July 26 to August 15, 2026, after 21 days each to learn from. Only orders were looked at: every Munchkin line in both stretches comes in packs of 120, at 37 stores in spring and 47 in summer. **Sound, with these to settle first:**
+
+1. **Missing register lines would make a false gain.** Fewer rung up means more packs off and fewer missed. Oracle's days must add up to its own week totals (`orc_items_week`). Leave out any store and week that doesn't, and count it. Also show the result without store-days under half the store's usual Munchkins per check.
+2. Push the program that reads Oracle's counts before the run. First let it redo December 26 to 30, where both sources are on file.
+3. Each stretch must be above zero by itself. If one isn't, say "in one season" and claim no saving.
+4. Print the table above for these days too: none, a quarter and half handed out, by all, half and nobody taking another.
+5. Using November's price is fine. A price 20% up moves exam 1 by 2 cents.
+6. 42 days are two stretches, not 42 separate seasons. Say so beside the range.
+
 ## Still open
 
-The exam. When it has run, the checker runs it again with its own code from raw rows and adds the result here.
+Exam 2 and the live test. The checker redoes each from raw rows and adds the result here.
