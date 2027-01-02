@@ -2,8 +2,9 @@
 // One read (dunkin_same_stores): its parts add up to the all-store change to the cent, and its same-store figure is dunkin_years' own.
 // Gray and blue only: shown, not judged.
 import * as React from "react";
-import { BLUE, Trend } from "@/components/charts";
-import { Big, Card, Fold, Insight, Key } from "@/components/kit";
+import { Trend } from "@/components/charts";
+import { Big, Card, Fold, Insight, SortTh } from "@/components/kit";
+import { useSorted } from "@/dunkin/storeparts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { sk } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -26,8 +27,8 @@ export function SameStores() {
       : <Insight key={p.k} t="New stores" sub="None that month" v={exact(0)} vsub={pts(0)} />)
     : p.k === "closed" ? <Insight key={p.k} t={count(m.closed.count, "closed store")} sub="Traded a year before" v={exact(p.usd)} vsub={pts(p.pts)} />
     : <Insight key={p.k} t="Other days" sub="Open in only one of the two years" v={exact(p.usd)} vsub={pts(p.pts)} />;
-  const th = "py-2 pl-2 text-right font-medium", td = "whitespace-nowrap py-2.5 pl-2 text-right tabular-nums", table = L.slice().reverse(), anyClosed = L.some((x) => x.closed.ly_net), rest = (x: SMonth) => x.other.change - x.closed.ly_net + (x.settling?.change || 0);
-  return <Card title={title} data-same-stores sub={long(m.month) + " against " + long(year(m.month))} info={[
+  const table = L.slice().reverse();
+  return <Card title={title} data-same-stores say={Math.abs(samePct(m) ?? 0) >= 1 ? "Same stores are " + (samePct(m)! > 0 ? "up" : "down") + " on a year ago" : null} sub={long(m.month) + " against " + long(year(m.month))} info={[
       ["Same stores", "Stores open 78 weeks or more that sold $100 or more on a day and on the same date a year before. Christmas is held against Christmas."],
       ["Still settling", "From its 52nd to its 78th week a store has a year ago, but that was its opening weeks. Its change is on its own line, and it joins the same stores by itself after that. Stores already open when the numbers start, January 1, 2025, count."],
       ["New stores", "Everything a store sold before it had been open a year."],
@@ -36,11 +37,15 @@ export function SameStores() {
       "Whole months only, from Crunchtime: a month still running would read as a drop. Shown, not judged."]}
     right={L.length > 1 ? <Select value={m.month} onValueChange={setPick}><SelectTrigger aria-label="Month"><SelectValue>{long(m.month)}</SelectValue></SelectTrigger><SelectContent align="end" className="max-h-[60vh]">{table.map((x) => <SelectItem key={x.month} value={x.month}>{long(x.month)}</SelectItem>)}</SelectContent></Select> : undefined}>
     <div className="grid gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
-      <div className="min-w-0"><Big l={"Same " + count(m.same.stores, "store")} v={chg(samePct(m))} d={"Every store together: " + chg(allPct(m)) + fromNew(m)} />
-        <div className="mt-3">{P.map(row)}<div data-all-stores className="flex items-baseline justify-between gap-3 border-t-2 border-border py-3 text-[15px] font-medium text-foreground"><span>All {m.stores} stores</span><span className="text-right"><b className="block font-medium tabular-nums">{exact(m.change)}</b><span className="block text-[13px] font-normal text-muted-foreground">{chg(allPct(m))}</span></span></div></div></div>
+      <div className="grid min-w-0 grid-cols-2 content-start gap-3 lg:grid-cols-1 lg:gap-6"><Big l={"Same " + count(m.same.stores, "store")} v={chg(samePct(m))} d={"on " + long(year(m.month))} /><Big l="Every store together" v={chg(allPct(m))} d={fromNew(m).replace(/^, /, "") || null} /></div>
       {L.length > 2 ? <div className="min-w-0"><p className="mb-1 text-[14px] text-muted-foreground">Change on a year before, by month</p>
-        <Trend height={innerWidth < 640 ? 230 : 300} zero fmt={(v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(0) + "%"} exact={chg} opens="Show this month" onPick={(i) => { if (L[i]) setPick(L[i].month); }} marks={[{ i: at, t: "" }]} labels={L.map((x, i) => mon(x.month) + (!i || x.month.endsWith("-01") ? " " + x.month.slice(2, 4) : ""))} titles={L.map((x) => long(x.month))} series={[{ n: "Same stores", v: L.map(samePct) }, { n: "All stores", v: L.map(allPct), color: GRAY, dash: true, thin: true }]} />
-        <div className="pt-2"><Key items={[[BLUE, "Same stores"], [GRAY, "All stores", "dash"]]} /></div></div> : null}</div>
-    {L.length > 1 ? <div className="mt-3"><Fold l="Every month in dollars" n={L.length}><table className="w-full text-[15px] max-sm:text-[14px]"><thead className="border-b border-border text-[14px] text-muted-foreground max-sm:text-[13px]"><tr><th scope="col" className="py-2 text-left font-medium">Month</th><th scope="col" className={th}>Same</th><th scope="col" className={th}>New</th><th scope="col" className={th}>{anyClosed ? "Settling, closed, other" : "Settling, other"}</th><th scope="col" className={th}>All</th></tr></thead>
-      <tbody>{table.map((x) => <tr key={x.month} className={cn("border-b border-border text-foreground last:border-b-0", x === m && "bg-fu-track-soft")}><td className="py-1"><button type="button" aria-pressed={x === m} onClick={() => setPick(x.month)} className="-my-1 min-h-11 text-left font-medium hover:underline">{fmtD(x.month + "-15", { month: "short", year: "numeric" })}</button></td>{[x.same.change, x.new.net, rest(x), x.change].map((v, i) => <td key={i} className={cn(td, i === 3 && "font-medium")}>{innerWidth < 640 ? sk(v) : exact(v)}{i === 0 || i === 3 ? <span className="block text-[13px] font-normal leading-tight text-muted-foreground">{chg(i ? allPct(x) : samePct(x))}</span> : null}</td>)}</tr>)}</tbody></table></Fold></div> : null}</Card>;
+        <Trend named height={innerWidth < 640 ? 230 : 280} zero fmt={(v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(0) + "%"} exact={chg} opens="Show this month" onPick={(i) => { if (L[i]) setPick(L[i].month); }} marks={[{ i: at, t: "" }]} labels={L.map((x, i) => mon(x.month) + (!i || x.month.endsWith("-01") ? " " + x.month.slice(2, 4) : ""))} titles={L.map((x) => long(x.month))} series={[{ n: "Same stores", v: L.map(samePct) }, { n: "All stores", v: L.map(allPct), color: GRAY, dash: true, thin: true }]} /></div> : null}</div>
+    <div className="mt-4"><Fold l={"Where the " + chg(allPct(m)) + " came from"} n={P.length}><div>{P.map(row)}<div data-all-stores className="flex items-baseline justify-between gap-3 border-t-2 border-border py-3 text-[15px] font-medium text-foreground"><span>All {m.stores} stores</span><span className="text-right"><b className="block font-medium tabular-nums">{exact(m.change)}</b><span className="block text-[13px] font-normal text-muted-foreground">{chg(allPct(m))}</span></span></div></div></Fold></div>
+    {L.length > 1 ? <div><Fold l="Every month in dollars" n={L.length}><MonthRows L={L} on={m} pick={setPick} /></Fold></div> : null}</Card>;
+}
+/** Every month's change in dollars, newest first. Tap a heading to sort, a month to show it above */
+function MonthRows({ L, on, pick }: { L: SMonth[]; on: SMonth; pick: (m: string) => void }) {
+  const rest = (x: SMonth) => x.other.change - x.closed.ly_net + (x.settling?.change || 0), anyClosed = L.some((x) => x.closed.ly_net), T = useSorted(L, { m: (x) => x.month, same: (x) => x.same.change, new: (x) => x.new.net, rest, all: (x) => x.change }, "m"), td = "whitespace-nowrap py-2.5 pl-2 text-right tabular-nums", H1 = (k: "m" | "same" | "new" | "rest" | "all", l: string) => <SortTh f={k} l={l} by={T.by} on={T.on} left={k === "m"} c="px-0 pl-2 first:pl-0 [&>button]:whitespace-normal [&>button]:leading-tight" />;
+  return <table className="w-full text-[15px] max-sm:text-[14px]"><thead className="border-b border-border text-[14px] text-muted-foreground max-sm:text-[13px]"><tr>{H1("m", "Month")}{H1("same", "Same")}{H1("new", "New")}{H1("rest", innerWidth < 640 ? "Other" : anyClosed ? "Settling, closed, other" : "Settling, other")}{H1("all", "All")}</tr></thead>
+    <tbody>{T.rows.map((x) => <tr key={x.month} className={cn("border-b border-border text-foreground last:border-b-0", x === on && "bg-fu-track-soft")}><td className="py-1"><button type="button" aria-pressed={x === on} onClick={() => pick(x.month)} className="-my-1 min-h-11 text-left font-medium hover:underline">{fmtD(x.month + "-15", { month: "short", year: "numeric" })}</button></td>{[x.same.change, x.new.net, rest(x), x.change].map((v, i) => <td key={i} className={cn(td, i === 3 && "font-medium")}>{innerWidth < 640 ? sk(v) : exact(v)}{i === 0 || i === 3 ? <span className="block text-[13px] font-normal leading-tight text-muted-foreground">{chg(i ? allPct(x) : samePct(x))}</span> : null}</td>)}</tr>)}</tbody></table>;
 }

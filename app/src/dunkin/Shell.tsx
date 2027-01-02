@@ -5,9 +5,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { AccountMenu } from "@/components/AccountMenu";
 import { Drawer } from "@/components/kit";
 import { cn } from "@/lib/utils";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Instead, PeriodPick } from "@/dunkin/PeriodPick";
-import { H, R, S, STATE, canNow, dayIn, go, mdY, scoped, set, setDark, signOut, states, useS, wd, where } from "@/dunkin/core";
+import { H, R, S, STATE, canNow, dayIn, go, mdY, num, scopeLabel, set, setDark, signOut, states, useS, wd, where } from "@/dunkin/core";
 import { StorePeek, Wait } from "@/dunkin/parts";
 import { GROUPS, find as findPages, first, type Group } from "@/dunkin/nav";
 
@@ -16,11 +15,24 @@ const MAIN = GROUPS.filter((g) => g.k !== "settings"), SETTINGS = GROUPS.find((g
 const open = (g: Group) => go(...first(g));
 /** Which pages read one day without asking for it. A page that calls usePeriod (core.ts) gets the picker by itself and doesn't need to be here. The day sits in the top bar, on a phone where the logo is on other pages. On Today so far two cards follow it: sales by store and the kitchen screen times */
 const byDay = (p: string) => p === "home" || p === "store" || p === "today" || (p === "stores" && S.sub !== "years" && S.sub !== "order") || p === "labor" || (p === "items" && (!S.sub || S.sub === "items" || S.sub === "offers")) || (p === "donuts" && S.sub === "day");
-/** All stores, or one state. Every page then adds up only those stores */
+/** Where you are: every store, one state, or one store. A state opens to its stores, and a store goes to its own page. Every page adds up only what is picked */
 function ViewAs({ className }: { className?: string }) {
-  useS(); const o = states(); if (o.length < 2) return null;
-  return <Select value={S.scope.type + "|" + (S.scope.value || "")} onValueChange={(v) => { const i = v.indexOf("|"), t = v.slice(0, i), x = v.slice(i + 1); set({ scope: { type: t as any, value: x || null }, peek: null }); if (S.page === "stores" && H.by[S.sub] && !scoped().some((q) => q.code === S.sub)) go("stores"); document.getElementById("main")?.scrollTo(0, 0); }}>
-    <SelectTrigger aria-label="View as" className={className}><SelectValue /></SelectTrigger><SelectContent align="end" className="max-h-[60vh]"><SelectItem value="all|">All stores</SelectItem>{o.map((x) => <SelectItem key={x} value={"state|" + x}>{STATE[x] || x}</SelectItem>)}</SelectContent></Select>;
+  useS(); const o = states(), [open, setOpen] = React.useState(false), one = S.page === "stores" || S.page === "store" ? H.by[S.sub] : undefined; if (!H.stores.length) return null;
+  return <><button type="button" aria-haspopup="dialog" aria-label={"Viewing " + (one ? one.short : scopeLabel()) + ". Pick a state or a store"} onClick={() => setOpen(true)} className={cn("inline-flex h-10 items-center gap-1.5 rounded-sm border border-input bg-card pl-3 pr-2.5 text-[15px] font-medium text-foreground hover:bg-accent", className)}><span>{one ? one.short : scopeLabel()}</span><Icon data-slot="select-icon" name="chevron-down" size={14} className="text-muted-foreground" /></button>
+    <Drawer open={open} onClose={() => setOpen(false)} title="View" sub={num(H.stores.length) + " stores in " + o.length + (o.length === 1 ? " state" : " states")}>{open ? <Places close={() => setOpen(false)} here={one?.code} /> : null}</Drawer></>;
+}
+function Places({ close, here }: { close: () => void; here?: string }) {
+  const o = states(), [q, setQ] = React.useState(""), t = q.trim().toLowerCase(), home = here ? H.by[here].state || "No state" : S.scope.type === "state" ? S.scope.value || "" : "", [on, setOn] = React.useState(home), all = S.scope.type === "all" && !here;
+  const scope = (type: "all" | "state", value: string | null) => { set({ scope: { type: type as any, value }, peek: null }); if ((S.page === "stores" || S.page === "store") && H.by[S.sub]) go("stores"); document.getElementById("main")?.scrollTo(0, 0); close(); };
+  const visit = (code: string) => { /* a store outside the state in view would be left out of its own page's comparisons */ const s = H.by[code]; if (S.scope.type === "state" && (s.state || "No state") !== S.scope.value) set({ scope: { type: "all", value: null } as any }); set({ peek: null }); go("stores", code); document.getElementById("main")?.scrollTo(0, 0); close(); };
+  const hit = (s: (typeof H.stores)[number]) => (s.name + " " + (s.city || "") + " " + (s.state || "") + " " + (STATE[s.state || ""] || "")).toLowerCase().includes(t), row = "flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left text-[15px] hover:bg-accent", tick = <Icon name="check" size={16} className="shrink-0 text-fu-accent-text" />;
+  const list = (st: string) => H.stores.filter((s) => (s.state || "No state") === st && (!t || hit(s))).sort((a, b) => (a.city || "").localeCompare(b.city || "") || a.short.localeCompare(b.short, undefined, { numeric: true })), groups = o.map((st) => ({ st, L: list(st) })).filter((g) => g.L.length);
+  return <div className="-mx-2 flex flex-col gap-1" data-places><div className="sticky -top-4 z-[1] -mt-4 bg-popover px-2 pb-2 pt-4"><label className="flex h-11 items-center gap-2.5 rounded-md border border-input bg-card px-3 text-muted-foreground"><Icon name="search" size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && t && groups[0]) visit(groups[0].L[0].code); }} aria-label="Find a store" placeholder="Street, city or store number" className="min-w-0 flex-1 bg-transparent text-[16px] text-foreground outline-none placeholder:text-fu-faint" /></label></div>
+    {t ? null : <button type="button" aria-current={all || undefined} onClick={() => scope("all", null)} className={cn(row, "font-medium text-foreground", all && "bg-fu-selected")}><span className="flex-1">All stores</span><span className="tabular-nums text-muted-foreground">{num(H.stores.length)}</span>{all ? tick : null}</button>}
+    {groups.map(({ st, L }) => { const is = !!t || on === st, whole = S.scope.type === "state" && S.scope.value === st && !here; return <div key={st}><button type="button" aria-expanded={is} onClick={() => setOn(is ? "" : st)} disabled={!!t} className={cn(row, "font-medium text-foreground")}><span className="flex-1">{STATE[st] || st}</span><span className="tabular-nums text-muted-foreground">{num(L.length)}</span><Icon name="chevron-down" size={16} className={cn("shrink-0 text-muted-foreground transition-transform", is && "rotate-180", t && "hidden")} /></button>
+      {is ? <div className="mb-1 ml-3 border-l border-border pl-1.5">{t ? null : <button type="button" aria-current={whole || undefined} onClick={() => scope("state", st)} className={cn(row, "font-medium text-foreground", whole && "bg-fu-selected")}><span className="flex-1">All of {STATE[st] || st}</span>{whole ? tick : null}</button>}
+        {L.map((s) => <button key={s.code} type="button" data-place={s.code} aria-current={here === s.code || undefined} onClick={() => visit(s.code)} className={cn(row, "text-foreground", here === s.code && "bg-fu-selected")}><span className="min-w-0 flex-1">{s.short}</span><span className="shrink-0 text-[14px] text-muted-foreground">{s.city || (s.no ? "#" + s.no : "")}</span>{here === s.code ? tick : null}</button>)}</div> : null}</div>; })}
+    {groups.length ? null : <p className="px-3 py-8 text-center text-muted-foreground">No store matches that</p>}</div>;
 }
 const Logo = ({ s = 28 }: { s?: number }) => <img src="./favicon.svg" alt="" width={s} height={s} className="rounded-[8px]" />;
 
