@@ -32,6 +32,6 @@ export function ReviewFix() {
     <Card title="Nothing clear to fix"><div>
       <Fold l="Single complaints, not a pattern yet" n={one.length}><p className="text-[15px] leading-snug text-fu-body">{one.length ? names(one) + "." : "None."}</p></Fold>
       <Fold l="No complaint with a clear reason in 30 days" n={quiet.length}><p className="text-[15px] leading-snug text-fu-body">{quiet.length ? names(quiet) + ". Many of these got one review or none, so that isn't the same as happy guests." : "None."}</p></Fold>
-      {d.left_out?.length ? <Fold l="No Google reviews to read" n={d.left_out.length}><p className="text-[15px] leading-snug text-fu-body">{names(d.left_out)}. Closed on Google, or no sure listing found.</p></Fold> : null}</div></Card>
+      {d.left_out?.length ? <Fold l="No Google reviews to read" n={d.left_out.length}><p className="text-[15px] leading-snug text-fu-body">{names(d.left_out)}. Closed, not open yet, or not listed on Google. Guests, Reviews, By store says which.</p></Fold> : null}</div></Card>
   </Page>;
 }
