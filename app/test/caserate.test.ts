@@ -1,18 +1,21 @@
-// What to order from what sales used: cases a week, and what the middle store would have bought. Made-up numbers. Run: npx tsx test/caserate.test.ts
+// Cases a week, and what a store's order move comes to on one truck. Made-up numbers. Run: npx tsx test/caserate.test.ts
 import assert from "node:assert/strict";
-import { c1, rate, unitOf, weeksOf } from "../src/dunkin/caserate";
-const near = (a: number | null, b: number) => assert.ok(a != null && Math.abs(a - b) < 1e-9, a + " is not " + b);
+import { c1, lower, orders, rate, tryLine, unitOf, weeksOf } from "../src/dunkin/caserate";
+import { line, type Act } from "../src/dunkin/storeread";
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, a + " is not " + b);
 assert.equal(weeksOf("2026-07-25", "2026-12-26"), 22);
-// 4,400 slices in cases of 100 over 22 weeks is 2 a week; sales used half; the middle store leaves a fifth unrung, so it would have bought 1.25 for the same sales
-const r = rate({ bought: 4400, used: 2200, mid: 0.2, pack: 100 }, 22)!; near(r.buy, 2); near(r.use, 1); near(r.mid, 1.25);
-// what is past the middle store is the same whether it is read in cases or in shares
-near((r.buy - r.mid!) / r.buy, (0.5 - 0.2) / 0.8);
-// an average store
-near(rate({ bought: 4400, used: 2200, mid: 0.2, pack: 100 }, 22, 4)!.buy, 0.5);
-// a store at the middle one's share buys exactly what the middle store would
-const m = rate({ bought: 1000, used: 770, mid: 0.23, pack: 10 }, 10)!; near(m.mid, m.buy);
-// the middle store under zero counts as none left; one that rings up next to nothing says nothing, and so does nothing used
-near(rate({ bought: 100, used: 90, mid: -0.02, pack: 1 }, 1)!.mid, 90); assert.equal(rate({ bought: 100, used: 1, mid: 0.99, pack: 1 }, 1)!.mid, null); assert.equal(rate({ bought: 100, used: 0, mid: 0.5, pack: 1 }, 1)!.mid, null);
-assert.equal(rate({ bought: 1, used: 1, mid: 0, pack: 1 }, 0), null); near(rate({ bought: 7, used: 7, mid: 0, pack: null }, 7)!.buy, 1);
+// 4,400 slices in cases of 100 over 22 weeks is 2 a week, and sales used half; four stores share it
+const r = rate({ bought: 4400, used: 2200, pack: 100 }, 22)!; near(r.buy, 2); near(r.use, 1); near(rate({ bought: 4400, used: 2200, pack: 100 }, 22, 4)!.buy, 0.5);
+assert.equal(rate({ bought: 1, used: 1, pack: 1 }, 0), null); near(rate({ bought: 7, used: 7, pack: null }, 7)!.buy, 1);
 assert.deepEqual([c1(0), c1(0.02), c1(0.05), c1(4.95)], ["0.0", "under 0.1", "0.1", "5.0"]); assert.deepEqual([unitOf(600, "slices"), unitOf(1, "bags"), unitOf(null, "bags")], ["cases", "bags", "bags"]);
+const o = (x: Partial<Act>): Act => ({ kind: "order", sure: "measured", usd: 1000, p: "P1", name: "Bacon", now: 5.231, target: 3.446, used: 2.877, mid: 20, alike: 43, ...x });
+assert.equal(tryLine(o({})), "We'd try 3.4 a week, down from 5.2"); assert.equal(line(o({})), "About 5.2 cases a week now, try 3.4"); // the same two numbers as the card on the store's page
+assert.equal(tryLine(o({ now: 1.846, target: 0.945, used: 0.829 })), "We'd try 4 cases in 4 weeks, down from 7");
+assert.equal(tryLine(o({ now: undefined, target: undefined, now_usd: 525, target_usd: 397 })), "We'd try $397 a week, down from $525");
+assert.equal(tryLine(o({ now: 196.6, target: 175.8, used: 162, unit: "croissants" })), "We'd try 176 a week, down from 197");
+assert.equal(tryLine(o({ mix: true, target: undefined, used: 0, now: 1.5 })), null);
+// one truck: the usual times what to try over what it buys now, up to a whole case
+assert.deepEqual([3, 5, 6, 1, 0].map((u) => lower(o({}), u)), [2, 4, 4, null, null]); assert.equal(lower(o({ now: 4, target: 2 }), 4), 2); assert.equal(lower(o({ now: 1.05, target: 1 }), 2), null);
+assert.equal(lower(o({ now: undefined, target: undefined, now_usd: 400, target_usd: 300 }), 4), 3); assert.equal(lower(o({ mix: true, target: undefined }), 4), null);
+assert.deepEqual([...orders({ why: "fine", acts: [o({}), { kind: "trim", sure: "estimated", usd: 1 }] }).keys()], ["P1"]); assert.equal(orders(null).size, 0);
 console.log("caserate: all good");
