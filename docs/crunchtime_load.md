@@ -343,6 +343,11 @@ nothing else calls out of the database; add an hour for each refusal (about one 
 | `items other stores 2026-12-01 to 2026-12-25`: items, add-on totals, donut lines, the stores without a donut kitchen | 1,369 | about 5,600 | about 3 | about 85 MB |
 | `hours week of ...`, nine weeks: sales by hour, add-on totals, donut lines, every open store. No item lines | 6,419 | about 27,500 | about 13.5 | about 85 MB |
 
+**Where it stands (Jan 2, 2:52 AM Central).** Stopped for the night by the third refusal, at 2:17 AM. Of the December items Dec 10 to 25 are in for every store that
+was open, and Dec 9 in part. Left: 495 store-days, Dec 9 back to Dec 1, about 2,000 requests, near an hour. None of the nine weeks has been started.
+Order from here: this load, then the weeks of Feb 23, Apr 13, Jul 13 and Sep 14; the other five wait for a decision. Not planned: add-on totals for Dec 24 and Dec 26 to 30
+at the stores without a donut kitchen (their items are on file, without them).
+
 The nine weeks, Monday to Sunday, chosen without a holiday in them: Jan 5, Feb 23, Mar 9, Apr 13, May 11, Jun 8, Jul 13, Aug 10 and Sep 14, 2026 (the first day
 of each; the February week ends on Mar 1). Newest first. Of the September week the donut-kitchen stores are on file already, without add-on totals.
 A store that had not opened yet answers 404, one request a day.
